@@ -30,7 +30,6 @@ const gruposPagos = new Map(
     ]
   }).flatMap(([grupo, tipos]) => tipos.map((tipo) => [tipo, grupo]))
 )
-const verbasAposSaida = new Set(['Rescisão', 'Férias', '13º Salário', 'FGTS', 'INSS'])
 const mesLocal = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'America/Sao_Paulo',
   year: 'numeric',
@@ -271,7 +270,7 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
     const [lancamentos, fechamentos, pagamentos, espelhos] = await Promise.all([
       mes('lancamentos', ['tipo', 'valor', 'data']),
       mes('fechamentos', ['aprovado']),
-      mes('pagamentos', ['tipo', 'valor', 'statusErp', 'idMubi', 'dataPagamento']),
+      mes('pagamentos', ['tipo', 'valor', 'statusErp', 'idMubi', 'dataPagamento', 'pagoEm', 'casadoPor']),
       mes('pontos', ['extrasMin'])
     ])
     const lan = porPessoa(lancamentos)
@@ -287,7 +286,7 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
       const aposSaida = situacoes.get(id) === 'pagamento_apos_saida'
       const pagamentosPessoa = pag.get(id) || []
       return (
-        pagamentosPessoa.some((p) => (!aposSaida || verbasAposSaida.has(p.tipo)) && centavos(p.valor) !== null) ||
+        pagamentosPessoa.some((p) => centavos(p.valor) !== null) ||
         (!aposSaida && (lan.get(id) || []).some((l) => categoriasRH.has(l.tipo) && centavos(l.valor) !== null))
       )
     })
@@ -338,7 +337,7 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
       const pertence = (d) => !dataValida(d) || d >= desde
       const lanc = aposSaida ? [] : (lan.get(id) || []).filter((l) => pertence(l.data))
       const adicionais = resumoPorRubrica(lanc, (l) => categoriasRH.get(l.tipo))
-      const baixas = (pag.get(id) || []).filter((p) => pertence(p.dataPagamento) && (!aposSaida || verbasAposSaida.has(p.tipo)))
+      const baixas = (pag.get(id) || []).filter((p) => pertence(p.dataPagamento))
       if (aposSaida && !baixas.length) continue
       const pagos = resumoPorRubrica(baixas, (p) => (categoriasPagas.has(p.tipo) ? p.tipo : null))
       const paidSalary = reais(soma(baixas.filter((p) => p.tipo === 'Salário').map((p) => centavos(p.valor))))
@@ -356,6 +355,13 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
         rosterStatus,
         ...apurarPonto(aposSaida ? [] : pontos.get(id) || []),
         paidRubrics: rubricasPagas(baixas),
+        payments: baixas.map((p) => ({
+          type: p.tipo,
+          matchedByText: ['nome', 'descricao'].includes(p.casadoPor),
+          amount: reais(centavos(p.valor)),
+          paidOn: dataValida(p.pagoEm) ? p.pagoEm : null,
+          dueOn: dataValida(p.dataPagamento) ? p.dataPagamento : null
+        })),
         provisions: provisoes(baixas),
         paidDaily,
         hasPaidDaily: diarias.length > 0,

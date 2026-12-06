@@ -377,20 +377,25 @@ test('discrimina benefícios, encargos nominais baixados e provisões do RH pela
 test('pagamento individual do acerto depois da saída não reativa contrato ou aumenta salário-base', async () => {
   const saiu = { statusId: 'encerrado', dataDesligamento: '2026-10-05', adicionais: 100 }
   const sb = banco([['p1', saiu], ['p2', saiu], ['p3', {}], ['p4', saiu]], [
-    pagamento('a', 'FGTS', 23), pagamento('b', 'Férias', 16), pagamento('c', 'Bônus', 22),
+    pagamento('a', 'FGTS', 23), pagamento('b', 'Férias', 16), pagamento('c', 'Freelancer (Empreita)', 22, { pagoEm: '2026-12-10', casadoPor: 'descricao' }),
     pagamento('d', 'Salário', 20, { colaboradorId: 'p2' }),
     pagamento('e', 'INSS', 23, { colaboradorId: 'p4', statusErp: 'EM ABERTO' }),
     movimento('lancamentos', 'l', 'hora_extra', 15)
   ])
   const f = await lerFolhaMensal(sb, mes, agora)
-  assert.deepEqual(f.rows.map((p) => p.id), ['p1', 'p3'])
+  assert.deepEqual(f.rows.map((p) => p.id), ['p1', 'p2', 'p3'])
   const p = f.rows[0]
   assert.equal(p.rosterStatus, 'pagamento_apos_saida')
   assert.equal(p.salary, null)
   assert.equal(p.registeredAllowance, null)
   assert.equal(p.provisions, null)
   assert.deepEqual(p.additions, [])
-  assert.deepEqual(p.paidRubrics.map((r) => r.type), ['Férias', 'FGTS'])
+  assert.deepEqual(p.paidRubrics.map((r) => r.type), ['Férias', 'FGTS', 'Freelancer (Empreita)'])
+  assert.deepEqual(p.payments.find((item) => item.type === 'Freelancer (Empreita)'), {
+    type: 'Freelancer (Empreita)', amount: 22, matchedByText: true, paidOn: '2026-12-10', dueOn: null
+  })
+  assert.equal(f.rows[1].salary, null)
+  assert.equal(f.rows[1].paidSalary, 20)
   assert.equal(f.totals.base, 1000)
   assert.equal(f.totals.missingBase, 0)
 })

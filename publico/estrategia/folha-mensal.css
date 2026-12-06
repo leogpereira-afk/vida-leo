@@ -63,3 +63,13 @@
   .folha-vistas{display:grid;grid-template-columns:1fr 1fr 1fr;width:100%;gap:2px}
   .folha-vistas button{padding:7px 3px;font-size:.8rem}
 }
+.verba-tipo{border-bottom:1px solid var(--line)}
+.verba-tipo summary{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));align-items:center;gap:8px;padding:13px 5px;cursor:pointer}
+.verba-tipo summary strong::before{content:'▸ ';color:var(--accent)}
+.verba-tipo[open] summary strong::before{content:'▾ '}
+.verba-tipo summary small,.verba-tipo summary b{display:block}
+.verba-tipo summary small,.verba-tipo ul{color:var(--muted);font-size:.84rem}
+.verba-tipo summary strong,.verba-tipo summary b{color:var(--ink);overflow-wrap:anywhere}
+.verba-tipo>ul{list-style:none;margin:0;padding:0 12px 12px}
+.verba-tipo>ul>li{padding:8px;border-top:1px solid var(--line)}
+@media(max-width:540px){.folha-vistas{grid-template-columns:1fr 1fr}.verba-tipo summary{font-size:.81rem}}
