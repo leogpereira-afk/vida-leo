@@ -79,7 +79,7 @@ const EsportesAtividades = (() => {
       (b.data + (b.hora || '')).localeCompare(a.data + (a.hora || '')) || String(b.registradoEm || '').localeCompare(a.registradoEm || '') || String(a.nome).localeCompare(String(b.nome)));
   }
   function resumo(atividades, periodo, modalidade = '') {
-    const itens = atividades.filter(a => a.data >= periodo.inicio && a.data <= periodo.fim && (!modalidade || modalidade === a.modalidade));
+    const itens = atividades.filter(a => (!periodo || (a.data >= periodo.inicio && a.data <= periodo.fim)) && (!modalidade || modalidade === a.modalidade));
     const presentes = itens.filter(a => a.calorias != null), cronometrados = itens.filter(a => a.duracaoSeg != null);
     const percursos=itens.filter(a=>['corrida','mtb'].includes(a.modalidade) || (a.modalidade==='hyrox' && a.distanciaKm!=null)),
       distancias=percursos.filter(a=>a.distanciaKm!=null);
@@ -304,18 +304,24 @@ const EsportesAtividades = (() => {
       else {opcoesDeVinculo(vinculo.value);sugerirManual();}
     } };
   }
-  function painel({modalidade='', somenteCache=false, calendario, registrarAoAbrir=false}={}) {
+  function painel({modalidade='', somenteCache=false, calendario, registrarAoAbrir=false, preferenciaPeriodo=null}={}) {
     const host = no('section','eativ-painel'), filtros = no('div','eativ-filtros'), nav = no('div','eativ-periodos');
     const toolbar = no('div','eativ-acoes'), filtroModal = no('select'), range = no('strong','eativ-range'), navData = no('div','eativ-setas');
     const corpo = no('div','eativ-corpo'), status = no('small','eativ-status'), formHost = no('div'), aviso = no('span','eativ-feedback');
     aviso.setAttribute('role','status');
-    let unidade='semana', dia=hoje(), esporte=modalidade, erro='', edicao=null;
+    let unidade=preferenciaPeriodo?.unidade || 'semana', dia=hoje(), esporte=modalidade, erro='', edicao=null;
+    function selecionarPeriodo(id) {
+      unidade=id;
+      if (preferenciaPeriodo) preferenciaPeriodo.unidade=id;
+      render();
+    }
     function render() {
-      const recorte = intervalo(unidade,dia), todasAtividades = atividades(), r = resumo(todasAtividades,recorte,esporte);
+      const recorte = unidade==='tudo' ? null : intervalo(unidade,dia), todasAtividades = atividades(), r = resumo(todasAtividades,recorte,esporte);
       const diasComStravaLivre = new Set(todasAtividades.filter(a=>a.stravaId && !a.manualId).map(a=>a.data));
-      range.textContent = recorte.inicio===recorte.fim ? fmtDataAno(recorte.inicio) : fmtDataAno(recorte.inicio)+' a '+fmtDataAno(recorte.fim);
+      navData.hidden=!recorte;
+      if (recorte) range.textContent = recorte.inicio===recorte.fim ? fmtDataAno(recorte.inicio) : fmtDataAno(recorte.inicio)+' a '+fmtDataAno(recorte.fim);
       for (const b of nav.children) b.setAttribute('aria-pressed',String(b.dataset.unidade===unidade));
-      registrarBtn.disabled = dia>hoje();
+      registrarBtn.disabled = !!recorte && dia>hoje();
       status.textContent = situacao(dadosStrava(),erro);
       const kpis = no('div','eativ-kpis');
       const tempo = r.segundos == null ? 'Sem duração registrada' : duracao(r.segundos) +
@@ -327,11 +333,11 @@ const EsportesAtividades = (() => {
         const k = no('div'); k.append(no('small','',nome),no('strong','',valor)); kpis.append(k);
       }
       corpo.replaceChildren(kpis);
-      if (calendario) corpo.append(calendario({dia,unidade,recorte,esporte,itens:r.itens,atualizar:render,
-        abrirRegistro:op=>abrirEditor(op),selecionarDia:(data,novaUnidade='dia')=>{dia=data;unidade=novaUnidade;render();}}));
+      if (calendario && recorte) corpo.append(calendario({dia,unidade,recorte,esporte,itens:r.itens,atualizar:render,
+        abrirRegistro:op=>abrirEditor(op),selecionarDia:(data,novaUnidade='dia')=>{dia=data;selecionarPeriodo(novaUnidade);}}));
       const comparacao=EsportesSessaoHistorico.comparacoes(esporte,todasAtividades);
       if(comparacao)corpo.append(comparacao);
-      if (recorte.inicio.slice(0,4) < hoje().slice(0,4))
+      if (recorte && recorte.inicio.slice(0,4) < hoje().slice(0,4))
         corpo.append(no('small','eativ-status','Este período inclui os treinos lançados na Central e o histórico já importado do Strava.'));
       if (r.modalidades.length) corpo.append(no('p','eativ-modalidades',r.modalidades.join(' · ')));
       if (!r.itens.length) { corpo.append(no('p','eativ-vazio','Nenhum treino registrado neste período.')); return; }
@@ -362,8 +368,9 @@ const EsportesAtividades = (() => {
     }
     function abrirEditor(op={}) {
       aviso.textContent='';
-      edicao = abrirRegistro(formHost,{modalidade:modalidade || esporte,data:dia,...op,aoCancelar:()=>{edicao=null;},aoSalvar:treino=>{
-        edicao=null; dia=treino.data;
+      edicao = abrirRegistro(formHost,{modalidade:modalidade || esporte,data:unidade==='tudo' ? hoje() : dia,...op,aoCancelar:()=>{edicao=null;},aoSalvar:treino=>{
+        edicao=null;
+        if (unidade!=='tudo') dia=treino.data;
         if (!modalidade && esporte && esporte !== treino.modalidade) { esporte=treino.modalidade; opcoes(filtroModal,[['','Todas as modalidades'],...Object.entries(todas)],esporte); }
         render(); aviso.textContent='Treino salvo.';
       }});
@@ -374,8 +381,9 @@ const EsportesAtividades = (() => {
       carregar(forcar,()=>{erro='';atualizarBtn.disabled=false;edicao?.atualizarVinculos();render();},
         motivo=>{erro=motivo;atualizarBtn.disabled=false;render();}, !forcar && somenteCache);
     }
-    for (const [id, label] of Object.entries(periodos)) {
-      const b=botao(label,()=>{unidade=id;render();}); b.dataset.unidade=id;nav.append(b);
+    const periodosDaAba=modalidade==='mtb' ? {...periodos,tudo:'Todo o histórico'} : periodos;
+    for (const [id, label] of Object.entries(periodosDaAba)) {
+      const b=botao(label,()=>selecionarPeriodo(id)); b.dataset.unidade=id;nav.append(b);
     }
     filtros.append(nav);
     if (!modalidade) {

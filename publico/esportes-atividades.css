@@ -1,6 +1,7 @@
 .eativ-painel{background:var(--card);border:1px solid var(--linha);border-radius:16px;padding:clamp(12px,2vw,22px);display:grid;gap:12px;min-width:0}
 .eativ-painel h3,.eativ-painel h4,.eativ-painel p{margin:0}
 .eativ-filtros,.eativ-periodos,.eativ-acoes,.eativ-setas{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.eativ-setas[hidden]{display:none}
 .eativ-filtros{justify-content:space-between}
 .eativ-painel button,.eativ-painel select{font:inherit;font-size:.85rem;cursor:pointer;border:1px solid var(--linha);border-radius:9px;padding:7px 10px;color:inherit;background:var(--card)}
 .eativ-painel button:disabled{opacity:.45;cursor:default}

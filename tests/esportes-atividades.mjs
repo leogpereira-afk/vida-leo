@@ -122,3 +122,59 @@ test('histórico anual soma todas as atividades recebidas mesmo quando a lista v
   for(let i=0;i<20;i++) [...p.querySelectorAll('button')].find(b=>b.textContent==='Ver mais atividades').click();
   assert.equal(p.querySelectorAll('li').length,1001);
 });
+
+test('todo o histórico de MTB reúne pedais de vários anos uma vez, inclusive sem trilha', async () => {
+  const app=setup();
+  app.run(`
+    E.esportes={atividadesManuais:[{id:'manual',stravaId:'1',data:'2011-01-01',modalidade:'mtb'}]};
+    stravaCache={atividades:[],em:Date.now()};
+    const pedal=(id,tipo,data)=>({id,tipo,inicioLocal:data+'T08:00:00',distanciaM:1000});
+    stravaCache.atividades.push(pedal('1','Ride','2011-01-01'),pedal('2','Run','2011-01-01'),
+      ...Array.from({length:53},(_,i)=>pedal(String(i+3),'MountainBikeRide',i===0?hoje():'2014-03-01')));
+  `);
+  const p=app.run('EsportesAtividades.painel({modalidade:"mtb",calendario:()=>document.createElement("aside")})');
+  await Promise.resolve();
+  const botao=p.querySelector('[data-unidade=tudo]');
+  assert.ok(botao);
+  assert.equal(p.querySelector('.eativ-kpis strong').textContent,'1 treino');
+  botao.click();
+  assert.equal(botao.getAttribute('aria-pressed'),'true');
+  assert.equal(p.querySelector('.eativ-setas').hidden,true);
+  assert.equal(p.querySelector('aside'),null);
+  assert.match(p.querySelector('.eativ-kpis').textContent,/54 treinos/);
+  assert.equal(p.querySelectorAll('.eativ-lista li').length,50);
+  [...p.querySelectorAll('button')].find(b=>b.textContent==='Ver mais atividades').click();
+  assert.equal(p.querySelectorAll('.eativ-lista li').length,54);
+  [...p.querySelectorAll('button')].find(b=>b.textContent==='Editar').click();
+  const form=p.querySelector('form');
+  assert.equal(form.querySelector('[name=data]').value,'2011-01-01');
+  form.onsubmit({preventDefault(){}});
+  assert.match(p.querySelector('.eativ-kpis').textContent,/54 treinos/);
+  assert.equal(app.run('E.esportes.atividadesManuais.length'),1);
+  p.querySelector('[data-unidade=semana]').click();
+  assert.equal(p.querySelector('.eativ-setas').hidden,false);
+  assert.ok(p.querySelector('aside'));
+  assert.equal(p.querySelector('.eativ-kpis strong').textContent,'1 treino');
+  for(const modalidade of ['','corrida','hyrox','musculacao']){
+    assert.equal(app.run('EsportesAtividades.painel({modalidade:'+JSON.stringify(modalidade)+'})').querySelector('[data-unidade=tudo]'),null);
+  }
+  app.run('stravaCache.atividades=[]; E.esportes.atividadesManuais=[]');
+  botao.click();
+  assert.match(p.querySelector('.eativ-kpis').textContent,/0 treinos/);
+  assert.ok(p.querySelector('.eativ-vazio'));
+});
+
+test('link direto abre todos os pedais e respeita o período e a aba escolhidos em seguida', () => {
+  const {ctx,run,document}=setup();
+  ctx.location.search='?mtb=historico';
+  run('irTela("esportes-mtb")');
+  const selecionado=seletor=>document.querySelector(seletor)?.getAttribute('aria-pressed');
+  assert.equal(selecionado('[data-aba=atividades]'),'true');
+  assert.equal(selecionado('[data-unidade=tudo]'),'true');
+  document.querySelector('[data-unidade=mes]').click();
+  document.querySelector('[data-aba=manual]').click();
+  run('irTela("esportes-mtb")');
+  assert.equal(selecionado('[data-aba=manual]'),'true');
+  document.querySelector('[data-aba=atividades]').click();
+  assert.equal(selecionado('[data-unidade=mes]'),'true');
+});

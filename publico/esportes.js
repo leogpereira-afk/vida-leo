@@ -82,6 +82,9 @@ var EsportesUI = (function () {
     if(secao==='resumo'){capaCentral(pagina);return;}
     if(secao==='strava'){pagina.appendChild(navegacao(secao));vStrava(pagina);return;}
     const nome=secoes.find(([id])=>id===secao)[1];
+    const parametros=new URLSearchParams(location.search);
+    const historicoMtb=secao==='mtb' && parametros.get('mtb')==='historico';
+    const preferenciaPeriodo=historicoMtb ? (filtro.esportesPeriodoMtb ||= {unidade:'tudo'}) : null;
     const cabecalho = hero(secao,nome);
     const [rotuloRegistrar,rotuloGuia,assuntoGuia] = acoesRapidas[secao];
     const acoes = el('<div class="ec-hero-acoes"></div>');
@@ -115,7 +118,7 @@ var EsportesUI = (function () {
       else if(id==='rotina')EsportesRotina.render(conteudo,secao);
       else if(id==='manual')conteudo.append(EsportesGuia.guia(secao,assunto));
       else {
-        const painel = EsportesAtividades.painel({modalidade:secao,registrarAoAbrir,
+        const painel = EsportesAtividades.painel({modalidade:secao,registrarAoAbrir,preferenciaPeriodo,
           calendario:EsportesCalendario.render, somenteCache:!salvarEscolha&&pagina.dataset.baseRemota==='true'});
         conteudo.append(painel);
         if(registrarAoAbrir){
@@ -127,7 +130,7 @@ var EsportesUI = (function () {
     }
     for(const [id,titulo] of opcoes){const b=botao(titulo,id,()=>selecionar(id,true));b.dataset.aba=id;botoes.append(b);}
     const anterior=filtro.esportesDetalhe;
-    const abaInicial = secao==='hyrox' && new URLSearchParams(location.search).get('hyrox')==='aquecimentos'
+    const abaInicial = historicoMtb ? 'atividades' : secao==='hyrox' && parametros.get('hyrox')==='aquecimentos'
       ? 'aquecimentos' : 'exercicios';
     selecionar(anterior?.modalidade===secao&&opcoes.some(([id])=>id===anterior.aba)?anterior.aba:abaInicial,false);
   }
