@@ -117,7 +117,7 @@ const EsportesAtividades = (() => {
     const b = no('button', classe || 'eativ-botao', texto);
     b.type = 'button'; b.onclick = acao; return b;
   }
-  function adicionarPercurso(corpo, id) {
+  function adicionarPercurso(corpo, treino) {
     const espaco = no('div','ecl-acoes');
     const aviso = no('small','eativ-status');
     aviso.setAttribute('role','status');
@@ -126,10 +126,10 @@ const EsportesAtividades = (() => {
       aviso.textContent = 'Carregando percurso…';
       espaco.replaceChildren(aviso);
       try {
-        const resposta = await apiSync('POST',{acao:'stravaPercurso',id});
+        const resposta = await apiSync('POST',{acao:'stravaPercurso',id:treino.stravaId});
         if (!espaco.isConnected) return;
         if (resposta?.polyline === null) { espaco.remove(); return; }
-        const mapa = EsportesPercurso.montar(resposta?.polyline);
+        const mapa = EsportesPercurso.montar(resposta?.polyline, treino);
         if (!mapa) throw Error('Percurso inválido');
         espaco.replaceWith(mapa);
       } catch (erro) {
@@ -184,7 +184,7 @@ const EsportesAtividades = (() => {
         }
         corpo.append(medidas.childElementCount ? medidas : no('p','','Sem medidas registradas para este treino.'));
         if (stravaIdOk(a.stravaId)) {
-          if (naNuvem() && (a.modalidade === 'corrida' || a.modalidade === 'mtb')) adicionarPercurso(corpo,a.stravaId);
+          if (naNuvem() && (a.modalidade === 'corrida' || a.modalidade === 'mtb')) adicionarPercurso(corpo,a);
           const abrirStrava = stravaBtnVer(a.stravaId,'Abrir no Strava');
           abrirStrava.classList.add('ec-strava');
           abrirStrava.prepend(esportesIcone('strava'));

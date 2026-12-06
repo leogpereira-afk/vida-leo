@@ -48,13 +48,13 @@ const EsportesPercurso = (() => {
     return el;
   }
 
-  function desenharBase(mapa, escala, esquerda, topo) {
+  function desenharBase(mapa, escala, esquerda, topo, w = largura, h = altura) {
     const zoom = Math.max(0, Math.min(18, Math.round(Math.log2(escala / 256))));
     const colunas = 2 ** zoom, lado = escala / colunas;
-    const xMin = Math.floor(esquerda / lado), xFim = Math.ceil((esquerda + largura) / lado);
+    const xMin = Math.floor(esquerda / lado), xFim = Math.ceil((esquerda + w) / lado);
     const yMin = Math.max(0, Math.floor(topo / lado));
-    const yFim = Math.min(colunas, Math.ceil((topo + altura) / lado));
-    if (yFim <= yMin || (xFim - xMin) * (yFim - yMin) > 12) return;
+    const yFim = Math.min(colunas, Math.ceil((topo + h) / lado));
+    if (yFim <= yMin || (xFim - xMin) * (yFim - yMin) > 32) return;
     for (let x = xMin; x < xFim; x++) {
       for (let y = yMin; y < yFim; y++) {
         const coluna = ((x % colunas) + colunas) % colunas;
@@ -68,7 +68,7 @@ const EsportesPercurso = (() => {
     }
   }
 
-  function montar(polyline) {
+  function montar(polyline, treino) {
     const rota = projetar(polyline);
     if (!rota) return null;
     const {pontos,oeste,leste,norte,sul} = rota;
@@ -106,7 +106,150 @@ const EsportesPercurso = (() => {
     credito.textContent = '© OpenStreetMap';
     painel.append(mapa,credito);
     figura.append(legenda,painel);
+    const ampliar = botao('Ampliar mapa', () => abrirMapa(mapa,escala,esquerda,topo,credito));
+    ampliar.className = 'ecl-ampliar';
+    painel.insertBefore(ampliar,credito);
+    const exportar = botao('Baixar percurso GPX', () => {
+      const xml = gpx(pontos);
+      const url = URL.createObjectURL(new Blob([xml],{type:'application/gpx+xml'}));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'percurso-'+(treino?.data || 'strava')+'-'+(treino?.stravaId || 'gps')+'.gpx';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
+    });
+    figura.append(exportar);
+    if (treino?.hora && typeof googleFetch === 'function') {
+      const fotos = document.createElement('div');
+      figura.append(fotos);
+      Promise.resolve().then(()=>carregarFotos(fotos,treino,pontos));
+    }
     return figura;
+  }
+
+  function botao(texto,acao) {
+    const b=document.createElement('button');
+    b.type='button'; b.className='btn ghost mini'; b.textContent=texto; b.onclick=acao;
+    return b;
+  }
+
+  function latitude(y) { return Math.atan(Math.sinh(Math.PI*(1-2*y)))*180/Math.PI; }
+  function longitude(x) { return ((x*360)%360+360)%360-180; }
+  function gpx(pontos) {
+    const track=pontos.map(([x,y])=>'<trkpt lat="'+latitude(y).toFixed(5)+'" lon="'+longitude(x).toFixed(5)+'"/>');
+    return '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Central de Esportes" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Percurso</name><trkseg>'+track.join('')+'</trkseg></trk></gpx>';
+  }
+
+  function abrirMapa(original,escala,esquerda,topo,credito) {
+    abrirModal('Percurso GPS','',corpo=>{
+      corpo.closest('.modal').classList.add('ecl-modal-mapa');
+      const painel=document.createElement('div');
+      painel.className='ecl-percurso-mapa ecl-grande';
+      const w=640,h=420;
+      const mapa=svg('svg',{viewBox:'0 0 640 420',role:'img','aria-label':'Percurso ampliado'});
+      const base=svg('g',{}), linha=svg('g',{});
+      for(const el of original.querySelectorAll('polyline')) {
+        const copia=el.cloneNode(false);
+        copia.setAttribute('vector-effect','non-scaling-stroke');
+        linha.append(copia);
+      }
+      mapa.append(base,linha); painel.append(mapa,credito.cloneNode(true));
+      const inicial=Math.min(w/largura,h/altura);
+      let zoom=inicial,x=w/2,y=h/2;
+      const toques=new Map();
+      function pintar() {
+        const dx=x-zoom*largura/2,dy=y-zoom*altura/2;
+        linha.setAttribute('transform','translate('+dx+' '+dy+') scale('+zoom+')');
+        const nova=svg('g',{});
+        desenharBase(nova,escala*zoom,esquerda*zoom-dx,topo*zoom-dy,w,h);
+        base.replaceChildren(...Array.from(nova.children));
+      }
+      function aproximar(fator) {
+        const anterior=zoom;
+        zoom=Math.max(inicial,Math.min(inicial*32,zoom*fator));
+        x=w/2+(x-w/2)*zoom/anterior; y=h/2+(y-h/2)*zoom/anterior;
+        pintar();
+      }
+      mapa.onpointerdown=e=>{
+        mapa.setPointerCapture(e.pointerId);
+        toques.set(e.pointerId,[e.clientX,e.clientY]);
+      };
+      mapa.onpointermove=e=>{
+        const anterior=toques.get(e.pointerId);
+        if(!anterior)return;
+        const rect=mapa.getBoundingClientRect();
+        toques.delete(e.pointerId);
+        const outro=toques.values().next().value;
+        if(outro){
+          const antes=Math.hypot(anterior[0]-outro[0],anterior[1]-outro[1]);
+          const depois=Math.hypot(e.clientX-outro[0],e.clientY-outro[1]);
+          if(antes>0 && depois>0)aproximar(depois/antes);
+        } else {
+          x+=(e.clientX-anterior[0])*w/rect.width; y+=(e.clientY-anterior[1])*h/rect.height;
+          pintar();
+        }
+        toques.set(e.pointerId,[e.clientX,e.clientY]);
+      };
+      mapa.onlostpointercapture=e=>toques.delete(e.pointerId);
+      corpo.append(painel,botao('− Zoom',()=>aproximar(.5)),botao('+ Zoom',()=>aproximar(2)),
+        botao('Ver percurso inteiro',()=>{zoom=inicial;x=w/2;y=h/2;pintar();}));
+      pintar();
+    },null,{recarregar:false});
+  }
+
+  // A hora EXIF é local à câmera, assim como inicioLocal no histórico do Strava.
+  function pertoDaRota(local,pontos) {
+    if(!Number.isFinite(local?.latitude)||!Number.isFinite(local.longitude))return false;
+    const x=(local.longitude+180)/360;
+    const y=(1-Math.asinh(Math.tan(local.latitude*Math.PI/180))/Math.PI)/2;
+    const tolerancia=150/(40075017*Math.cos(local.latitude*Math.PI/180));
+    for(let i=1;i<pontos.length;i++) {
+      const [a,b]=pontos[i-1],[c,d]=pontos[i],dx=c-a,dy=d-b;
+      const px=x+Math.round(a-x)-a,py=y-b;
+      const t=Math.max(0,Math.min(1,(px*dx+py*dy)/(dx*dx+dy*dy)||0));
+      if(Math.hypot(px-t*dx,py-t*dy)<=tolerancia)return true;
+    }
+    return false;
+  }
+
+  async function carregarFotos(host,treino,pontos) {
+    const inicio=Date.parse(treino.data+'T'+treino.hora+':00Z');
+    const fim=inicio+1000*(treino.elapsedTime||treino.duracaoSeg||0)+59999;
+    if(!host.isConnected||!Number.isFinite(inicio))return;
+    host.textContent='Buscando fotos do treino no Drive…';
+    const lista=document.createElement('div'); lista.className='ecl-fotos';
+    // O upload pode acontecer muito depois da captura. Não cortar pela data final de upload.
+    const desde=new Date(inicio-86400000).toISOString();
+    const params=new URLSearchParams({q:"trashed = false and mimeType contains 'image/' and modifiedTime >= '"+desde+"'",
+      pageSize:'1000',fields:'nextPageToken,files(id,name,thumbnailLink,imageMediaMetadata(time,location))'});
+    try {
+      do {
+        const r=await googleFetch('drive','files?'+params);
+        const pagina=await r.json();
+        if(!host.isConnected)return;
+        for(const f of pagina.files||[]) {
+          const meta=f.imageMediaMetadata;
+          const local=String(meta?.time||'').match(/^(\d{4})[:-](\d{2})[:-](\d{2})[ T](\d{2}:\d{2}:\d{2})/);
+          if(!local)continue;
+          const hora=Date.parse(local[1]+'-'+local[2]+'-'+local[3]+'T'+local[4]+'Z');
+          if(!(hora>=inicio && hora<=fim) || !pertoDaRota(meta.location,pontos))continue;
+          const link=document.createElement('a');
+          link.href='https://drive.google.com/open?id='+encodeURIComponent(f.id);
+          link.target='_blank'; link.rel='noopener noreferrer';link.textContent=f.name||'Foto do treino';
+          if(f.thumbnailLink && f.thumbnailLink.startsWith('https://')) {
+            const img=document.createElement('img');img.alt='';img.loading='lazy';img.src=f.thumbnailLink;
+            img.onerror=()=>img.remove();link.prepend(img);
+          }
+          lista.append(link);
+        }
+        if(!pagina.nextPageToken)break;
+        params.set('pageToken',pagina.nextPageToken);
+      } while(host.isConnected);
+      host.textContent=lista.childElementCount?'Fotos do treino':'Nenhuma foto do Drive com horário e GPS correspondentes.';
+      if(lista.childElementCount)host.append(lista);
+    } catch {
+      if(host.isConnected){host.textContent='Fotos do Drive indisponíveis. ';host.append(botao('Tentar novamente',()=>carregarFotos(host,treino,pontos)));}
+    }
   }
 
   return {montar};

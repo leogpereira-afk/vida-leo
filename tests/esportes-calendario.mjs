@@ -219,6 +219,7 @@ async function abrirMesComPercursos(hostname='central-teste.github.io') {
   const {document,run,ctx}=setup({hostname});
   ctx.sessionStorage.getItem=chave=>chave==='cl_token' ? 'sessao-de-teste' : null;
   const pedidos=[];
+  ctx.googleFetch=async()=>({json:async()=>({files:[]})});
   ctx.apiSync=(metodo,corpo)=>new Promise(resolve=>{
     pedidos.push({metodo,acao:corpo.acao,id:corpo.id,responder:polyline=>resolve({polyline})});
   });

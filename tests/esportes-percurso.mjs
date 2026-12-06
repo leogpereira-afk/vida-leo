@@ -60,3 +60,31 @@ test('rejeita GPS incompleto, inválido, estacionário ou acima do limite', () =
     assert.equal(mapa.montar(entrada),null);
   }
 });
+
+test('mapa ampliado, GPX e fotos com horário e localização do treino',async()=>{
+  const {document}=parseHTML('<html><body><div class="modal"><div id="corpo"></div></div></body></html>');
+  let exportado, paginas=0;
+  const foto={id:'teste',name:'Foto correspondente',imageMediaMetadata:{time:'2024:05:02 10:10:00',location:{latitude:0,longitude:.005}}};
+  const ctx={document,URLSearchParams,Blob,setTimeout:()=>{},URL:{createObjectURL:b=>{exportado=b;return 'blob:teste';}},
+    abrirModal:(_t,_s,fn)=>fn(document.querySelector('#corpo')),
+    googleFetch:async()=>({json:async()=>++paginas===1?{files:[],nextPageToken:'dois'}:{files:[foto,
+      {...foto,name:'Longe',imageMediaMetadata:{...foto.imageMediaMetadata,location:{latitude:30,longitude:20}}},
+      {...foto,name:'Antes',imageMediaMetadata:{...foto.imageMediaMetadata,time:'2024:05:02 08:00:00'}}]}})};
+  const api=vm.runInNewContext(fonte+'\nEsportesPercurso',ctx);
+  const figura=api.montar(percursoEmL,{hora:'10:00',data:'2024-05-02',duracaoSeg:1800});
+  document.body.append(figura);
+  await new Promise(ok=>setImmediate(ok));
+  assert.equal(paginas,2);
+  assert.equal(figura.querySelector('.ecl-fotos').textContent,'Foto correspondente');
+  figura.querySelector('.ecl-ampliar').click();
+  const ampliado=document.querySelector('.ecl-grande svg');
+  const transform=()=>ampliado.lastElementChild.getAttribute('transform');
+  const inicio=transform();
+  const botoes=[...document.querySelectorAll('#corpo button')];
+  botoes.find(b=>b.textContent==='+ Zoom').click();assert.notEqual(transform(),inicio);
+  botoes.find(b=>b.textContent==='Ver percurso inteiro').click();assert.equal(transform(),inicio);
+  [...figura.querySelectorAll('button')].find(b=>b.textContent.includes('GPX')).click();
+  const xml=await exportado.text();
+  assert.match(xml,/<trkpt lat="0.00000" lon="0.01000"/);
+  assert.equal((xml.match(/<trkpt /g)||[]).length,3);
+});

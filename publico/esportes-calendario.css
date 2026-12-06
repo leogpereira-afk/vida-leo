@@ -254,3 +254,10 @@
   font-size: .67rem;
   line-height: 1.25;
 }
+.ecl-percurso-mapa .ecl-ampliar { position:absolute; inset:0; width:100%; border:0; background:transparent; color:transparent; font-size:0; cursor:zoom-in }
+.ecl-ampliar::after { content:'Ampliar ⤢'; position:absolute; top:6px; right:6px; padding:3px 7px; background:white; color:#234b43; font-size:.78rem; border-radius:6px }
+.ecl-modal-mapa { width:min(94vw,860px); max-width:94vw }
+.ecl-grande svg { touch-action:none;cursor:grab }
+.ecl-percurso > button,.ecl-modal-mapa .mcorpo > button {margin:6px 5px 0 0}
+.ecl-fotos { display:flex;gap:8px;overflow-x:auto }
+.ecl-fotos img { display:block;width:96px;height:72px;object-fit:cover;border-radius:6px }
