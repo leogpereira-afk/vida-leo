@@ -127,7 +127,9 @@ test('semana e mês identificam os esportes realizados de cada dia e respeitam o
 });
 
 test('o ícone abre os dados do próprio treino e mantém o mês e o filtro ao fechar a ficha', () => {
-  const {document,run}=abrir();
+  const {document,run,ctx}=abrir();
+  const abasAbertas=[];
+  ctx.window.open=(...args)=>abasAbertas.push(args);
   const dia=run(`
     const ref=new Date();
     const diaFicha=dataLocal(new Date(ref.getFullYear(),ref.getMonth()-1,12));
@@ -149,12 +151,21 @@ test('o ícone abre os dados do próprio treino e mantém o mês e o filtro ao f
   const data=()=>document.querySelector('.ecl-grade button[data-data="'+dia+'"]');
   const icone=modalidade=>data().closest('.ecl-celula').querySelector('.ecl-esportes [data-modalidade="'+modalidade+'"] svg');
   const janela=()=>document.querySelector('#modais [role=dialog]');
+  const botaoStrava=()=>[...janela().querySelectorAll('button')].find(b=>b.textContent.includes('Abrir no Strava'));
   const metricas=()=>Object.fromEntries([...janela().querySelectorAll('.ecl-detalhes-metricas dt')]
     .map(dt=>[dt.textContent,dt.nextElementSibling.textContent]));
   function conferirMes() {
     assert.equal(mes.getAttribute('aria-pressed'),'true');
     assert.equal(document.querySelector('.eativ-range').textContent,periodo);
     assert.ok(data());
+  }
+  function conferirAberturaNoStrava(id) {
+    const ficha=janela(), botao=botaoStrava();
+    assert.ok(botao,'a ficha vinculada oferece Abrir no Strava');
+    botao.click();
+    assert.deepEqual(abasAbertas.splice(0),[['https://www.strava.com/activities/'+id,'_blank','noopener']]);
+    assert.equal(janela(),ficha);
+    conferirMes();
   }
   const pedal=icone('mtb').closest('button');
   assert.ok(pedal && !data().contains(pedal),'o ícone tem um botão independente do botão do dia');
@@ -166,7 +177,7 @@ test('o ícone abre os dados do próprio treino e mantém o mês e o filtro ao f
   assert.match(metricas()['Duração'],/1 h/);
   assert.equal(metricas().Calorias,'510 kcal');
   assert.equal(metricas()['Distância'],'21,75 km');
-  conferirMes();
+  conferirAberturaNoStrava('201');
   janela().querySelector('.fechar').click();
   assert.equal(janela(),null);
 
@@ -175,6 +186,7 @@ test('o ícone abre os dados do próprio treino e mantém o mês e o filtro ao f
   filtro.onchange();
   const corrida=icone('corrida').closest('button');
   corrida.click();
+  assert.equal(botaoStrava(),undefined);
   const escolhas=[...janela().querySelectorAll('.ecl-escolha-treinos button')];
   assert.equal(escolhas.length,2,'a corrida vinculada ao Strava conta uma vez');
   assert.ok(escolhas.some(b=>b.textContent.includes('Corrida leve')));
@@ -183,6 +195,7 @@ test('o ícone abre os dados do próprio treino e mantém o mês e o filtro ao f
   assert.match(metricas()['Duração'],/30 min/);
   assert.equal(metricas().Calorias,'0 kcal');
   assert.equal(metricas()['Distância'],undefined);
+  assert.equal(botaoStrava(),undefined);
   [...janela().querySelectorAll('button')].find(b=>b.textContent==='Voltar aos treinos').click();
   const vinculada=[...janela().querySelectorAll('.ecl-escolha-treinos button')].find(b=>b.textContent.includes('Corrida leve'));
   assert.match(vinculada.textContent,/06:00/);
@@ -190,6 +203,7 @@ test('o ícone abre os dados do próprio treino e mantém o mês e o filtro ao f
   assert.match(janela().textContent,/Corrida leve/);
   assert.equal(metricas()['Distância'],'7,25 km');
   assert.equal(metricas().Calorias,'380 kcal');
+  conferirAberturaNoStrava('200');
   janela().querySelector('.fechar').click();
   assert.equal(janela(),null);
   conferirMes();

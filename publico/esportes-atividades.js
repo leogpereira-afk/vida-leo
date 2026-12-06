@@ -160,6 +160,13 @@ const EsportesAtividades = (() => {
           medida('Distância', km > 0 && km < 1 ? fmt(km * 1000,1) + ' m' : fmt(km,2) + ' km');
         }
         corpo.append(medidas.childElementCount ? medidas : no('p','','Sem medidas registradas para este treino.'));
+        if (stravaIdOk(a.stravaId)) {
+          const abrirStrava = stravaBtnVer(a.stravaId,'Abrir no Strava');
+          abrirStrava.classList.add('ec-strava');
+          abrirStrava.prepend(esportesIcone('strava'));
+          abrirStrava.title = 'Abre esta atividade em outra aba';
+          corpo.append(abrirStrava);
+        }
         if (varios) {
           corpo.append(botao('Voltar aos treinos', () => escolher(a), 'btn ghost'));
           nome.focus();
