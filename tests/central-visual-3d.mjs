@@ -19,7 +19,8 @@ test('Central 3D: atalhos filtram por nome e assunto sem gravar dados',()=>{
  const {run,document}=setup();
  run("var estadoAntes=JSON.stringify(E);var gravacoes=0;localStorage.setItem=()=>gravacoes++;irTela('inicio')");
  const raiz=document.querySelector('.leo-areas');
- assert.equal(raiz.querySelectorAll('[data-area]').length,8);
+ assert.equal(raiz.querySelectorAll('[data-area]').length,9);
+ assert.ok(raiz.querySelector('[data-area="lideranca-palestras"]'));
  const todos=raiz.querySelector('.leo-areas-alternar');todos.click();
  const esperados=JSON.parse(run("JSON.stringify(MODS.filter(m=>!m.url&&!m.oculto&&m.id!=='inicio').map(m=>m.id))"));
  assert.deepEqual([...raiz.querySelectorAll('[data-area]')].map(x=>x.dataset.area),esperados);
@@ -29,7 +30,7 @@ test('Central 3D: atalhos filtram por nome e assunto sem gravar dados',()=>{
  assert.equal(raiz.querySelector('[role=status]').textContent,'1 área encontrada');
  input.value='reservas';input.oninput();assert.equal(raiz.querySelector('[data-area]').dataset.area,'viagens');
  input.value='zzzz';input.oninput();assert.equal(raiz.querySelectorAll('[data-area]').length,0);assert.match(raiz.querySelector('[role=status]').textContent,/Nenhuma área/);
- input.value='';input.oninput();todos.click();assert.equal(raiz.querySelectorAll('[data-area]').length,8);
+ input.value='';input.oninput();todos.click();assert.equal(raiz.querySelectorAll('[data-area]').length,9);
  assert.equal(run('JSON.stringify(E)===estadoAntes'),true);assert.equal(run('gravacoes'),0);
 });
 

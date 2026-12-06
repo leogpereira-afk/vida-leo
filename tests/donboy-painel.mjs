@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setup } from './helpers/dom.mjs';
 
-test('DON BOY aparece logo após Início como tela interna',()=>{
+test('Agentes aparece após Liderança & Palestras como tela interna',()=>{
  const {run}=setup();
- assert.deepEqual(JSON.parse(run('JSON.stringify(MODS.slice(0,3).map(m=>m.id))')),['inicio','donboy','agenda']);
+ assert.deepEqual(JSON.parse(run('JSON.stringify(MODS.slice(0,4).map(m=>m.id))')),['inicio','lideranca-palestras','donboy','agenda']);
  assert.equal(run("MODS.find(m=>m.id==='donboy')?.url"),undefined);
 });
 

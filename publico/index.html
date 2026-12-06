@@ -683,6 +683,11 @@ tr:hover .lixo{opacity:1}
 <link rel="stylesheet" href="./donboy-painel.css?v=05a4255f7b34">
 <link rel="stylesheet" href="donboy-email.css?v=ed0e5b4334e2">
 <link rel="stylesheet" href="./marketing.css?v=58f36e2795bf">
+<link rel="stylesheet" href="./lideranca/painel.css?v=f548d649768c">
+<link rel="stylesheet" href="./lideranca/hub.css?v=dd8f62e4fec1">
+<link rel="stylesheet" href="./lideranca/ui.css?v=23c1a9839c4b">
+<link rel="stylesheet" href="./lideranca/jornada.css?v=98ef9f9f825e">
+<link rel="stylesheet" href="./lideranca/pessoas.css?v=10dfdd73b810">
 <link rel="stylesheet" href="./leonardo-design.css?v=b342d9620eec">
 <link rel="stylesheet" href="./rendimentos-avancado.css?v=d3935d407276">
 <link rel="stylesheet" href="./rendimentos-dashboards.css?v=b83506bd9cc8">
@@ -776,7 +781,7 @@ tr:hover .lixo{opacity:1}
 <script src="./fortemais-obras-dashboard.js?v=d8bd2eac5e6f"></script>
 <script src="openclaw-fila.js?v=066cb079a2b5"></script>
 <script src="./saude-comparacao.js?v=c7876474a532"></script>
-<script src="./leonardo-design.js?v=dfde73f13a29"></script>
+<script src="./leonardo-design.js?v=5c4c63f3a765"></script>
 <script src="./rendimentos-modelo.js?v=a2faa87ce0bd"></script>
 <script src="./rendimentos-dashboards-modelo.js?v=0987eb11dd63"></script>
 <script src="./financeiro-graficos.js?v=493dcd6ca9b6"></script>
@@ -2388,8 +2393,20 @@ async function vAgentes(m){
 // Logos oficiais disponíveis nas telas; a lateral usa os emojis escolhidos pelo usuário.
 const LOGO_DRIVE='<svg viewBox="0 0 87.3 78" aria-hidden="true"><path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/><path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0-1.2 4.5h27.5z" fill="#00ac47"/><path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/><path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/><path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/><path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/></svg>';
 const LOGO_STRAVA='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#FC4C02" d="M15.387 17.944l-2.089-4.116h-3.065L15.387 24l5.15-10.172h-3.066m-7.008-5.599l2.836 5.598h4.172L10.463 0l-7 13.828h4.169"/></svg>';
+async function vLiderancaPalestras(pagina){
+  const {montarLideranca} = await import('./lideranca/central.js');
+  if(!pagina.isConnected)return;
+  await montarLideranca(pagina, {
+    sessao: pegaToken(), local: DEV,
+    listar: async (consulta, opcoes) => {
+      if(!googleConectado('drive'))await driveConectar();
+      return driveListar(consulta, opcoes);
+    },
+  });
+}
 const MODS=[
   {id:'inicio',ic:'🏠',nome:'Início',grupo:'',render:vInicio},
+  {id:'lideranca-palestras',ic:'🎙️',nome:'Liderança & Palestras',grupo:'',render:vLiderancaPalestras},
   {id:'donboy',ic:'◈',nome:'Agentes',grupo:'',render:vAgentes},
   {id:'agenda',ic:'📅',nome:'Agenda',grupo:'',render:vAgenda},
   {id:'planilhas',ic:'📊',nome:'Planilhas',grupo:'',render:vPlanilhas},

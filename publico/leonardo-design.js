@@ -2,6 +2,7 @@
 const LeonardoDesign = (() => {
   const areas = {
     inicio: ['#3840e8','#9298ff','#24296a','home'],
+    'lideranca-palestras': ['#393cce','#c6c9ff','#302e79','compass'],
     donboy: ['#6941c6','#c4a8ff','#39275c','spark'],
     agenda: ['#2563a6','#94c5ff','#203e61','calendar'],
     planilhas: ['#2c7059','#8fd6b7','#244a3e','table'],
@@ -53,7 +54,7 @@ const LeonardoDesign = (() => {
     settings:'<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>'
   };
   const descricoes = {
-    inicio:'Seu dia em foco',donboy:'Assistentes e decisões',agenda:'Compromissos e prazos',planilhas:'Dados e consultas',
+    inicio:'Seu dia em foco','lideranca-palestras':'Treinamentos, palestras e materiais',donboy:'Assistentes e decisões',agenda:'Compromissos e prazos',planilhas:'Dados e consultas',
     rendimentos:'Entradas e resultados',gastos:'Despesas e recorrentes',empresas:'Negócios e planejamento',marketing:'Canais e resultados',
     bancos:'Contas e organização',patrimonio:'Bens e investimentos',caixavgv:'Obras e recebimentos','universo-holding':'Imóveis, avião e empresas','universo-empresas':'Participações em empresas','universo-imoveis':'Carteira imobiliária',aviao:'Voos e operação',
     viagens:'Roteiros e reservas',demandas:'Próximos passos',saude:'Cuidados e acompanhamento',strava:'Atividades e evolução',
@@ -67,7 +68,7 @@ const LeonardoDesign = (() => {
     return '<img class="leo-icone-3d" src="'+imagens[id]+'" width="64" height="64" alt="" aria-hidden="true" decoding="async">';
   }
   function atalhos(modulos,abrir){
-    const principais=['agenda','demandas','donboy','empresas','rendimentos','gastos','saude','fortemais'];
+    const principais=['agenda','lideranca-palestras','demandas','donboy','empresas','rendimentos','gastos','saude','fortemais'];
     const disponiveis=modulos.filter(m=>!m.url&&!m.oculto&&m.id!=='inicio'&&areas[m.id]);
     const secao=document.createElement('section');secao.className='leo-areas';secao.setAttribute('aria-labelledby','leo-areas-titulo');
     secao.innerHTML='<div class="leo-areas-topo"><div><h2 id="leo-areas-titulo">Suas áreas</h2><p>Acesse o que precisa, em um toque.</p></div><label class="leo-areas-busca"><span>Buscar área</span><input type="search" placeholder="Qual área você procura?"></label><button type="button" class="leo-areas-alternar" aria-controls="leo-areas-grade" aria-expanded="false"></button></div><nav id="leo-areas-grade" class="leo-areas-grade" aria-label="Áreas da Central"></nav><p class="leo-areas-estado" role="status" aria-live="polite"></p>';
