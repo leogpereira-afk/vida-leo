@@ -298,7 +298,7 @@ test('datas de contrato incoerentes exigem verba confirmada por ID, empresa e m�
   const agosto = await lerFolhaMensal(sb, '2026-08', agora)
   assert.deepEqual(
     agosto.rows.map((p) => p.id),
-    ['c1', 'outro', 'p1']
+    ['c1', 'c2', 'outro', 'p1']
   )
   const pessoa = agosto.rows.find((r) => r.id === 'p1')
   assert.equal(pessoa.rosterStatus, 'verificar_datas')
@@ -307,11 +307,90 @@ test('datas de contrato incoerentes exigem verba confirmada por ID, empresa e m�
   assert.equal(pessoa.paidSalary, 220)
   assert.equal(pessoa.paidAdditionsTotal, 10)
   assert.equal(agosto.rows[0].additionsTotal, 35)
-  assert.equal(agosto.totals.missingBase, 2)
+  const comAdiantamento = agosto.rows.find((r) => r.id === 'c2')
+  assert.equal(comAdiantamento.salary, null)
+  assert.deepEqual(comAdiantamento.paidRubrics, [{ type: 'Adiantamento', group: 'remuneracao', amount: 40 }])
+  assert.equal(agosto.totals.missingBase, 3)
   const setembro = await lerFolhaMensal(sb, '2026-09', agora)
   assert.deepEqual(
     setembro.rows.map((p) => p.id),
     ['outro']
   )
   assert.equal(setembro.totals.missingBase, 0)
+})
+
+test('descreve os minutos do espelho, o valor lançado e o valor baixado independentemente', async () => {
+  const ponto = (id, pessoa, minutos, comp = mes) => [
+    'pontos', id, { competencia: comp, colaboradorId: pessoa, extrasMin: minutos, dias: ['campo privado'] }
+  ]
+  const sb = banco(
+    [['p1', {}], ['p2', {}], ['p3', {}], ['p4', {}], ['p5', {}], ['p6', { empresa: 'Outra' }]],
+    [
+      ponto('a', 'p1', 75), ponto('legado', 'p1', 75), ponto('b', 'p2', 0),
+      ponto('c', 'p3', 3), ponto('d', 'p3', 8), ponto('x', null, 1000),
+      ponto('m', 'p4', 75, '2026-11'), ponto('n', 'p5', -1), ponto('z', 'p6', 200),
+      movimento('lancamentos', 'l1', 'hora_extra', 18),
+      pagamento('v1', 'Horas Extras', 16),
+      pagamento('v2', 'Horas Extras', 60, { statusErp: 'EM ABERTO' })
+    ]
+  )
+  const f = await lerFolhaMensal(sb, mes, agora)
+  assert.deepEqual(f.rows.map((p) => [p.id, p.overtimeStatus, p.overtimeMinutes]), [
+    ['p1', 'registrado', 75], ['p2', 'registrado', 0], ['p3', 'conferir', null],
+    ['p4', 'sem_registro', null], ['p5', 'conferir', null]
+  ])
+  assert.equal(f.totals.overtimeMinutes, 75)
+  assert.equal(f.totals.withOvertimeMinutes, 2)
+  assert.deepEqual(f.rows[0].additions, [{ type: 'Horas extras', amount: 18 }])
+  assert.deepEqual(f.totals.paidRubrics, [{ type: 'Horas Extras', group: 'adicional', amount: 16 }])
+  assert.ok(sb.leituras.filter((l) => l.colecao === 'pontos').every((l) =>
+    l.campos === 'id,colaboradorId:registro->colaboradorId,extrasMin:registro->extrasMin'
+  ))
+})
+
+test('discrimina benefícios, encargos nominais baixados e provisões do RH pela base de pagamentos', async () => {
+  const sb = banco([['p1', {}], ['p2', {}], ['p3', {}]], [
+    pagamento('a', 'Salário', 180), pagamento('b', 'Adiantamento', 60),
+    pagamento('c', 'FGTS', 13, { idMubi: 'guia-individual' }),
+    pagamento('cc', 'FGTS', 13, { idMubi: 'guia-individual' }),
+    pagamento('d', 'INSS', 10), pagamento('e', 'Alimentação', 20), pagamento('f', 'Bônus', 16),
+    pagamento('g', 'Férias', 220), pagamento('h', 'FGTS', 77, { statusErp: 'ESTORNADO' }),
+    pagamento('i', 'INSS', 18, { colaboradorId: null }), pagamento('j', 'Retirada', 150),
+    pagamento('k', 'Adiantamento', 0, { colaboradorId: 'p2' })
+  ])
+  const f = await lerFolhaMensal(sb, mes, agora)
+  assert.deepEqual(f.totals.provisions, { base: 240, fgts: 19.2, decimoTerceiro: 20, ferias: 26.67 })
+  assert.equal(f.totals.withProvisions, 2)
+  assert.deepEqual(f.rows[1].provisions, { base: 0, fgts: 0, decimoTerceiro: 0, ferias: 0 })
+  assert.equal(f.rows[2].provisions, null)
+  assert.deepEqual(f.rows[2].paidRubrics, [])
+  assert.deepEqual(f.rows[0].paidRubrics.filter((r) => r.group === 'encargo'), [
+    { type: 'FGTS', group: 'encargo', amount: 13 }, { type: 'INSS', group: 'encargo', amount: 10 }
+  ])
+  assert.deepEqual(f.totals.paidRubrics.find((r) => r.type === 'Alimentação'), {
+    type: 'Alimentação', amount: 20, group: 'beneficio'
+  })
+  assert.deepEqual(f.rows[0].paidAdditions, [{ type: 'Bônus', amount: 16 }])
+  assert.ok(!f.totals.paidRubrics.some((r) => r.type === 'Retirada' || r.type === 'IRRF'))
+})
+
+test('pagamento individual do acerto depois da saída não reativa contrato ou aumenta salário-base', async () => {
+  const saiu = { statusId: 'encerrado', dataDesligamento: '2026-10-05', adicionais: 100 }
+  const sb = banco([['p1', saiu], ['p2', saiu], ['p3', {}], ['p4', saiu]], [
+    pagamento('a', 'FGTS', 23), pagamento('b', 'Férias', 16), pagamento('c', 'Bônus', 22),
+    pagamento('d', 'Salário', 20, { colaboradorId: 'p2' }),
+    pagamento('e', 'INSS', 23, { colaboradorId: 'p4', statusErp: 'EM ABERTO' }),
+    movimento('lancamentos', 'l', 'hora_extra', 15)
+  ])
+  const f = await lerFolhaMensal(sb, mes, agora)
+  assert.deepEqual(f.rows.map((p) => p.id), ['p1', 'p3'])
+  const p = f.rows[0]
+  assert.equal(p.rosterStatus, 'pagamento_apos_saida')
+  assert.equal(p.salary, null)
+  assert.equal(p.registeredAllowance, null)
+  assert.equal(p.provisions, null)
+  assert.deepEqual(p.additions, [])
+  assert.deepEqual(p.paidRubrics.map((r) => r.type), ['Férias', 'FGTS'])
+  assert.equal(f.totals.base, 1000)
+  assert.equal(f.totals.missingBase, 0)
 })

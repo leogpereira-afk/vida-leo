@@ -52,3 +52,14 @@
   .folha-cabecalho{align-items:flex-start;flex-direction:column;gap:10px}
   .folha-cabecalho label,.folha-cabecalho select{width:100%}
 }
+.folha-vistas{display:flex;flex-wrap:wrap;gap:5px;align-items:stretch;max-width:100%;justify-self:start;padding:4px;background:#e9edf5;border:1px solid #d8dfeb;border-radius:10px}
+.folha-vistas button{min-height:40px;padding:8px 13px;border:1px solid transparent;border-radius:7px;color:#334566;font:inherit;font-weight:650;font-size:.85rem;line-height:1.25}
+.folha-vistas button[aria-pressed="true"]{background:white;border-color:#d2daea;color:#253868;box-shadow:0 1px 3px #25375d1a}
+.folha-vistas button:focus-visible{outline:2px solid #4559b5;outline-offset:1px}
+.folha-tabela-verbas thead th:nth-child(n){width:auto}
+.folha-tabela-verbas thead th:first-child{width:27%}
+.folha-pagamentos>div>small{font-weight:600}
+@media(max-width:540px){
+  .folha-vistas{display:grid;grid-template-columns:1fr 1fr 1fr;width:100%;gap:2px}
+  .folha-vistas button{padding:7px 3px;font-size:.8rem}
+}

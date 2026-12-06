@@ -16,6 +16,21 @@ const categoriasPagas = new Set([
   'Incentivo de Produtividade',
   'Incentivo de Viagens'
 ])
+// Tipos de pagamento da folha do RH (lib/folha). FGTS e INSS são custos
+// nominais da empresa. Retenções no holerite não vêm nessa coleção.
+const gruposPagos = new Map(
+  Object.entries({
+    remuneracao: ['Salário', 'Adiantamento', '13º Salário', 'Férias', 'Rescisão'],
+    adicional: [...categoriasPagas, 'Diária'],
+    beneficio: ['Vale Transporte', 'Alimentação', 'Plano de Saúde', 'Farmácia'],
+    encargo: ['FGTS', 'INSS'],
+    outro: [
+      'Uniforme', 'Treinamentos', 'Freelancer (Empreita)', 'Limpeza/Faxina',
+      'Prestação de Serviços', 'Estágio/Bolsa', 'Confraternização', 'Outros'
+    ]
+  }).flatMap(([grupo, tipos]) => tipos.map((tipo) => [tipo, grupo]))
+)
+const verbasAposSaida = new Set(['Rescisão', 'Férias', '13º Salário', 'FGTS', 'INSS'])
 const mesLocal = new Intl.DateTimeFormat('sv-SE', {
   timeZone: 'America/Sao_Paulo',
   year: 'numeric',
@@ -92,7 +107,8 @@ function situacao(ficha, mes, atual, statusAtivos) {
     return mes === atual ? 'ativo' : 'verificar_datas'
   }
   if (!entradaValida || !saidaValida || ficha.dataAdmissao > ficha.dataDesligamento) return 'verificar_datas'
-  return ficha.dataAdmissao.slice(0, 7) <= mes && mes <= ficha.dataDesligamento.slice(0, 7) ? 'desligado' : null
+  if (ficha.dataAdmissao.slice(0, 7) > mes) return null
+  return mes <= ficha.dataDesligamento.slice(0, 7) ? 'desligado' : 'pagamento_apos_saida'
 }
 const camposVinculo = ['empresa', 'dataAdmissao', 'dataDesligamento', 'ehDirecao', 'statusId']
 async function quadroNaCompetencia(sb, mes, atual) {
@@ -170,10 +186,34 @@ function resumoPorRubrica(linhas, rotulo) {
     .sort((a, b) => a.type.localeCompare(b.type, 'pt-BR'))
   return { items: additions, total: reais(soma(additions.map((v) => centavos(v.amount)))) }
 }
+function rubricasPagas(linhas) {
+  const resumo = resumoPorRubrica(linhas, (l) => l.tipo)
+  return resumo.items.map((r) => ({ ...r, group: gruposPagos.get(r.type) }))
+}
+function apurarPonto(registros) {
+  if (!registros.length) return { overtimeMinutes: null, overtimeStatus: 'sem_registro' }
+  const valores = new Set(registros.map((p) => p.extrasMin))
+  const minutos = registros[0].extrasMin
+  if (valores.size !== 1 || !Number.isSafeInteger(minutos) || minutos < 0)
+    return { overtimeMinutes: null, overtimeStatus: 'conferir' }
+  return { overtimeMinutes: minutos, overtimeStatus: 'registrado' }
+}
+// A prévia de custos do RH (lib/encargos) provisiona somente sobre o salário
+// e o adiantamento baixados. Valores provisionados não são títulos pagos.
+function provisoes(baixas) {
+  const base = soma(baixas.filter((p) => ['Salário', 'Adiantamento'].includes(p.tipo)).map((p) => centavos(p.valor)))
+  if (base === null) return null
+  return {
+    base: reais(base),
+    fgts: reais(Math.round(base * 0.08)),
+    decimoTerceiro: reais(Math.round(base / 12)),
+    ferias: reais(Math.round((base / 12) * 1.3333))
+  }
+}
 function pagosUnicos(pagamentos, map) {
   const novos = []
   for (const p of pagamentos) {
-    if (!categoriasPagas.has(p.tipo) && p.tipo !== 'Salário' && p.tipo !== 'Diária') continue
+    if (!gruposPagos.has(p.tipo)) continue
     const key = p.idMubi == null || p.idMubi === '' ? 'rh:' + p.id : 'erp:' + p.idMubi
     const anterior = map.get(key)
     if (
@@ -228,25 +268,29 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
               .eq('registro->>competencia', competencia)
           )
         : []
-    const [lancamentos, fechamentos, pagamentos] = await Promise.all([
+    const [lancamentos, fechamentos, pagamentos, espelhos] = await Promise.all([
       mes('lancamentos', ['tipo', 'valor', 'data']),
       mes('fechamentos', ['aprovado']),
-      mes('pagamentos', ['tipo', 'valor', 'statusErp', 'idMubi', 'dataPagamento'])
+      mes('pagamentos', ['tipo', 'valor', 'statusErp', 'idMubi', 'dataPagamento']),
+      mes('pontos', ['extrasMin'])
     ])
     const lan = porPessoa(lancamentos)
     const fec = porPessoa(fechamentos)
     const pag = porPessoa(pagosUnicos(pagamentos, titulosVistos))
+    const pontos = porPessoa(espelhos)
     // Não atribuir um período fictício a um contrato inconsistente. Lançamentos
     // nominais da competência sustentam somente a presença nessa competência.
-    const comPeriodo = new Set(
-      grupo.filter((f) => situacao(f, competencia, atual, quadro.ativos) !== 'verificar_datas').map((f) => f.id)
-    )
-    const confirmados = elegiveis.filter(
-      (id) =>
-        comPeriodo.has(id) ||
-        (lan.get(id) || []).some((l) => categoriasRH.has(l.tipo) && centavos(l.valor) !== null) ||
-        (pag.get(id) || []).some((p) => centavos(p.valor) !== null)
-    )
+    const situacoes = new Map(grupo.map((f) => [f.id, situacao(f, competencia, atual, quadro.ativos)]))
+    const comPeriodo = (id) => ['ativo', 'desligado'].includes(situacoes.get(id))
+    const confirmados = elegiveis.filter((id) => {
+      if (comPeriodo(id)) return true
+      const aposSaida = situacoes.get(id) === 'pagamento_apos_saida'
+      const pagamentosPessoa = pag.get(id) || []
+      return (
+        pagamentosPessoa.some((p) => (!aposSaida || verbasAposSaida.has(p.tipo)) && centavos(p.valor) !== null) ||
+        (!aposSaida && (lan.get(id) || []).some((l) => categoriasRH.has(l.tipo) && centavos(l.valor) !== null))
+      )
+    })
     if (!confirmados.length) continue
     const fichas = await paginas(() =>
       registros(sb, 'colaboradores', [
@@ -271,7 +315,7 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
     )
       throw erroFonte()
     const idsHistorico = fichas
-      .filter((f) => comPeriodo.has(f.id) && (competencia !== atual || f.dataDesligamento))
+      .filter((f) => comPeriodo(f.id) && (competencia !== atual || f.dataDesligamento))
       .map((f) => f.id)
     const movimentos = idsHistorico.length
       ? await paginas(() =>
@@ -286,19 +330,21 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
       const id = ficha.id
       const rosterStatus = situacao(ficha, competencia, atual, quadro.ativos)
       const verificarDatas = rosterStatus === 'verificar_datas'
+      const aposSaida = rosterStatus === 'pagamento_apos_saida'
       const desde = [!verificarDatas && dataValida(ficha.dataAdmissao) ? ficha.dataAdmissao : '', entradas.get(id)]
         .sort()
         .at(-1)
       const ate = [ficha.dataDesligamento || hoje, hoje].sort()[0]
       const pertence = (d) => !dataValida(d) || d >= desde
-      const lanc = (lan.get(id) || []).filter((l) => pertence(l.data))
+      const lanc = aposSaida ? [] : (lan.get(id) || []).filter((l) => pertence(l.data))
       const adicionais = resumoPorRubrica(lanc, (l) => categoriasRH.get(l.tipo))
-      const baixas = (pag.get(id) || []).filter((p) => pertence(p.dataPagamento))
+      const baixas = (pag.get(id) || []).filter((p) => pertence(p.dataPagamento) && (!aposSaida || verbasAposSaida.has(p.tipo)))
+      if (aposSaida && !baixas.length) continue
       const pagos = resumoPorRubrica(baixas, (p) => (categoriasPagas.has(p.tipo) ? p.tipo : null))
       const paidSalary = reais(soma(baixas.filter((p) => p.tipo === 'Salário').map((p) => centavos(p.valor))))
       const diarias = baixas.filter((p) => p.tipo === 'Diária')
       const paidDaily = reais(soma(diarias.map((p) => centavos(p.valor))))
-      const fech = fec.get(id) || []
+      const fech = aposSaida ? [] : fec.get(id) || []
       if (fech.some((f) => typeof f.aprovado !== 'boolean') || new Set(fech.map((f) => f.aprovado)).size > 1)
         throw erroFonte()
       const approval = fech.length ? (fech[0].aprovado ? 'aprovada' : 'aberta') : 'sem_fechamento'
@@ -308,11 +354,14 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
         sector: quadro.setores.get(ficha.areaId) || '',
         role: quadro.cargos.get(ficha.cargoId) || ficha.funcao || '',
         rosterStatus,
+        ...apurarPonto(aposSaida ? [] : pontos.get(id) || []),
+        paidRubrics: rubricasPagas(baixas),
+        provisions: provisoes(baixas),
         paidDaily,
         hasPaidDaily: diarias.length > 0,
         paidSalary,
         hasPaidSalary: baixas.some((p) => p.tipo === 'Salário'),
-        ...(verificarDatas
+        ...(!comPeriodo(id)
           ? { salary: null, baseSource: 'indisponivel' }
           : baseDoMes(
               competencia,
@@ -322,7 +371,7 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
               ate,
               mov.get(id) || []
             )),
-        registeredAllowance: reais(centavos(ficha.adicionais)),
+        registeredAllowance: aposSaida ? null : reais(centavos(ficha.adicionais)),
         additions: adicionais.items,
         additionsTotal: adicionais.total,
         paidAdditions: pagos.items,
@@ -340,20 +389,35 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
     rows,
     totals,
     coverage:
-      totals.withAdditions || totals.withPaidAdditions || totals.withPaidSalary || totals.withPaidDaily
+      totals.withAdditions || totals.withPaidRubrics || totals.withOvertimeMinutes
         ? 'com_lancamentos'
         : 'sem_lancamentos'
   }
 }
 
 function totalizarFolha(rows) {
-  const bases = rows.map((r) => centavos(r.salary)),
+  const bases = rows.filter((r) => r.rosterStatus !== 'pagamento_apos_saida').map((r) => centavos(r.salary)),
     cadastrais = rows.map((r) => centavos(r.registeredAllowance)).filter((v) => v !== null)
   const comVerbas = rows.filter((r) => r.additions.length),
     comPagos = rows.filter((r) => r.paidAdditions.length)
   const comSalarioPago = rows.filter((r) => r.hasPaidSalary)
   const diariasPagas = rows.filter((r) => r.hasPaidDaily)
+  const pontos = rows.filter((r) => r.overtimeStatus === 'registrado')
+  const comProvisao = rows.filter((r) => r.provisions)
+  const rubricas = rows.flatMap((r) => r.paidRubrics.map((p) => ({ tipo: p.type, valor: p.amount })))
   const totals = {
+    paidRubrics: rubricasPagas(rubricas),
+    withPaidRubrics: rows.filter((r) => r.paidRubrics.length).length,
+    overtimeMinutes: soma(pontos.map((r) => r.overtimeMinutes)),
+    withOvertimeMinutes: pontos.length,
+    withProvisions: comProvisao.length,
+    provisions: comProvisao.length
+      ? Object.fromEntries(
+          Object.keys(comProvisao[0].provisions).map((chave) => [
+            chave, reais(soma(comProvisao.map((r) => centavos(r.provisions[chave]))))
+          ])
+        )
+      : null,
     paidDaily: reais(soma(diariasPagas.map((r) => centavos(r.paidDaily)))),
     withPaidDaily: diariasPagas.length,
     paidSalary: reais(soma(comSalarioPago.map((r) => centavos(r.paidSalary)))),
