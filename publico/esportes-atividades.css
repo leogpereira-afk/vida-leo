@@ -1,16 +1,143 @@
-.eativ-painel{background:var(--card);border:1px solid var(--linha);border-radius:16px;padding:clamp(12px,2vw,22px);display:grid;gap:12px;min-width:0}
-.eativ-painel h3,.eativ-painel h4,.eativ-painel p{margin:0}
-.eativ-filtros,.eativ-periodos,.eativ-acoes,.eativ-setas{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.eativ-setas[hidden]{display:none}
-.eativ-filtros{justify-content:space-between}
-.eativ-painel button,.eativ-painel select{font:inherit;font-size:.85rem;cursor:pointer;border:1px solid var(--linha);border-radius:9px;padding:7px 10px;color:inherit;background:var(--card)}
-.eativ-painel button:disabled{opacity:.45;cursor:default}
-.eativ-painel .eativ-primario,.eativ-painel button[aria-pressed="true"]{background:var(--leo-accent);color:white;border-color:transparent}
-.eativ-range{font-size:.85rem;font-variant-numeric:tabular-nums}
-.eativ-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:8px}
-.eativ-kpis>div,.eativ-form{background:var(--bg);border-radius:12px;padding:12px}
-.eativ-kpis strong,.eativ-kpis small,.eativ-lista span,.eativ-lista small,.eativ-lista strong{display:block}
-.eativ-kpis small,.eativ-status,.eativ-origem,.eativ-descricao small{color:var(--suave)}
+/* Cabeçalho, filtros e indicadores formam uma só faixa de trabalho. */
+.eativ-painel {
+  --eativ-verde: color-mix(in srgb, var(--leo-accent) 80%, #102b28);
+  container: atividades / inline-size;
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding: clamp(12px, 1.6vw, 20px);
+  color: var(--tinta);
+  background: var(--card);
+  border: 1px solid var(--linha);
+  border-radius: 15px;
+}
+.eativ-painel h3,.eativ-painel h4,.eativ-painel p { margin: 0 }
+.eativ-cabecalho,.eativ-acoes,.eativ-filtros,.eativ-periodos,.eativ-setas {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.eativ-cabecalho { justify-content: space-between; gap: 8px 12px }
+.eativ-cabecalho .eativ-titulo {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 1.17rem;
+  letter-spacing: -.035em;
+  line-height: 1.2;
+}
+.eativ-titulo > .ec-icone {
+  width: 33px;
+  height: 33px;
+  color: var(--sucesso);
+  background: var(--sucesso-cl);
+  border-radius: 9px;
+}
+.eativ-filtros { gap: 6px 12px }
+.eativ-painel button,.eativ-painel select {
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: .85rem;
+  cursor: pointer;
+}
+.eativ-painel button:disabled { opacity: .45; cursor: default }
+.eativ-painel .eativ-primario,.eativ-painel button[aria-pressed="true"] {
+  background: var(--eativ-verde);
+  border-color: transparent;
+  color: #fff;
+}
+.eativ-acoes button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  font-weight: 600;
+}
+.eativ-acoes .ec-icone { font-size: .91rem }
+.eativ-periodos {
+  padding: 3px;
+  gap: 1px;
+  background: var(--bg);
+  border-radius: 9px;
+}
+.eativ-periodos button {
+  background: transparent;
+  border: 0;
+  padding: 5px 10px;
+  border-radius: 6px;
+  line-height: 1.2;
+}
+.eativ-periodos button[aria-pressed="true"] { font-weight: 700 }
+.eativ-setas { gap: 2px; margin-inline-start: auto }
+.eativ-setas button { border-color: transparent; padding: 4px 7px; font-weight: 600 }
+.eativ-setas button[aria-label] { min-width: 28px; font-size: 1.05rem; line-height: 1.1 }
+.eativ-setas button:last-child { color: var(--suave); background: var(--bg); margin-inline-start: 2px }
+.eativ-setas[hidden],.eativ-editor:empty { display: none }
+.eativ-range { font-size: .81rem; font-variant-numeric: tabular-nums; white-space: nowrap }
+.eativ-filtros > select { max-width: 100%; min-height: 33px }
+.eativ-kpis {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border: 1px solid var(--linha);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--sucesso-cl) 42%, var(--card));
+}
+.eativ-kpis > div { padding: 9px 14px; min-width: 0 }
+.eativ-kpis > div + div { border-inline-start: 1px solid var(--linha) }
+.eativ-kpis small {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.eativ-kpis .ec-icone { color: var(--sucesso); font-size: .8rem }
+.eativ-kpis strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 1.13rem;
+  line-height: 1.2;
+  letter-spacing: -.025em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.eativ-kpis strong.eativ-sem-medida { color: var(--suave); font-size: .86rem; font-weight: 550; letter-spacing: 0 }
+.eativ-form { background: var(--bg); border-radius: 12px; padding: 12px }
+.eativ-lista span,.eativ-lista small,.eativ-lista strong { display: block }
+.eativ-kpis small,.eativ-status,.eativ-origem,.eativ-descricao small { color: var(--suave) }
+.eativ-painel :is(.eativ-acoes,.eativ-setas,.eativ-periodos) button:not(:disabled):hover {
+  box-shadow: inset 0 0 0 1px var(--suave);
+}
+@container atividades (max-width: 660px) {
+  .eativ-filtros { gap: 6px 8px }
+  .eativ-setas { margin-inline-start: 0 }
+}
+@container atividades (max-width: 520px) {
+  .eativ-cabecalho { align-items: flex-start }
+  .eativ-cabecalho .eativ-titulo { width: 100% }
+  .eativ-periodos button { padding-inline: 5px; font-size: .82rem }
+  .eativ-filtros > select { flex: 1 1 158px; min-width: min(100%, 158px); padding-inline: 5px }
+  .eativ-kpis { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .eativ-kpis > div { padding: 8px 10px }
+  .eativ-kpis > div:nth-child(odd) { border-inline-start: 0 }
+  .eativ-kpis > div:nth-child(n+3) { border-top: 1px solid var(--linha) }
+  .eativ-kpis > div:last-child:nth-child(odd) { grid-column: 1 / -1 }
+}
+@container atividades (max-width: 355px) {
+  .eativ-acoes button { font-size: .8rem; gap: 4px; padding-inline: 7px }
+}
+@media (pointer: coarse) {
+  .eativ-acoes button,.eativ-filtros button,.eativ-filtros > select { min-height: 44px }
+  .eativ-setas button[aria-label] { min-width: 40px }
+}
 .eativ-corpo,.eativ-form{display:grid;gap:10px}
 .eativ-lista{margin:0;padding:0;list-style:none}
 .eativ-lista li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid var(--linha);flex-wrap:wrap}

@@ -22,6 +22,8 @@ function esportesIcone(id) {
     baixar:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
     desdobrar:'<path d="m6 9 6 6 6-6"/>',
     adicionar:'<path d="M12 4v16M4 12h16"/>',
+    energia:'<path d="M13 2c1 4-2 6-1 9 1-1 2-2 3-4 3 3 5 6 4 9-1 4-4 6-7 6s-7-2-7-7c0-4 4-7 5-10 0 3 0 4 1 5 1-3 2-4 2-8Z"/>',
+    percurso:'<circle cx="5" cy="17" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 17h7a3 3 0 0 0 0-6H9a2.5 2.5 0 0 1 0-5h8"/>',
     concluido:'<path d="m4 12 5 5L20 6"/>',
     ampliar:'<path d="M14 3h7v7m-7 0 7-7M10 21H3v-7m7 0-7 7"/>',
     busca:'<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',

@@ -12,3 +12,49 @@
 .ecl-ficha{border-top:1px solid var(--linha);margin-top:8px;padding-top:8px}.ecl-ficha>div{display:grid;gap:3px;flex:1 1 140px}.ecl-ficha small,.ecl-vazio,.ecl-ficha span{font-size:.8rem;color:var(--suave)}.ecl-cal .ecl-vazio{margin-top:8px}
 .ecl-form{display:grid;gap:12px}.ecl-form label{display:grid;gap:4px}.ecl-form input,.ecl-form select{width:100%;min-height:42px}.ecl-form [role=alert]{margin:0;color:var(--vermelho)}.ecl-form [role=alert]:empty{display:none}
 @media(max-width:520px){.ecl-cal{padding:8px}.ecl-grade{gap:2px}.ecl-meses{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Uma faixa de calendário dentro do cartão de atividades. */
+.eativ-painel .ecl-cal {
+  container: calendario-treinos / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--linha);
+  border-radius: 0;
+}
+.eativ-painel .ecl-cal > * { grid-column: 1 / -1 }
+.eativ-painel .ecl-cab h4 { line-height: 1.25 }
+.eativ-painel .ecl-grade { margin-top: 7px }
+.eativ-painel .ecl-dia-semana { font-weight: 600 }
+.eativ-painel .ecl-grade button {
+  align-content: center;
+  padding: 3px 1px;
+  line-height: 1.2;
+}
+.eativ-painel .ecl-marcas:empty { display: none }
+.eativ-painel .ecl-grade button[aria-current="date"] {
+  background: color-mix(in srgb, var(--leo-accent) 7%, var(--card));
+}
+.eativ-painel .ecl-grade button:focus-visible {
+  outline: 2px solid var(--leo-accent);
+  outline-offset: 1px;
+}
+@container calendario-treinos (min-width: 540px) {
+  .eativ-painel .ecl-cab { display: contents }
+  .eativ-painel .ecl-cab h4 { grid-area: 1 / 1 }
+  .eativ-painel .ecl-legenda { grid-area: 1 / 2; margin: 0 4px 0 0 }
+  .eativ-painel .ecl-planejar { grid-area: 1 / 3 }
+  .eativ-painel .ecl-grade button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 38px;
+  }
+}
+@media (pointer: coarse) {
+  .eativ-painel .ecl-cal button { min-height: 44px }
+}

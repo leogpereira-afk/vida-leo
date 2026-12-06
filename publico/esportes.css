@@ -70,7 +70,6 @@
 .ec-definicoes>div{padding:12px 14px}.ec-definicoes dt{font-weight:700}.ec-modalidade{display:inline-block;color:var(--suave);font-size:.72rem;font-weight:500;margin-left:8px}
 .ec-glossario-geral{padding:14px;margin:0 0 16px}.ec-glossario-geral h2{margin-bottom:10px}
 .ec-glossario-geral .ec-definicoes{max-height:min(52vh,510px);overflow:auto}
-.esp-pagina .eativ-painel>h3{font-size:1.18rem;letter-spacing:-.02em}
 .esp-pagina :is(a,button,input,summary):focus-visible,.ec-zoom button:focus-visible{outline:3px solid var(--azul);outline-offset:2px}
 @media(max-width:720px){
  .ec-cartoes{grid-template-columns:repeat(2,minmax(0,1fr))}
