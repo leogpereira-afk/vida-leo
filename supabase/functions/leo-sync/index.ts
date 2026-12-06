@@ -29,6 +29,7 @@ import { stravaAcao } from "./strava.ts";
 import { atualizarResumos } from "./resumos-servidor.mjs";
 import { sincronizarAgendaServidor } from "./agenda-servidor.mjs";
 import { tokenAcesso } from "./google.ts";
+import { acoesLideranca, atenderLideranca, bancoLideranca, contaLideranca } from "./lideranca.mjs";
 import { googleAcao } from "./google.ts";
 // O calendário da empresa entra pela porta da PRÓPRIA Central (15/09/2026):
 // a porta do Painel exige crachá do Painel, e crachá é por sistema.
@@ -267,6 +268,12 @@ Deno.serve(async (req: Request) => {
   if (req.method === "POST") {
     const corpo = await req.json().catch(() => ({}));
     const { acao, senha, senhaAtual, senhaNova, id: corpoId } = corpo;
+
+    if (acoesLideranca.includes(acao)) {
+      const t = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+      const conta = contaLideranca(await crachaPayload(t), DONO);
+      return atenderLideranca(corpo, conta, (titular: string) => bancoLideranca(sb, titular), CORS);
+    }
 
     if (acao === "resumosSincronizarCron") {
       if (!await cronOk(req, "resumos_cron_token")) return json({erro:"Não autorizado"},401);
