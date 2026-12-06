@@ -118,3 +118,16 @@
 .people-hub .person-agreed-text,.people-hub .person-question {display:block;line-height:1.45;}
 .people-hub .person-agreed-text {color:var(--p-muted);}
 .people-hub .person-question {margin-top:.16rem;}
+.people-hub .person-assessment-counts {display:flex;flex-wrap:wrap;gap:.4rem;margin:.75rem 0;}
+.people-hub .person-assessment-counts > div, .people-hub .person-assessment-status {border:1px solid #cdd6e5;border-radius:7px;padding:.25rem .52rem;background:#f3f5f9;color:#42516b;}
+.people-hub .person-assessment-counts > div {display:flex;align-items:baseline;gap:.45rem;font-size:.85rem;}
+.people-hub .person-assessment-counts dd {font-weight:750;font-variant-numeric:tabular-nums;}
+.people-hub .person-assessment-tags {display:flex;align-items:baseline;flex-wrap:wrap;gap:.35rem .6rem;}
+.people-hub .person-assessment-status {font-size:.78rem;font-weight:650;}
+.people-hub :is(.person-assessment-counts > div,.person-assessment-status)[data-status=meets] {background:#eaf7ee;border-color:#b6d9c4;color:#216041;}
+.people-hub :is(.person-assessment-counts > div,.person-assessment-status)[data-status=improve] {background:#fff3e1;border-color:#e3c99c;color:#754918;}
+.people-hub .person-rule-changed {font-size:.82rem;font-weight:600;color:#754918;}
+.people-hub .person-rule-description {margin:.45rem 0;color:var(--p-muted);font-size:.91rem;white-space:pre-line;overflow-wrap:anywhere;}
+.people-hub .person-rule-list .person-record-head {align-items:center;}
+.people-hub .person-rule-list .person-record-head h4 {min-width:0;}
+.people-hub .person-rule-list .person-dataline dd {overflow-wrap:anywhere;}

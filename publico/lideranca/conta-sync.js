@@ -67,6 +67,13 @@ function mergeRows(base,local,remote,path,topLevel=false){
       const before=reading(original), left=reading(ours), right=reading(theirs);
       if(!equal(left,right) && !equal(before,left) && !equal(before,right)) throw new SyncConflict(path+'/'+id+'.officialPoints');
     }
+    if(path==='program.settings' && id.startsWith('manifesto:avaliacao:') && ours && theirs){
+      // The note explains one assessment against one revision of the rule.
+      // Combining a status from one review with another person's note would change its meaning.
+      const review = row => row && [row.ruleRevision,row.status,row.note];
+      const before=review(original), left=review(ours), right=review(theirs);
+      if(!equal(left,right) && !equal(before,left) && !equal(before,right)) throw new SyncConflict(path+'/'+id);
+    }
     const value=mergeValue(original,ours,theirs,path+'/'+id);
     if(value!==undefined) rows.push(value);
   }

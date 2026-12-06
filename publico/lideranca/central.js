@@ -1,10 +1,10 @@
 import { createLeadershipDrive } from './drive.js';
 import { createLeadershipStore } from './store.js?v=2a4f8d45d472';
-import { mountLeadershipHub } from './hub.js?v=fd94337113ba';
-import { createViradaStore } from './model.js?v=1467a1ce2d8e';
+import { mountLeadershipHub } from './hub.js?v=cd230c246269';
+import { createViradaStore } from './model.js?v=026d33e0823f';
 import { importarPrevia } from './importar-previa.js';
 import { criarPlacarPdg } from './placar-pdg.js?v=bbdbccc1ef35';
-import { accountMetadata, createLeadershipSync } from './conta-sync.js?v=911c8a7a77a0';
+import { accountMetadata, createLeadershipSync } from './conta-sync.js?v=13c915482523';
 
 function contaDaBiblioteca(sessao, local) {
   if (local && !sessao) return 'desenvolvimento-local';

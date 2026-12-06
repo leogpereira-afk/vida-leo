@@ -2,9 +2,9 @@ import { mountAccountStatus } from './conta-status.js?v=eb89b3590541';
 import { apresentarCiclo } from './apresentar.js';
 import { mountOfficialSnapshot } from './oficial.js?v=6674a4fc1237';
 import { mountLeadership } from './ui.js?v=476ca12d8c60';
-import { mountPeople } from './pessoas.js?v=ef5c7927f599';
+import { mountPeople } from './pessoas.js?v=e5a05f595042';
 import { mountJourney } from './jornada.js';
-import { mountManifesto } from './manifesto.js?v=1e1b65029dc8';
+import { mountManifesto } from './manifesto.js?v=2b9bb8b57920';
 import { mountVirada } from './painel.js?v=f446ef93cfd0';
 
 const sections = [
@@ -163,7 +163,9 @@ export async function mountLeadershipHub(root, {library, program, art, observedO
         missions.disabled=people.disabled=false;
         missions.onclick=()=>go('tasks');people.onclick=()=>go('people');
       }else if(id==='manifesto'){
-        mountManifesto(section);
+        const cleanup=await mountManifesto(section,program);
+        if(ticket!==version){cleanup?.();return;}
+        dispose=cleanup; refreshSection=cleanup?.refresh;
       }else if(id==='pessoas'){
         const cleanup=await mountPeople(section,program,{
           portraits, personId:options.personId, initialTab:options.initialTab, createNew:options.createNew, createForCycle:options.createForCycle,

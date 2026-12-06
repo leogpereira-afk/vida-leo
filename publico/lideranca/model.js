@@ -1,4 +1,5 @@
 import { createLocalReplica, idbRequest as request } from './replica-local.js?v=b96d4d11a1e3';
+import { manifestoActions, manifestoSnapshot } from './combinados.js?v=be40d13356a9';
 
 // Each account has its own IndexedDB cache.
 const entityTypes = { people: 'person', meetings: 'meeting', tasks: 'task', stages: 'stage' };
@@ -439,10 +440,14 @@ export function createViradaStore(namespace = 'previa-local') {
     const names = [...Object.keys(entityTypes), 'entries', 'activity'];
     return transaction([...names,'settings'], 'readonly', async tx => {
       const rows = await Promise.all(names.map(name => request(tx.objectStore(name).getAll())));
-      const cycle = await request(tx.objectStore('settings').get('cycle'));
+      const settings = tx.objectStore('settings');
+      const [cycle, manifesto] = await Promise.all([
+        request(settings.get('cycle')),
+        request(settings.getAll(IDBKeyRange.bound('manifesto:', 'manifesto;', false, true)))
+      ]);
       const data = Object.fromEntries(names.map((name, i) => [name, rows[i]]));
       if (typeof enrichPeople === 'function') data.people = enrichPeople(data.people);
-      return {...deriveVirada(data),
+      return {...deriveVirada(data), ...manifestoSnapshot(manifesto),
         cycle:cycle || {startDate:'',revision:0}};
     });
   }
@@ -590,6 +595,7 @@ export function createViradaStore(namespace = 'previa-local') {
     name === 'tasks' ? ['tasks','people','meetings','entries','activity'] : [name,'activity'],
     'readwrite', tx => saveEntity(tx, name, data));
   return {
+    ...manifestoActions({transaction, write, cycleMember}),
     ...replica, snapshot, importSeed, loadPortraits, savePortraits, reversePoints, setCycleStart, recordOfficialSnapshot,
     validateTask:(id, data) => updateMission('validate', id, data),
     reopenTask:(id, data) => updateMission('reopen', id, data),

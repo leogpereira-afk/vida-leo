@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createLeadershipSync} from '../publico/lideranca/conta-sync.js';
+import {manifestoSnapshot} from '../publico/lideranca/combinados.js';
 
 const programKeys=['people','meetings','tasks','stages','entries','activity','imports','commands','settings'];
 const libraryKeys=['items','files','settings'];
@@ -39,6 +40,29 @@ function device(cloud,existing){
 function add(person,name){person.edit(data=>data.people.push({id:name,name,revision:1,leadership:{skills:[],actions:[]}}));}
 function people(d){return d.program.data.people;}
 function close(t,...devices){t.after(()=>devices.forEach(d=>d.sync.stop()));}
+test('manifesto concilia avaliações de pessoas distintas e preserva divergências entre situação e observação',async t=>{
+  const cloud=backend(),a=device(cloud),b=device(cloud);close(t,a,b);
+  const ruleId='prazo';
+  const assessment=personId=>({id:'manifesto:avaliacao:'+JSON.stringify([personId,ruleId]),
+    personId,ruleId,ruleRevision:0,status:'pending',note:'',revision:1});
+  add(a.program,'p1');add(a.program,'p2');
+  a.program.edit(d=>d.settings.push(assessment('p1'),assessment('p2')));
+  await a.sync.start();await b.sync.start();
+  a.program.edit(d=>Object.assign(d.settings.find(r=>r.personId==='p1'),{status:'meets',revision:2}));
+  b.program.edit(d=>Object.assign(d.settings.find(r=>r.personId==='p2'),{status:'improve',revision:2}));
+  await a.sync.syncNow();await b.sync.syncNow();await a.sync.syncNow();
+  const assessments=dev=>manifestoSnapshot(dev.program.data.settings).manifestoAssessments;
+  assert.deepEqual(assessments(a),assessments(b));
+  assert.deepEqual(assessments(a).map(row=>row.status),['meets','improve']);
+  a.program.edit(d=>Object.assign(d.settings[0],{status:'improve',revision:3}));
+  b.program.edit(d=>Object.assign(d.settings[0],{note:'Confirmou a entrega da semana.',revision:3}));
+  await a.sync.syncNow();await b.sync.syncNow();
+  assert.equal(b.statuses.at(-1).state,'conflict');
+  assert.equal(assessments(b)[0].status,'meets');
+  const third=device(cloud);close(t,third);await third.sync.start();
+  assert.equal(assessments(third)[0].status,'improve');
+  assert.equal(assessments(third)[0].note,'');
+});
 test('migra cadastros, lançamentos, comprovantes e anexos em blocos; novo aparelho abre e recupera o original',async t=>{
   const cloud=backend(),a=device(cloud),b=device(cloud);close(t,a,b);
   await b.sync.start();assert.equal(cloud.revision,0);

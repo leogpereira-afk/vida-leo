@@ -2,7 +2,8 @@ import { officialScoreText } from './oficial.js?v=6674a4fc1237';
 
 const levels = ['Com apoio', 'Com autonomia', 'Orienta outras pessoas'];
 const actionStates = ['Combinada', 'Em andamento', 'Concluída'];
-const tabs = {skills:'Competências', preferences:'Como liderar', actions:'Plano de desenvolvimento', checkins:'Conversas'};
+const tabs = {skills:'Competências', combinados:'Combinados', preferences:'Como liderar', actions:'Plano de desenvolvimento', checkins:'Conversas'};
+const assessmentLabels = {pending:'A avaliar', meets:'Cumpre', improve:'Precisa melhorar'};
 const agreements = [
   ['communication','Comunicação','Como prefere receber uma demanda e esclarecer dúvidas?'],
   ['feedback','Feedback','Quando e de que forma prefere conversar sobre uma entrega?'],
@@ -126,12 +127,16 @@ export async function mountPeople(root,store,{portraits={},personId='',initialTa
       tab=key;content.replaceChildren();
       for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.key===key));
       if(key==='skills') skills(person,content);
+      else if(key==='combinados') manifestoAssessments(person,content);
       else if(key==='preferences') preferences(person,content);
       else if(key==='actions') actions(person,content);
       else conversations(person,content);
       if(moveFocus)nav.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
     }
-    for(const [key,text] of Object.entries(tabs)){const b=button(text,()=>setTab(key,true),'person-tab');b.dataset.key=key;nav.append(b);}
+    for(const [key,text] of Object.entries(tabs)){
+      if(key==='combinados' && person.pertenceVirada===false)continue;
+      const b=button(text,()=>setTab(key,true),'person-tab');b.dataset.key=key;nav.append(b);
+    }
     region.append(bar,cover);
     const line=node('div','person-summary');
     const score=snap.scores?.find(s=>s.personId===person.id);
@@ -147,7 +152,8 @@ export async function mountPeople(root,store,{portraits={},personId='',initialTa
     if(score?.missionPoints)line.append(node('span','',score.missionPoints.toLocaleString('pt-BR',{signDisplay:'exceptZero'})+' XP em missões da Central'));
     line.append(node('span','',nDone+' de '+count(missions.length,'missão validada','missões validadas')));
     if(person.pertenceVirada!==false){line.prepend(node('strong','','Participa de A Virada'));region.append(line);}
-    region.append(conversationGuide(person),nav,content);setTab(tab);
+    region.append(conversationGuide(person),nav,content);
+    setTab(tab==='combinados' && person.pertenceVirada===false ? 'skills' : tab);
   }
   function conversationGuide(person) {
     const guide=node('details','person-meeting');
@@ -196,6 +202,57 @@ export async function mountPeople(root,store,{portraits={},personId='',initialTa
       if(d.children.length)card.append(d);
       card.append(button('Criar ação para esta competência',()=>editAction(person,null,s.id),'person-link'));
     });
+  }
+  function manifestoAssessments(person,section) {
+    const rules=snap.manifestoRules || [];
+    const assessments=new Map((snap.manifestoAssessments || []).filter(a=>a.personId===person.id).map(a=>[a.ruleId,a]));
+    section.append(node('h3','','Combinados do manifesto'));
+    if(!rules.length) {
+      section.append(node('p','person-empty','O manifesto ainda não tem regras ativas.'));
+      return;
+    }
+    const totals={meets:0,improve:0,pending:0};
+    const list=node('div','person-rule-list');
+    for(const rule of rules) {
+      const assessment=assessments.get(rule.id);
+      const status=assessment?.status || 'pending';
+      totals[status]++;
+      const card=node('article','person-record');
+      const head=node('div','person-record-head');
+      const label=assessment?'Editar avaliação':'Avaliar';
+      const edit=button(label,()=>editAssessment(person,rule,assessment),'person-link');
+      edit.setAttribute('aria-label',label+' · '+rule.title);
+      head.append(node('h4','',rule.title),edit);
+      const chip=node('span','person-assessment-status',assessmentLabels[status]);
+      chip.dataset.status=status;
+      const statuses=node('div','person-assessment-tags');
+      statuses.append(chip);
+      if(assessment && assessment.ruleRevision < rule.revision) {
+        statuses.append(node('span','person-rule-changed','Regra editada desde a avaliação'));
+      }
+      card.append(head,statuses,node('p','person-rule-description',rule.description));
+      if(assessment?.note) {
+        const facts=node('dl','person-facts');
+        labeledLine(facts,'Observação',assessment.note);
+        card.append(facts);
+      }
+      list.append(card);
+    }
+    const summary=node('dl','person-assessment-counts');
+    for(const [status,total] of Object.entries(totals)) {
+      const pair=node('div');
+      pair.dataset.status=status;
+      pair.append(node('dt','',assessmentLabels[status]),node('dd','',total));summary.append(pair);
+    }
+    section.append(summary,list);
+  }
+  function editAssessment(person,rule,assessment) {
+    dialog(rule.title,'Salvar avaliação',[
+      field('status','Situação do combinado',{choices:Object.entries(assessmentLabels),value:assessment?.status || 'pending',wide:true,hint:rule.description}),
+      field('note','Observação ou próximo passo (opcional)',{type:'area',wide:true,max:1500,value:assessment?.note,placeholder:'O que aconteceu na prática? O que vocês combinaram para a próxima entrega?'}),
+    ],values=>store.saveManifestoAssessment({
+      personId:person.id,ruleId:rule.id,revision:assessment?.revision || 0,ruleRevision:rule.revision,...values
+    }));
   }
   function preferences(person,section) {
     const pref=person.leadership?.preferences||{};
