@@ -209,6 +209,21 @@ function provisoes(baixas) {
     ferias: reais(Math.round((base / 12) * 1.3333))
   }
 }
+// O RH guarda a conta original do ERP no último segmento da descrição.
+function contaDoTitulo(descricao) {
+  const trecho = String(descricao ?? '').split(' · ').at(-1).trim()
+  const partes = trecho.match(/^(\d+(?:\.\d+)*)\s*-\s*(.+)$/u)
+  return partes ? { code: partes[1], name: partes[2].trim() } : null
+}
+
+async function planoDaCompetencia(sb, competencia, rows) {
+  const codigos = [...new Set(rows.flatMap(r => r.payments.map(p => p.account?.code)).filter(Boolean))]
+  if (!codigos.length) return []
+  return (await paginas(() => registros(sb, 'planoContas', ['codigo', 'nome'])
+    .eq('registro->>competencia', competencia)
+    .in('registro->>codigo', codigos))).map(c => ({ code: c.codigo, name: c.nome }))
+}
+
 function pagosUnicos(pagamentos, map) {
   const novos = []
   for (const p of pagamentos) {
@@ -270,7 +285,7 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
     const [lancamentos, fechamentos, pagamentos, espelhos] = await Promise.all([
       mes('lancamentos', ['tipo', 'valor', 'data']),
       mes('fechamentos', ['aprovado']),
-      mes('pagamentos', ['tipo', 'valor', 'statusErp', 'idMubi', 'dataPagamento', 'pagoEm', 'casadoPor']),
+      mes('pagamentos', ['tipo', 'valor', 'statusErp', 'idMubi', 'dataPagamento', 'pagoEm', 'casadoPor', 'descricao']),
       mes('pontos', ['extrasMin'])
     ])
     const lan = porPessoa(lancamentos)
@@ -357,6 +372,7 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
         paidRubrics: rubricasPagas(baixas),
         payments: baixas.map((p) => ({
           type: p.tipo,
+          account: contaDoTitulo(p.descricao),
           matchedByText: ['nome', 'descricao'].includes(p.casadoPor),
           amount: reais(centavos(p.valor)),
           paidOn: dataValida(p.pagoEm) ? p.pagoEm : null,
@@ -392,6 +408,7 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
   return {
     competencia,
     consultadoEm: agora.toISOString(),
+    chart: await planoDaCompetencia(sb, competencia, rows),
     rows,
     totals,
     coverage:

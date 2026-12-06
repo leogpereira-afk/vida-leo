@@ -1,7 +1,7 @@
-import { verbasPorTipo } from './verbas-por-tipo.js?v=verbasRH2'
-import { consultaRubricas, dinheiro, indicador, pagamentosPorGrupo, pessoaLinha, quadroPessoas, resumoPagamentos, rubricas } from './folha-rubricas.js?v=verbasRH2'
+import { planoDeContas, verbasPorTipo } from './verbas-por-tipo.js?v=planoRH1'
+import { consultaRubricas, dinheiro, indicador, pagamentosPorGrupo, pessoaLinha, quadroPessoas, resumoPagamentos, rubricas } from './folha-rubricas.js?v=planoRH1'
 
-const vistas = {salarios:'Salários e pagamentos',verbas:'Empreitas e outras verbas',horas:'Horas extras',encargos:'Impostos e encargos'}
+const vistas = {salarios:'Salários e pagamentos',verbas:'Empreitas e outras verbas',plano:'Plano de contas',horas:'Horas extras',encargos:'Impostos e encargos'}
 const fuso = 'America/Sao_Paulo'
 const anoMes = new Intl.DateTimeFormat('sv-SE', {timeZone:fuso, year:'numeric', month:'2-digit'})
 const mesPorExtenso = new Intl.DateTimeFormat('pt-BR', {timeZone:'UTC', month:'long', year:'numeric'})
@@ -159,7 +159,7 @@ export function folhaMensal({esc, render, request}) {
       return '<button type="button" id="'+cmd+'" data-cmd="'+cmd+'" aria-pressed="'+(vista===id)+'">'+nome+'</button>'
     }).join('')
     const navegacao = '<div class="folha-vistas" role="group" aria-label="Detalhamento da equipe">'+botoes+'</div>'
-    const conteudo = dados ? (vista==='salarios'?resumo()+tabela():vista==='verbas'?verbasPorTipo(dados,esc):consultaRubricas(vista,dados,esc)) : (falha
+    const conteudo = dados ? (vista==='salarios'?resumo()+tabela():vista==='verbas'?verbasPorTipo(dados,esc):vista==='plano'?planoDeContas(dados,esc):consultaRubricas(vista,dados,esc)) : (falha
       ? '<div class="panel folha-aviso" role="status"><p>Não foi possível consultar os salários deste mês.</p><button class="btn" type="button" data-cmd="repetir-folha-mensal">Tentar novamente</button></div>'
       : '<div class="panel" role="status">Consultando a folha do mês…</div>')
     return '<section class="rec-page folha-mes" aria-label="Salários da Impresilk">'+

@@ -1,4 +1,4 @@
-import { dinheiro } from './folha-rubricas.js?v=verbasRH2'
+import { dinheiro } from './folha-rubricas.js?v=planoRH1'
 
 // Nomes do lançamento variável e do pagamento que representam a mesma verba.
 const nomesRH = new Map([
@@ -50,4 +50,29 @@ export function verbasPorTipo(dados, esc) {
   return '<section class="panel folha-equipe"><h3>Verbas por tipo</h3>'+
     (blocos.length?'<p class="rec-note">Abra uma verba para ver quem recebeu. Lançado vem da folha variável. Pago vem do financeiro. O mesmo valor pode aparecer nas duas etapas.</p>'+blocos.join(''):
      '<p class="rec-note">O RH ainda não tem verbas lançadas ou pagas para a Impresilk nesta competência. Escolha outro mês para consultar o histórico.</p>')+'</section>'
+}
+
+export function planoDeContas(dados, esc) {
+  if (!Array.isArray(dados.chart)) return '<p class="panel">A conferência do plano de contas está indisponível. Atualize a consulta.</p>'
+  const catalogo = new Map(dados.chart.map(c=>[c.code,c.name]))
+  const contas = new Map()
+  for (const pessoa of dados.rows) {
+    for (const item of pessoa.payments) {
+      const conta = item.account
+      const nome = conta ? conta.code+' · '+conta.name : 'Sem conta informada no título'
+      if (!contas.has(nome)) contas.set(nome,{conta, itens:[], pessoas:new Set()})
+      const grupo = contas.get(nome)
+      grupo.itens.push({...item,pessoa:pessoa.person})
+      grupo.pessoas.add(pessoa.id)
+    }
+  }
+  const blocos = Array.from(contas).sort(([a],[b])=>a.localeCompare(b,'pt-BR',{numeric:true})).map(([nome,g])=>{
+    const cad = catalogo.get(g.conta?.code)
+    const nota = !g.conta ? 'O RH registrou o pagamento sem código contábil.' : !cad ? 'Código ausente do plano desta competência.' :
+      cad.toLocaleLowerCase('pt-BR')===g.conta.name.toLocaleLowerCase('pt-BR') ? 'Conta conferida no plano desta competência.' : 'Nome no plano desta competência: '+esc(cad)+'.'
+    const itens = g.itens.map(i=>'<li><strong>'+esc(i.pessoa)+'</strong> · '+esc(i.type)+'<ul>'+detalheBaixa(i)+'</ul></li>').join('')
+    return '<details class="verba-tipo"><summary><span><strong>'+esc(nome)+'</strong><small>'+g.pessoas.size+' pessoa(s)</small></span><span>Títulos <b>'+g.itens.length+'</b></span><span>Pago <b>'+total(g.itens)+'</b></span></summary><p class="rec-note">'+nota+'</p><ul>'+itens+'</ul></details>'
+  })
+  return '<section class="panel folha-equipe"><h3>Plano de contas dos pagamentos</h3><p class="rec-note">'+
+    (blocos.length?'Cada título entra uma vez, na conta gravada em Pagamentos do RH. Abra a conta para conferir rubrica, pessoa, valor e data.':'Sem pagamentos individuais nesta competência. Selecione outro mês para consultar o histórico.')+'</p>'+blocos.join('')+'</section>'
 }

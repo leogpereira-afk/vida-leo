@@ -392,10 +392,24 @@ test('pagamento individual do acerto depois da saída não reativa contrato ou a
   assert.deepEqual(p.additions, [])
   assert.deepEqual(p.paidRubrics.map((r) => r.type), ['Férias', 'FGTS', 'Freelancer (Empreita)'])
   assert.deepEqual(p.payments.find((item) => item.type === 'Freelancer (Empreita)'), {
-    type: 'Freelancer (Empreita)', amount: 22, matchedByText: true, paidOn: '2026-12-10', dueOn: null
+    type: 'Freelancer (Empreita)', account: null, amount: 22, matchedByText: true, paidOn: '2026-12-10', dueOn: null
   })
   assert.equal(f.rows[1].salary, null)
   assert.equal(f.rows[1].paidSalary, 20)
   assert.equal(f.totals.base, 1000)
   assert.equal(f.totals.missingBase, 0)
+})
+
+test('preserva a conta original da baixa e confere só o código e nome da mesma competência', async () => {
+  const sb = banco([['p1', {}]], [
+    pagamento('a', 'Outros', 17, { descricao: 'observação privada · 8.5-Verba de exemplo' }),
+    pagamento('b', 'Outros', 2, { descricao: 'sem conta' }),
+    ['planoContas', 'c', { competencia: mes, codigo: '8.5', nome: 'Outro nome no catálogo', valor: 9000 }],
+    ['planoContas', 'd', { competencia: '2026-10', codigo: '8.5', nome: 'Anterior' }]
+  ])
+  const f = await lerFolhaMensal(sb, mes, agora)
+  assert.deepEqual(f.rows[0].payments.map(p => p.account), [{code:'8.5', name:'Verba de exemplo'}, null])
+  assert.deepEqual(f.chart, [{code:'8.5', name:'Outro nome no catálogo'}])
+  assert.equal(f.rows[0].paidRubrics[0].amount, 19)
+  assert.doesNotMatch(JSON.stringify(f), /observação privada|Anterior|9000/)
 })
