@@ -150,8 +150,8 @@ function tratamentoCommit(t,fn){
   const antes=structuredClone(t),mt=Object.getOwnPropertyDescriptor(E,'_mt');
   try{fn();salvar();return true}catch(e){for(const k of Object.keys(t))delete t[k];Object.assign(t,antes);if(mt)Object.defineProperty(E,'_mt',mt);else delete E._mt;throw e}
 }
-function tratamentoForm(titulo,campos,base,aoSalvar,{principais=null,obrigatorios=[],preparar}={}){
-  abrirModal(titulo,'Salve apenas informações confirmadas. A prescrição original continua nos anexos.',(c,fechar)=>{
+function tratamentoForm(titulo,campos,base,aoSalvar,{principais=null,obrigatorios=[],preparar,antesFechar,subtitulo='Salve apenas informações confirmadas. A prescrição original continua nos anexos.'}={}){
+  abrirModal(titulo,subtitulo,(c,fechar)=>{
     const form=el('<form class="rotina-form trat-form"><div class="rotina-form-campos"></div><p role="alert" aria-live="polite" class="rotina-form-erro"></p><div class="rotina-form-acoes"><button type="button" class="btn ghost" data-cancelar>Cancelar</button><button type="submit" class="btn">Salvar</button></div></form>');
     const grade=form.querySelector('.rotina-form-campos');
     const extras=principais?el('<details class="trat-form-extras"><summary>Mais detalhes</summary><div class="rotina-form-campos"></div></details>'):null;
@@ -164,6 +164,10 @@ function tratamentoForm(titulo,campos,base,aoSalvar,{principais=null,obrigatorio
     form.onsubmit=e=>{
       e.preventDefault();
       if(enviado)return;
+      if(antesFechar?.()===false){
+        form.querySelector('[role=alert]').textContent='Aguarde o envio da nota antes de salvar.';
+        return;
+      }
       enviado=true;
       try{
         const dados={};
@@ -181,7 +185,7 @@ function tratamentoForm(titulo,campos,base,aoSalvar,{principais=null,obrigatorio
       fechar();
     };
     c.append(form);
-  });
+  },null,{antesFechar});
 }
 function tratamentoMudarSituacao(t,para,tipoDestino=t.tipo){
   const de=t.status||'';
@@ -347,17 +351,41 @@ function editarTratamento(t,grupo,{catalogo=false,tipo='Medicamento',aoSalvar}={
     aoSalvar?.(salvo);
   },{principais:['oque','tipo','origemTratamentoId','status','prazoModo','inicio','prazoDias','fim','frequencia'],obrigatorios:['oque'],preparar:form=>prepararPrazoTratamento(form,t)});
 }
-function comprarTratamento(t,compra){
+function comprovanteCompraTratamento(t,compra){
+  const anexar=acao('Anexar nota',()=>{
+    if(!compra.id){
+      if(!E.tratamentos.includes(t)||!t.compras?.includes(compra)){
+        alert('A compra foi atualizada. Reabra o histórico.');
+        return;
+      }
+      try{tratamentoCommit(t,()=>{compra.id=uid()})}
+      catch(erro){alert(erro.message);return}
+    }
+    comprarTratamento(t,compra,true);
+  },'ghost mini');
+  if(compra.id){
+    return pagamentoComprovante('saude:compra:'+compra.id,
+      (t.oque||'Compra')+(dataISOValida(compra.data)?' · '+fmtDataAno(compra.data):''),
+      anexar,{anexar:'Anexar nota',ver:'Ver / anexar nota'});
+  }
+  // Compras antigas sem ID ainda não têm endereço para receber uma nota.
+  const bloco=el('<div class="pagamento-comprovante" data-estado-comprovante="ausente"><span class="pagamento-comprovante-status">Sem comprovante</span></div>');
+  bloco.append(anexar);
+  return bloco;
+}
+function comprarTratamento(t,compra,mostrarNota=false){
   const valor=compra?SaudeTratamentos.valorCompra(compra):null;
   const base=compra?{...compra,valor:valor===null?'':valor.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}:{data:hoje()};
   const unidade=SaudeTratamentos.unidadeExibida(t.unidade);
-  tratamentoForm(compra?'Corrigir compra':'Registrar compra',[
+  let arquivos;
+  tratamentoForm(mostrarNota?'Nota da compra':compra?'Corrigir compra':'Registrar compra',[
     ['local','Farmácia / fornecedor'],['data','Data da compra *','date'],['valor','Valor total da compra (R$)'],
     ['quantidade',unidade?'Quantidade recebida ('+unidade+')':'Quantidade recebida','number'],
     ...(SaudeTratamentos.podeDefinirUnidade(t)?[['unidade','Unidade da quantidade (ex.: comprimidos)']]:[]),
     ['marca','Marca / laboratório'],['obs','Observação']
   ],base,d=>{
     if(!E.tratamentos.includes(t))throw Error('O cadastro foi atualizado. Reabra a ficha antes de salvar a compra.');
+    if(compra?.id&&t.compras?.find(c=>c.id===compra.id)!==compra)throw Error('A compra foi atualizada. Reabra o histórico antes de salvar.');
     if(d.valor!=='')d.valor=financeiroNumero(d.valor);
     const posLegada=compra&&!compra.id?(t.compras||[]).indexOf(compra):-1;
     try{
@@ -365,8 +393,21 @@ function comprarTratamento(t,compra){
     }catch(erro){
       // Um rollback restaura os objetos da compra a partir de uma cópia.
       if(posLegada>=0)compra=t.compras[posLegada];
+      else if(compra?.id)compra=t.compras.find(c=>c.id===compra.id);
       throw erro;
     }
+  },{
+    subtitulo:esc([t.oque,compra&&dataISOValida(compra.data)&&fmtDataAno(compra.data)].filter(Boolean).join(' · ')),
+    preparar(form){
+      if(!compra?.id)return;
+      const nota=el('<fieldset class="trat-nota-compra"><legend>Nota da compra</legend><p>Ao selecionar o arquivo, a nota fica anexada. Use Salvar para guardar os dados da compra.</p></fieldset>');
+      arquivos=areaArquivos('saude:compra:'+compra.id,'Selecionar a nota');
+      nota.append(arquivos);
+      const campos=form.querySelector('.rotina-form-campos');
+      if(mostrarNota)campos.before(nota);
+      else campos.after(nota);
+    },
+    antesFechar:()=>!arquivos?.querySelector('.solta[aria-busy="true"]')
   });
 }
 function usarTratamento(t){
@@ -650,7 +691,20 @@ function quadroItensTratamento(itens,grupo,{selecionarPrimeiro=true}={}){
     const arquivos=el('<details class="trat-info"><summary>📎 Receitas e documentos</summary></details>');arquivos.append(areaArquivos('tratamento:'+t.id,'Adicionar foto ou PDF do tratamento'));if(t.origemTratamentoId&&E.tratamentos.some(x=>x.id===t.origemTratamentoId)){arquivos.append(el('<p>Documentos do plano de origem:</p>'));arquivos.append(areaArquivos('tratamento:'+t.origemTratamentoId,'',true))}d.append(arquivos);
     const hist=el('<details class="trat-info"><summary>🕒 Histórico · '+(compras.length+usos.length+evolucao.length+(t.ocorrencias||[]).filter(o=>!o.desfeitoEm&&o.estado!=='Registrado').length)+' registros</summary></details>');
     const eventos=[...(t.ocorrencias||[]).filter(o=>!o.desfeitoEm&&o.estado!=='Registrado').map(o=>({...o,ocorrencia:true,texto:o.estado+(o.horaPrevista&&o.horaPrevista!=='dia'?' · planejado '+o.horaPrevista:'')+(o.adiadoPara?' · novo horário '+o.adiadoPara:'')})),...compras.map(x=>({...x,compra:x,texto:'Compra: '+(x.quantidade==null?'quantidade a informar':SaudeTratamentos.formatarNumero(x.quantidade)+' '+SaudeTratamentos.unidadeExibida(t.unidade))+(x.marca?' · '+x.marca:'')})),...usos.map(x=>({...x,texto:'Uso às '+x.hora+': '+SaudeTratamentos.formatarNumero(x.quantidade)+' '+SaudeTratamentos.unidadeExibida(t.unidade),uso:true})),...evolucao.map(x=>({...x,texto:'Evolução: '+x.descricao+(x.efeitos?' · Sintomas: '+x.efeitos:'')+(x.proximo?' · Próximo passo: '+x.proximo:'')}))].sort((a,b)=>String(b.data||'').localeCompare(String(a.data||'')));
-    eventos.forEach(x=>{const row=el('<div class="trat-historico"><b>'+fmtDataAno(x.data)+'</b><p>'+esc(x.texto)+'</p><small>'+esc(x.obs||'')+'</small></div>');if(x.compra){const c=x.compra,ref=c.id?'saude:compra:'+c.id:'',v=ref?valorSaude(ref,c):SaudeTratamentos.numero(c.valor);row.append(el('<p>'+esc(c.local||'Local a informar')+' · '+esc(v===null?'Valor a informar':brl(v))+'</p>'),acao('Corrigir compra',()=>comprarTratamento(t,c),'ghost mini'));if(ref)row.append(acao(gastoSaude(ref)?'💸 Ver gasto vinculado':'💸 Vincular a Gastos',()=>vincularGastoSaude(ref,c),'ghost mini'));}if(x.uso)row.append(acao('Desfazer registro',()=>desfazerUsoTratamento(t,x.id,pintar),'ghost mini'));if(x.ocorrencia)row.append(acao('Desfazer situação',()=>{try{tratamentoCommit(t,()=>t.ocorrencias.find(o=>o.id===x.id).desfeitoEm=new Date().toISOString());pintar()}catch(e){alert(e.message)}},'ghost mini'));hist.append(row)});d.append(hist);
+    eventos.forEach(x=>{
+      const row=el('<div class="trat-historico"><b>'+fmtDataAno(x.data)+'</b><p>'+esc(x.texto)+'</p><small>'+esc(x.obs||'')+'</small></div>');
+      if(x.compra){
+        const c=x.compra,ref=c.id?'saude:compra:'+c.id:'';
+        const valor=ref?valorSaude(ref,c):SaudeTratamentos.numero(c.valor);
+        row.append(el('<p>'+esc(c.local||'Local a informar')+' · '+esc(valor===null?'Valor a informar':brl(valor))+'</p>'),
+          comprovanteCompraTratamento(t,c),acao('Corrigir compra',()=>comprarTratamento(t,c),'ghost mini'));
+        if(ref)row.append(acao(gastoSaude(ref)?'💸 Ver gasto vinculado':'💸 Vincular a Gastos',()=>vincularGastoSaude(ref,c),'ghost mini'));
+      }
+      if(x.uso)row.append(acao('Desfazer registro',()=>desfazerUsoTratamento(t,x.id,pintar),'ghost mini'));
+      if(x.ocorrencia)row.append(acao('Desfazer situação',()=>{try{tratamentoCommit(t,()=>t.ocorrencias.find(o=>o.id===x.id).desfeitoEm=new Date().toISOString());pintar()}catch(e){alert(e.message)}},'ghost mini'));
+      hist.append(row);
+    });
+    d.append(hist);
   }
   pintar();return sec;
 }
@@ -987,7 +1041,13 @@ function quadroComprasSaude(itens){
       const {t,c,comprado}=l,g=gastoSaude('saude:compra:'+c.id),v=comprado?valorSaude('saude:compra:'+c.id,c):SaudeTratamentos.numero(c.valor);
       const row=el('<article class="compra-saude-linha '+(comprado?'comprada':'pendente')+'"><label class="compra-saude-check"><input type="checkbox" aria-label="Comprado: '+esc(t.oque)+'"><span>'+ (comprado?'✓ Comprado':'Pendente')+'</span></label><div class="compra-saude-item"><strong>'+esc(t.oque)+'</strong><small>'+esc((c.quantidade==null?'Quantidade a informar':SaudeTratamentos.formatarNumero(c.quantidade)+' '+SaudeTratamentos.unidadeExibida(t.unidade))+(c.local?' · '+c.local:'')+(c.marca?' · '+c.marca:''))+'</small></div><div class="compra-saude-valor"><b>'+esc(v===null?'Valor a informar':brl(v))+'</b><small>'+esc(comprado?(g?'Vinculado a Gastos · '+(g.situacao||'Pagamento não informado'):'Sem vínculo financeiro'):'Compra pendente')+'</small></div><div class="trat-actions"></div></article>');
       const check=row.querySelector('input');check.checked=comprado;check.onchange=()=>{check.checked=comprado;if(!comprado){formularioCompraListaSaude(l,true);return}if(confirm('Voltar esta compra a pendente? A quantidade sai do estoque. O gasto criado por esta lista sai dos totais e pode ser restaurado; um gasto preexistente será apenas desvinculado.')){try{desfazerCompraListaSaude(t,c.id);pintar()}catch(e){alert(e.message)}}};
-      const a=row.querySelector('.trat-actions');a.append(acao(comprado?'Editar':'Informar valor',()=>formularioCompraListaSaude(l),'ghost mini'));if(comprado)a.append(acao(g?'Ver gasto':'Vincular gasto',()=>vincularGastoSaude('saude:compra:'+c.id,c),'ghost mini'));lista.append(row);
+      const a=row.querySelector('.trat-actions');
+      a.append(acao(comprado?'Editar':'Informar valor',()=>formularioCompraListaSaude(l),'ghost mini'));
+      if(comprado){
+        a.append(comprovanteCompraTratamento(t,c));
+        if(c.id)a.append(acao(g?'Ver gasto':'Vincular gasto',()=>vincularGastoSaude('saude:compra:'+c.id,c),'ghost mini'));
+      }
+      lista.append(row);
     }
     if(!lista.children.length)lista.append(el('<p class="trat-empty">Nenhuma compra neste filtro.</p>'));
   }pintar();return box;

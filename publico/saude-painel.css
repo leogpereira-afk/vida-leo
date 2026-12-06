@@ -637,6 +637,15 @@
 .sui-meds-evento-corpo { margin-top: 2px; overflow-wrap: anywhere }
 .sui-meds-evento-corpo p { font-size: 13px; line-height: 1.5; color: var(--sui-suave) }
 .sui-meds-evento-acoes { gap: 4px 15px }
+.sui-meds-evento-acoes .pagamento-comprovante, .trat-historico .pagamento-comprovante {
+  flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+}
+.trat-nota-compra {
+  min-inline-size: 0; margin: 8px 0 16px; padding: 12px;
+  border: 1px solid var(--linha); border-radius: 10px;
+}
+.trat-nota-compra legend { padding: 0 4px; font-weight: 650 }
+.trat-nota-compra > p { margin: 0 0 8px; font-size: 13px; color: var(--suave) }
 @container (max-width: 580px) {
   .sui-meds-ficha-grade { grid-template-columns: minmax(0,1fr) }
   .sui-meds-detalhe .sui-meds-ficha-nav .btn, .sui-meds-detalhe .sui-meds-ficha-plano > .btn,

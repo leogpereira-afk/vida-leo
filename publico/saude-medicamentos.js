@@ -137,6 +137,7 @@ function saudeMedicamentos() {
         if (unitario !== null) linhaTexto(porUnidade(unitario,t.unidade));
         linhaTexto(r.marca);
         const acoes = el('<div class="sui-meds-evento-acoes"></div>');
+        acoes.append(comprovanteCompraTratamento(t,r));
         acoes.append(acao('Corrigir compra', () => comprarTratamento(t,r), 'ghost mini'));
         if (r.id) {
           const ref = 'saude:compra:'+r.id;

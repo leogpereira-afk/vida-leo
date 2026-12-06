@@ -14,9 +14,12 @@ function gastoReferenciaOrigem(g) {
   const tipo=g.holdingParcelaId?'parcela':g.holdingDespesaId?'despesa':'pagamento';
   return HoldingUI.refAnexos(g.holdingImovelId,tipo,g.holdingParcelaId||g.holdingDespesaId||g.holdingPagamentoId);
 }
+const refCompraSaudeValida=ref=>typeof ref==='string' && ref.startsWith('saude:compra:') && ref.length>'saude:compra:'.length;
 function pagamentoReferenciaCompartilhada(ref) {
+  if(refCompraSaudeValida(ref))return ref;
   const gasto=ref.startsWith('gasto:') && (E.gastos||[]).find(g=>'gasto:'+g.id===ref);
   if (gastoVinculado(gasto)) return gastoReferenciaOrigem(gasto);
+  if(refCompraSaudeValida(gasto?.origemRef))return gasto.origemRef;
   // Uma operação conciliada pode aparecer na aquisição e nas despesas.
   // Os vínculos explícitos apontam para o mesmo gasto e o mesmo comprovante.
   for(const g of E.gastos||[]) {
@@ -32,6 +35,15 @@ function pagamentoReferenciaCompartilhada(ref) {
   }
   for (const tipo of ['aportes','mensalidades','despesas']) if ((E.aviao?.[tipo]||[]).some(p=>aviaoRefPagamento(tipo,p.id)===ref)) return ref;
   return null;
+}
+function pagamentoReferenciasLeitura(ref) {
+  const origem=pagamentoReferenciaCompartilhada(ref)||ref;
+  const refs=[origem];
+  // Notas antigas podem ter sido anexadas em Gastos antes do vínculo com Saúde.
+  if(refCompraSaudeValida(origem))for(const g of E.gastos||[]){
+    if(g.id && g.origemRef===origem && !gastoVinculado(g))refs.push('gasto:'+g.id);
+  }
+  return [...new Set(refs)];
 }
 function pagamentoEmpresa(id) {
   if (!id) return {empresaId:'',empresa:''};
@@ -121,7 +133,7 @@ function aviaoHistoricoRegistros() {
 }
 
 /* O indicador é derivado dos arquivos: anexar não altera nem cria pagamentos. */
-function pagamentoComprovante(ref,rotulo,botaoExistente=null) {
+function pagamentoComprovante(ref,rotulo,botaoExistente=null,{anexar='Anexar comprovante',ver='Ver / anexar comprovante'}={}) {
   const area=el('<div class="pagamento-comprovante"><span class="pagamento-comprovante-status" role="status">Conferindo anexos…</span></div>');
   area.dataset.comprovanteRef=ref;
   const status=area.firstElementChild;
@@ -143,12 +155,12 @@ function pagamentoComprovante(ref,rotulo,botaoExistente=null) {
       const pendente=naNuvem()&&arquivos.some(a=>a.pendente);
       area.dataset.estadoComprovante=indisponivel?'indisponivel':arquivos.length?'anexado':'ausente';
       status.textContent=indisponivel?'Não foi possível conferir os anexos':arquivos.length?`${arquivos.length} ${arquivos.length===1?'arquivo anexado':'arquivos anexados'}${pendente?' · sincronização pendente':''}`:'Sem comprovante';
-      botao.textContent=arquivos.length?'Ver / anexar comprovante':'Anexar comprovante';
+      botao.textContent=arquivos.length?ver:anexar;
       botao.setAttribute('aria-label',botao.textContent+': '+rotulo);
     } catch(erro) {
       if(versao!==geracao)return;
       area.dataset.estadoComprovante='indisponivel';status.textContent='Não foi possível conferir os anexos';
-      botao.textContent='Ver / anexar comprovante';botao.setAttribute('aria-label',botao.textContent+': '+rotulo);
+      botao.textContent=ver;botao.setAttribute('aria-label',botao.textContent+': '+rotulo);
     }
   };
   area.atualizarComprovante();return area;
