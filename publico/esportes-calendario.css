@@ -233,3 +233,24 @@
   cursor: pointer;
 }
 .ecl-escolha-treinos button:is(:hover,:focus-visible) { border-color: var(--leo-accent) }
+
+.ecl-percurso { width: 100%; min-width: 0; margin: 0 }
+.ecl-percurso figcaption { margin: 0 0 5px; color: var(--suave); font-size: .8rem; font-weight: 600 }
+.ecl-percurso-mapa {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--linha);
+  border-radius: 9px;
+  background: #e8ece9;
+}
+.ecl-percurso-mapa svg { display: block; width: 100%; height: auto }
+.ecl-percurso-mapa a {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 2px 5px;
+  background: #fffe;
+  color: #234b43;
+  font-size: .67rem;
+  line-height: 1.25;
+}

@@ -21,12 +21,13 @@ function ambiente(responder) {
   const chamadas=[];
   const fetch=async url=>{
     const caminho=new URL(url).pathname;
+    if (caminho==='/api/v3/athlete') { chamadas.push('atleta');return Response.json({id:13}); }
     assert.match(caminho,/^\/api\/v3\/activities\/\d+$/);
     const id=Number(caminho.split('/').pop());
     chamadas.push(id);
     return responder(id);
   };
-  const modulo=vm.runInNewContext(fonte+'\n;({sincronizar,processarAvisosStrava})',{
+  const modulo=vm.runInNewContext(fonte+'\n;({sincronizar,processarAvisosStrava,stravaAcao})',{
     Deno:{env:{get:()=>''}}, fetch, AbortSignal, Response, URL, setTimeout:fn=>queueMicrotask(fn)
   });
   function from(tabela) {
@@ -37,6 +38,7 @@ function ambiente(responder) {
       select(){return this;},
       eq(k,v){filtros.push(r=>r[k]===v);return this;},
       is(k,v){return this.eq(k,v);},
+      lt(k,v){filtros.push(r=>r[k]!=null && r[k]<v);return this;},
       like(k,padrao){assert.equal(padrao,'evento:%');filtros.push(r=>r[k].startsWith('evento:'));return this;},
       order(k,{ascending}){ordenar=(a,b)=>String(a[k]).localeCompare(String(b[k]))*(ascending?1:-1);return this;},
       limit(n){max=n;return this;},
@@ -67,7 +69,8 @@ function ambiente(responder) {
     cache_key:'evento:'+id,data:{atleta:'13'},fetched_at:data.toISOString()
   },{onConflict:'cache_key'});
   const pendentes=()=>dados.leo_strava_cache.filter(r=>r.cache_key.startsWith('evento:'));
-  return {dados,avisar,pendentes,chamadas,imediata:()=>modulo.processarAvisosStrava(sb),rodada:()=>modulo.sincronizar(sb,{})};
+  const percurso=id=>modulo.stravaAcao('stravaPercurso',{id},sb,new Request('https://example.test/'));
+  return {dados,avisar,pendentes,chamadas,percurso,imediata:()=>modulo.processarAvisosStrava(sb),rodada:()=>modulo.sincronizar(sb,{})};
 }
 
 test('notificação cria corrida e renomeia Workout antigo pelo detalhe do mesmo ID, inclusive via rodada agendada',async()=>{
@@ -126,4 +129,42 @@ test('aviso recebido durante a consulta permanece para reler o novo título sem 
   await a.imediata();
   assert.equal(a.pendentes().length,0);
   assert.deepEqual(a.dados.leo_strava_atividades.map(r=>r.nome),['Treino de HYROX']);
+});
+
+test('percurso histórico usa o mapa do próprio atleta, reutiliza o cache privado e respeita a atualização da atividade',async()=>{
+  let mapa={summary_polyline:'??AA',polyline:'??AAAA'};
+  const a=ambiente(id=>Response.json({...atividade(id,'Run','Treino'),map:mapa}));
+  const linha={id:'21',tipo:'Run',atualizado_em:'2022-01-01'};
+  a.dados.leo_strava_atividades.push(linha);
+  const primeira=await a.percurso('21');
+  assert.equal(primeira.headers.get('cache-control'),'private, no-store');
+  assert.deepEqual(await primeira.json(),{polyline:'??AA'});
+  assert.deepEqual(await (await a.percurso('21')).json(),{polyline:'??AA'});
+  assert.deepEqual(a.chamadas,[21]);
+  linha.atualizado_em='2022-01-02';mapa={polyline:'??AACC'};
+  assert.deepEqual(await (await a.percurso('21')).json(),{polyline:'??AACC'});
+  assert.deepEqual(a.chamadas,[21,21]);
+  a.dados.leo_config[0].valor.atleta='14';
+  assert.deepEqual(await (await a.percurso('21')).json(),{polyline:null});
+  a.dados.leo_config.length=0;
+  assert.equal((await a.percurso('21')).status,403);
+});
+
+test('percurso aceita conexão legada e distingue ausência de GPS de limite temporário',async()=>{
+  let status=200;
+  const a=ambiente(id=>Response.json({...atividade(id,'Ride','Treino'),map:{summary_polyline:null}},{status}));
+  a.dados.leo_config[0].valor='sintetico';
+  a.dados.leo_strava_atividades.push({id:'21'},{id:'22'});
+  assert.equal((await a.percurso('inválido')).status,400);
+  assert.deepEqual(await (await a.percurso('30')).json(),{polyline:null});
+  assert.deepEqual(a.chamadas,[]);
+  assert.deepEqual(await (await a.percurso('21')).json(),{polyline:null});
+  assert.deepEqual(a.chamadas,['atleta',21]);
+  a.dados.leo_strava_sync[0].em_andamento=new Date().toISOString();
+  assert.equal((await a.percurso('22')).status,503);
+  a.dados.leo_strava_sync[0].em_andamento=null;
+  status=429;
+  assert.equal((await a.percurso('22')).status,429);
+  assert.equal(a.dados.leo_strava_sync[0].em_andamento,null);
+  assert.ok(a.dados.leo_strava_sync[0].chamadas_15min>=100);
 });

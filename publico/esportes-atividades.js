@@ -117,6 +117,29 @@ const EsportesAtividades = (() => {
     const b = no('button', classe || 'eativ-botao', texto);
     b.type = 'button'; b.onclick = acao; return b;
   }
+  function adicionarPercurso(corpo, id) {
+    const espaco = no('div','ecl-acoes');
+    const aviso = no('small','eativ-status');
+    aviso.setAttribute('role','status');
+    corpo.append(espaco);
+    async function carregar() {
+      aviso.textContent = 'Carregando percurso…';
+      espaco.replaceChildren(aviso);
+      try {
+        const resposta = await apiSync('POST',{acao:'stravaPercurso',id});
+        if (!espaco.isConnected) return;
+        if (resposta?.polyline === null) { espaco.remove(); return; }
+        const mapa = EsportesPercurso.montar(resposta?.polyline);
+        if (!mapa) throw Error('Percurso inválido');
+        espaco.replaceWith(mapa);
+      } catch (erro) {
+        if (!espaco.isConnected) return;
+        aviso.textContent = erro.message === 'HTTP 429' ? 'Limite de consultas do Strava atingido. Tente mais tarde.' : 'Não foi possível carregar o percurso.';
+        espaco.append(botao('Tentar novamente',carregar,'btn ghost mini'));
+      }
+    }
+    carregar();
+  }
   function abrirTreinos(treinos, acionador) {
     if (!treinos.length) return;
     const primeiro = treinos[0], modalidade = todas[primeiro.modalidade] || todas.outros;
@@ -161,6 +184,7 @@ const EsportesAtividades = (() => {
         }
         corpo.append(medidas.childElementCount ? medidas : no('p','','Sem medidas registradas para este treino.'));
         if (stravaIdOk(a.stravaId)) {
+          if (naNuvem() && (a.modalidade === 'corrida' || a.modalidade === 'mtb')) adicionarPercurso(corpo,a.stravaId);
           const abrirStrava = stravaBtnVer(a.stravaId,'Abrir no Strava');
           abrirStrava.classList.add('ec-strava');
           abrirStrava.prepend(esportesIcone('strava'));

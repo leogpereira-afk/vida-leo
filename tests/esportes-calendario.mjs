@@ -211,3 +211,107 @@ test('o ícone abre os dados do próprio treino e mantém o mês e o filtro ao f
   assert.equal(icone('mtb'),null);
   assert.equal(data().querySelector('.ecl-real').textContent,'2');
 });
+
+const trajetoFicticio='_ibE_ibEgEoKgE?';
+const aguardarFicha=()=>new Promise(resolve=>setImmediate(resolve));
+
+async function abrirMesComPercursos(hostname='central-teste.github.io') {
+  const {document,run,ctx}=setup({hostname});
+  ctx.sessionStorage.getItem=chave=>chave==='cl_token' ? 'sessao-de-teste' : null;
+  const pedidos=[];
+  ctx.apiSync=(metodo,corpo)=>new Promise(resolve=>{
+    pedidos.push({metodo,acao:corpo.acao,id:corpo.id,responder:polyline=>resolve({polyline})});
+  });
+  run(`
+    const diaPercursos=hoje().slice(0,8)+'01';
+    E.esportes={atividadesManuais:[{id:'sem-vinculo',data:diaPercursos,modalidade:'corrida',nome:'Corrida manual'}]};
+    stravaCache={em:Date.now(),atividades:[
+      {id:'301',tipo:'Run',nome:'Corrida importada',inicioLocal:diaPercursos+'T07:00:00'},
+      {id:'302',tipo:'EBikeRide',nome:'Pedal importado',inicioLocal:diaPercursos+'T09:00:00'},
+      {id:'303',tipo:'WeightTraining',nome:'Treino de força',inicioLocal:diaPercursos+'T17:00:00'},
+      {id:'304',tipo:'Workout',nome:'Sessão HYROX',inicioLocal:diaPercursos+'T19:00:00'}
+    ]};
+    document.body.append(EsportesAtividades.painel({somenteCache:true,
+      calendario:EsportesCalendario.render,preferenciaPeriodo:{unidade:'mes'}}));`);
+  await aguardarFicha();
+  const janela=()=>document.querySelector('#modais [role=dialog]');
+  const figura=()=>janela().querySelector('.ecl-treinos-modal figure');
+  const abrirEsporte=id=>document.querySelector('.ecl-esportes [data-modalidade="'+id+'"]').closest('button').click();
+  const botaoFicha=nome=>[...janela().querySelectorAll('button')].find(b=>b.textContent.includes(nome));
+  const fechar=()=>janela().querySelector('.fechar').click();
+  const periodo=document.querySelector('.eativ-range').textContent;
+  function conferirMes() {
+    assert.equal(document.querySelector('[data-unidade=mes]').getAttribute('aria-pressed'),'true');
+    assert.equal(document.querySelector('.eativ-range').textContent,periodo);
+  }
+  return {pedidos,abrirEsporte,botaoFicha,janela,figura,fechar,conferirMes};
+}
+
+test('a ficha consulta o percurso apenas de corrida ou pedal vinculados e só desenha o GPS disponível', async()=>{
+  const {pedidos,abrirEsporte,botaoFicha,figura,fechar,conferirMes}=await abrirMesComPercursos();
+  for(const esporte of ['musculacao','hyrox']) {
+    abrirEsporte(esporte);
+    assert.equal(figura(),null);
+    fechar();
+  }
+  abrirEsporte('corrida');
+  botaoFicha('Corrida manual').click();
+  await aguardarFicha();
+  assert.equal(figura(),null);
+  assert.equal(pedidos.length,0,'abrir o mês, o seletor ou um treino inelegível não consulta GPS');
+
+  botaoFicha('Voltar aos treinos').click();
+  botaoFicha('Corrida importada').click();
+  await aguardarFicha();
+  assert.deepEqual(pedidos.map(p=>[p.metodo,p.acao,p.id]),[['POST','stravaPercurso','301']]);
+  pedidos[0].responder(trajetoFicticio);
+  await aguardarFicha();
+  assert.ok(figura(),'o mapa aparece na ficha da corrida');
+  fechar();
+  abrirEsporte('mtb');
+  await aguardarFicha();
+  assert.deepEqual(pedidos.map(p=>p.id),['301','302']);
+  pedidos[1].responder(null);
+  await aguardarFicha();
+  assert.equal(figura(),null,'um pedal sem GPS mantém a ficha sem mapa');
+  fechar();
+  conferirMes();
+});
+
+test('um percurso recebido após trocar o treino ou fechar a janela não aparece na ficha seguinte', async()=>{
+  const {pedidos,abrirEsporte,botaoFicha,janela,figura,fechar,conferirMes}=await abrirMesComPercursos();
+  abrirEsporte('corrida');
+  botaoFicha('Corrida importada').click();
+  await aguardarFicha();
+  assert.equal(pedidos[0]?.id,'301');
+  botaoFicha('Voltar aos treinos').click();
+  botaoFicha('Corrida manual').click();
+  pedidos[0].responder(trajetoFicticio);
+  await aguardarFicha();
+  assert.match(janela().textContent,/Corrida manual/);
+  assert.equal(figura(),null);
+  fechar();
+
+  abrirEsporte('mtb');
+  await aguardarFicha();
+  assert.equal(pedidos[1]?.id,'302');
+  fechar();
+  abrirEsporte('musculacao');
+  pedidos[1].responder(trajetoFicticio);
+  await aguardarFicha();
+  assert.match(janela().textContent,/Treino de força/);
+  assert.equal(figura(),null);
+  fechar();
+  conferirMes();
+});
+
+
+test('a prévia local mantém a ficha sem consultar o GPS do Strava',async()=>{
+  const {abrirEsporte,pedidos,figura,fechar,conferirMes}=await abrirMesComPercursos('localhost');
+  abrirEsporte('mtb');
+  await aguardarFicha();
+  assert.equal(pedidos.length,0);
+  assert.equal(figura(),null);
+  fechar();
+  conferirMes();
+});

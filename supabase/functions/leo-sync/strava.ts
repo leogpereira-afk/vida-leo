@@ -14,6 +14,7 @@
 //   stravaSincronizar    -> { ok, janela, novas, atualizadas, detalhes, gear, chamadas,
 //                             parcial, orcamentoEsgotado, precisaAutorizar, erro, aviso }
 //   stravaAutorizarUrl   -> { url }   (o `state` da URL é o próprio crachá)
+//   stravaPercurso       -> { polyline: string | null } para a atividade vinculada indicada em id
 // GET (SEM crachá no cabeçalho — é o navegador voltando do Strava):
 //   ?acao=stravaCallback&code=…&state=…   ou   /leo-sync/stravaCallback?code=…&state=…
 //   O index.ts confere o `state` com tokenOk ANTES de chamar aqui; este módulo
@@ -817,6 +818,54 @@ function gearParaTela(g: Registro): Registro {
   };
 }
 
+// Traçados só circulam nas fichas abertas; a listagem, o backup e as tabelas de
+// histórico não recebem o GPS. O cache curto fica na memória privada da função.
+const percursos = new Map<string, { versao: unknown; polyline: string | null; ate: number }>();
+async function percurso(sb: Banco, corpo: Registro): Promise<Response> {
+  const id = texto(corpo.id);
+  if (!/^[1-9]\d{0,18}$/.test(id)) return json({ erro: "Atividade inválida." }, 400);
+  const { data: local, error } = await sb.from("leo_strava_atividades")
+    .select("atualizado_em").eq("id", id).maybeSingle();
+  if (error) throw new Error("Não foi possível consultar a atividade.");
+  if (!local) return json({ polyline: null });
+  const conexao = await refreshLer(sb);
+  if (!conexao) return json({ erro: "Conecte o Strava para consultar o percurso." }, 403);
+  const anterior = conexao.atleta && percursos.get(conexao.atleta + ":" + id);
+  if (anterior && anterior.ate > Date.now() && anterior.versao === local.atualizado_em) {
+    return json({ polyline: anterior.polyline });
+  }
+  if (!(await travar(sb))) return json({ erro: "O Strava está sincronizando. Tente novamente em instantes." }, 503);
+  try {
+    const s: Sessao = { sb, o: orcamentoDe(await lerSync(sb)), token: await tokenAcesso(sb),
+      prazo: Date.now() + PRAZO_CURTO_MS, renovado: false, parada: null };
+    // Conexões antigas guardavam só o refresh token. O perfil do token é a
+    // fonte do atleta nesses casos, nunca o ID vindo da atividade solicitada.
+    const atleta = conexao.atleta || texto(((await chamar(s, "/athlete")) as Registro)?.id);
+    const a = await chamar(s, "/activities/" + id + "?include_all_efforts=false") as Registro;
+    if (!/^\d+$/.test(atleta) || texto(a?.id_str ?? a?.id) !== id || texto((a.athlete as Registro)?.id) !== atleta) {
+      return json({ polyline: null });
+    }
+    const mapa = a.map as Registro | null;
+    const polyline = [mapa?.summary_polyline, mapa?.polyline].find((p): p is string =>
+      typeof p === "string" && p.length > 0 && p.length <= 512 * 1024 && /^[?-~]+$/.test(p)) ?? null;
+    const chave = atleta + ":" + id;
+    if (percursos.size >= 32) percursos.delete(percursos.keys().next().value!);
+    percursos.set(chave, { polyline, ate: Date.now() + 4 * 60_000, versao: local.atualizado_em });
+    return json({ polyline });
+  } catch (e) {
+    if (!(e instanceof ErroStrava)) throw e;
+    if (e.status === 404) return json({ polyline: null });
+    if (e.codigo === "sem_autorizacao" || e.status === 403) return json({ erro: "Confira a autorização do Strava para acessar o percurso." }, 403);
+    if (e.codigo === "orcamento") return json({ erro: "O limite de consultas ao Strava foi atingido. Tente mais tarde." }, 429);
+    return json({ erro: "Não foi possível consultar o percurso no Strava agora." }, 503);
+  } finally {
+    // chamar() já gravou cada leitura no orçamento. Liberar só a trava também
+    // preserva os contadores quando a leitura do banco ou do token falhar.
+    const { error: erroTrava } = await sb.from("leo_strava_sync").update({ em_andamento: null }).eq("id", 1);
+    if (erroTrava) throw new Error("Não foi possível liberar a consulta do Strava.");
+  }
+}
+
 /* Relato vazio, para quando a sincronização nem chegou a começar (um tropeço no
    banco antes da trava). A tela lê sempre os mesmos campos. */
 function relatoVazio(erro: string | null): Resultado {
@@ -974,6 +1023,11 @@ export async function stravaAcao(acao: string, corpo: Registro, sb: Banco, req: 
   const u = url ?? new URL(req.url);
   const c = corpo && typeof corpo === "object" ? corpo : {};
   try {
+    if (acao === "stravaPercurso") {
+      const resposta = await percurso(sb, c);
+      resposta.headers.set("cache-control", "private, no-store");
+      return resposta;
+    }
     if (acao === "stravaLer") return await ler(sb, c);
     if (acao === "stravaSincronizar") return json(await sincronizar(sb, c));
     // rodada da tarefa agendada: prazo longo e corpo ignorado (nada de `forcar`,
