@@ -30,6 +30,9 @@ import { receberWebhookStrava } from "./strava-webhook.mjs";
 import { atualizarResumos } from "./resumos-servidor.mjs";
 import { sincronizarAgendaServidor } from "./agenda-servidor.mjs";
 import { tokenAcesso } from "./google.ts";
+import { atenderContaEstrategia, bancoContaEstrategia } from "./estrategia-conta.mjs";
+import { executarSyncEstrategia } from "./estrategia-sync.mjs";
+import { lerFontesEstrategia } from "./estrategia-fontes.mjs";
 import { atenderLideranca, bancoLideranca, contaLideranca } from "./lideranca.mjs";
 import { googleAcao } from "./google.ts";
 // O calendário da empresa entra pela porta da PRÓPRIA Central (15/09/2026):
@@ -276,6 +279,33 @@ Deno.serve(async (req: Request) => {
   if (req.method === "POST") {
     const corpo = await req.json().catch(() => ({}));
     const { acao, senha, senhaAtual, senhaNova, id: corpoId } = corpo;
+
+    if (typeof acao === "string" && acao.startsWith("estrategia")) {
+      const privado = (dados: unknown, status = 200) => {
+        const resposta = json(dados, status);
+        resposta.headers.set("Cache-Control","no-store");
+        return resposta;
+      };
+      try {
+        if (acao === "estrategiaSyncCron") {
+          if (!await cronOk(req,"estrategia_cron_token")) return privado({erro:"Não autorizado"},401);
+          return privado(await executarSyncEstrategia(sb,{acao},lerFontesEstrategia));
+        }
+        const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i,"") ?? "";
+        const conta = contaLideranca(await crachaPayload(token), DONO);
+        if (!conta) return privado({erro:"Não autorizado"},401);
+        if (acao === "estrategiaContaLer" || acao === "estrategiaContaSalvar") {
+          return await atenderContaEstrategia(corpo,conta,(titular:string)=>bancoContaEstrategia(sb,titular),CORS);
+        }
+        if (["estrategiaSyncFontes","estrategiaSyncAgora","estrategiaSyncConfigurar","estrategiaSyncStatus"].includes(acao)) {
+          return privado(await executarSyncEstrategia(sb,corpo,lerFontesEstrategia));
+        }
+        return privado({erro:"Ação desconhecida."},400);
+      } catch (err) {
+        const status=(err as {status?:number})?.status;
+        return privado({erro:"Não foi possível concluir a operação de estratégia."},status===400?400:503);
+      }
+    }
 
     if (typeof acao === "string" && acao.startsWith("lideranca")) {
       const t = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
