@@ -4,11 +4,13 @@ import { mountOfficialSnapshot } from './oficial.js?v=6674a4fc1237';
 import { mountLeadership } from './ui.js?v=476ca12d8c60';
 import { mountPeople } from './pessoas.js?v=ef5c7927f599';
 import { mountJourney } from './jornada.js';
-import { mountVirada } from './painel.js?v=7ac7d168953e';
+import { mountManifesto } from './manifesto.js?v=1e1b65029dc8';
+import { mountVirada } from './painel.js?v=f446ef93cfd0';
 
 const sections = [
   ['virada', 'A Virada'],
-  ['jornada', 'Jornada do Líder'],
+  ['manifesto', 'Manifesto'],
+  ['jornada', 'Jornada'],
   ['pessoas', 'Pessoas'],
   ['treinamento', 'Treinamentos'],
   ['palestra', 'Palestras'],
@@ -99,12 +101,12 @@ export async function mountLeadershipHub(root, {library, program, art, observedO
     photo.alt='Silk acompanha a equipe na análise de um projeto de comunicação visual.';
     photo.src=art.oficina;
     const copy=node('div','lh-copy');
-    copy.append(node('p','lh-kicker','Impresilk  /  Programa de 90 dias'),node('h2','lh-display','A Virada'),node('p','lh-deck','Menos retrabalho. Mais clareza para liderar.'));
+    copy.append(node('p','lh-kicker','Impresilk · 90 dias'),node('h2','lh-display','A Virada'),node('p','lh-deck','Menos retrabalho. Mais clareza para liderar.'));
     const actions=node('div','lh-actions');
-    const present=node('button','lh-cta','Apresentar o ciclo');present.type='button';present.setAttribute('aria-haspopup','dialog');
+    const present=node('button','lh-cta','Apresentar ciclo');present.type='button';present.setAttribute('aria-haspopup','dialog');
     present.onclick=()=>{closePresentation=apresentarCiclo(view,art,present);};
-    const missions=node('button','lh-secondary','Acompanhar missões');
-    const people=node('button','lh-secondary','Ver equipe e XP');
+    const missions=node('button','lh-secondary','Ver missões');
+    const people=node('button','lh-secondary','Equipe e XP');
     missions.type=people.type='button';
     actions.append(present,missions,people);copy.append(actions);
     hero.append(photo,copy);
@@ -160,6 +162,8 @@ export async function mountLeadershipHub(root, {library, program, art, observedO
         }
         missions.disabled=people.disabled=false;
         missions.onclick=()=>go('tasks');people.onclick=()=>go('people');
+      }else if(id==='manifesto'){
+        mountManifesto(section);
       }else if(id==='pessoas'){
         const cleanup=await mountPeople(section,program,{
           portraits, personId:options.personId, initialTab:options.initialTab, createNew:options.createNew, createForCycle:options.createForCycle,

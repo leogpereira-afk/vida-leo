@@ -1,0 +1,28 @@
+.lh .lm {
+  --lm-line: var(--linha, #dce0eb);
+  --lm-secondary: var(--suave, #47526a);
+  color: var(--tinta, var(--lh-ink));
+  line-height: 1.5;
+}
+.lh .lm-header { margin-bottom: 1rem; }
+.lh .lm h2 { margin: 0 0 .4rem; font-size: clamp(1.4rem, 2.3vw, 1.85rem); line-height: 1.15; }
+.lh .lm-header p { max-width: 76ch; margin: 0; color: var(--lm-secondary); }
+.lh .lm-columns { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; gap: 1rem; }
+.lh .lm h3 { font-size: 1.05rem; line-height: 1.35; margin: 0 0 .75rem; }
+.lh .lm dl { margin: 0; }
+.lh .lm dt { font-weight: 700; line-height: 1.35; }
+.lh .lm dd { margin: .25rem 0 0; color: var(--lm-secondary); font-size: .95rem; }
+.lh .lm dd + dt { margin-top: .85rem; padding-top: .85rem; border-top: 1px solid var(--lm-line); }
+.lh .lm-rules, .lh .lm-benefits, .lh .lm-example {
+  padding: clamp(1rem, 2vw, 1.4rem);
+  border: 1px solid var(--lm-line);
+  border-radius: 14px;
+  background: var(--card, #fff);
+}
+.lh .lm-aside { display: grid; gap: 1rem; }
+.lh .lm-example { background: #0b243c; color: white; border-color: #0b243c; }
+.lh .lm-example h3 { color: #9ce6ed; }
+.lh .lm-example blockquote { margin: 0; font-size: 1.04rem; line-height: 1.55; }
+@media (max-width: 780px) {
+  .lh .lm-columns { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,6 +1,6 @@
 import { createLeadershipDrive } from './drive.js';
 import { createLeadershipStore } from './store.js?v=2a4f8d45d472';
-import { mountLeadershipHub } from './hub.js?v=550c044f93ca';
+import { mountLeadershipHub } from './hub.js?v=fd94337113ba';
 import { createViradaStore } from './model.js?v=1467a1ce2d8e';
 import { importarPrevia } from './importar-previa.js';
 import { criarPlacarPdg } from './placar-pdg.js?v=bbdbccc1ef35';

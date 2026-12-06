@@ -2,7 +2,7 @@ import { officialScoreText } from './oficial.js?v=6674a4fc1237';
 
 const meetingStates = ['Planejada', 'Realizada', 'Cancelada'];
 const taskStates = ['A fazer', 'Em andamento', 'Concluída', 'Cancelada'];
-const tabNames = { summary: 'Visão geral', meetings: 'Encontros', tasks: 'Missões', people: 'Equipe e XP', log: 'Histórico' };
+const tabNames = { summary: 'Resumo', meetings: 'Encontros', tasks: 'Missões', people: 'Equipe e XP', log: 'Histórico' };
 const openTask = task => ['A fazer','Em andamento','Concluída'].includes(task.status);
 const byDate = (a, b) => (a || '9999').localeCompare(b || '9999');
 const collate = (a, b) => (a || '').localeCompare(b || '', 'pt-BR');
@@ -135,9 +135,9 @@ export async function mountVirada(root, store, options = {}) {
       });
       kpis.append(tile);
     }
-    kpi('Encontros planejados', planned.length, counter(snap.meetings.filter(m => m.status === 'Realizada').length, 'já realizado', 'já realizados'), 'meetings');
-    kpi('Missões em aberto', open.length, overdue.length ? counter(overdue.length, 'com prazo vencido', 'com prazo vencido') : 'Nenhuma vencida', 'tasks');
-    kpi('Pessoas envolvidas', snap.people.length, counter(validated, 'missão validada', 'missões validadas'), 'people', true);
+    kpi('Encontros previstos', planned.length, counter(snap.meetings.filter(m => m.status === 'Realizada').length, 'realizado', 'realizados'), 'meetings');
+    kpi('Missões abertas', open.length, overdue.length ? counter(overdue.length, 'vencida', 'vencidas') : 'Nenhuma vencida', 'tasks');
+    kpi('Equipe', snap.people.length, counter(validated, 'missão validada', 'missões validadas'), 'people', true);
     if (active === 'summary') { renderStages(); summary(); }
     else if (active === 'meetings') meetingPage();
     else if (active === 'tasks') taskPage();
