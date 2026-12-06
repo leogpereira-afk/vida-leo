@@ -36,7 +36,7 @@ const EsportesAtividades = (() => {
     const nome = String(a.nome || '').toLowerCase();
     if (['cardio', 'hyrox', 'hybridracing'].includes(tipo) || /\bhyrox\b/.test(nome) || (tipo === 'workout' && /\bcardio\b/.test(nome))) return 'hyrox';
     if (['run', 'trailrun', 'virtualrun'].includes(tipo)) return 'corrida';
-    if (['mountainbikeride', 'emountainbikeride', 'ebikeride'].includes(tipo) || (tipo === 'ride' && /\b(mtb|mountain bike)\b/.test(nome))) return 'mtb';
+    if (['ride', 'gravelride', 'virtualride', 'mountainbikeride', 'emountainbikeride', 'ebikeride'].includes(tipo)) return 'mtb';
     if (tipo === 'weighttraining') return 'musculacao';
     return 'outros';
   }
@@ -129,6 +129,48 @@ const EsportesAtividades = (() => {
     const l = no('label'); l.append(no('span','',nome), controle); form.append(l); return controle;
   }
   const foraDaNuvem = () => typeof naNuvem === 'function' && !naNuvem();
+  const intervaloDeLeitura = 2 * 60 * 1000;
+  const paineisAbertos = new Map();
+  let proximaLeitura = null, lendo = false;
+  async function conferirImportacoes() {
+    clearTimeout(proximaLeitura);
+    proximaLeitura = null;
+    for (const painel of paineisAbertos.keys()) {
+      if (!painel.isConnected) paineisAbertos.delete(painel);
+    }
+    if (!paineisAbertos.size || foraDaNuvem()) {
+      paineisAbertos.clear();
+      document.removeEventListener('visibilitychange', conferirImportacoes);
+      return;
+    }
+    if (document.hidden || lendo) return;
+    const anterior = dadosStrava();
+    const falta = intervaloDeLeitura - (Date.now() - Math.max(anterior?.em || 0, stravaFalhaEm));
+    if (falta > 0) {
+      proximaLeitura = setTimeout(conferirImportacoes, falta);
+      return;
+    }
+    lendo = true;
+    let mudou = false, erro = '';
+    try {
+      const atual = await stravaCarregar(true, false);
+      mudou = JSON.stringify(anterior?.atividades) !== JSON.stringify(atual.atividades);
+    } catch (e) {
+      erro = e.message || 'Não foi possível consultar o Strava.';
+    } finally {
+      lendo = false;
+      proximaLeitura = setTimeout(conferirImportacoes, intervaloDeLeitura);
+    }
+    for (const [painel, atualizar] of paineisAbertos) {
+      if (painel.isConnected) atualizar(mudou, erro);
+    }
+  }
+  function acompanharImportacoes(painel, atualizar) {
+    if (foraDaNuvem()) return;
+    paineisAbertos.set(painel, atualizar);
+    document.addEventListener('visibilitychange', conferirImportacoes);
+    if (proximaLeitura == null && !lendo) proximaLeitura = setTimeout(conferirImportacoes, 0);
+  }
   function carregar(forcar, pronto, falhou, somenteCache = false) {
     if (somenteCache) {
       if (stravaPedido) stravaPedido.then(pronto, ()=>falhou('Strava indisponível'));
@@ -170,6 +212,7 @@ const EsportesAtividades = (() => {
     }
     mostrar();
     carregar(false, ()=>mostrar(), mostrar, somenteCache);
+    acompanharImportacoes(card, (mudou, erro)=>mostrar(erro));
     return card;
   }
   function abrirRegistro(host, {modalidade='', data:diaInicial='', atividade=null, local:localInicial='', nome:nomeInicial='', planejadoId='', aoSalvar=()=>{}, aoCancelar=()=>{}, vincular=''}={}) {
@@ -320,7 +363,8 @@ const EsportesAtividades = (() => {
       if (preferenciaPeriodo) preferenciaPeriodo.unidade=id;
       render();
     }
-    function render() {
+    function render(preservarLista=false) {
+      const limite = preservarLista ? Math.max(50, corpo.querySelectorAll('.eativ-lista li').length) : 50;
       const recorte = unidade==='tudo' ? null : intervalo(unidade,dia), todasAtividades = atividades(), r = resumo(todasAtividades,recorte,esporte);
       const diasComStravaLivre = new Set(todasAtividades.filter(a=>a.stravaId && !a.manualId).map(a=>a.data));
       navData.hidden=!recorte;
@@ -369,7 +413,7 @@ const EsportesAtividades = (() => {
           corpo.append(b);
         }
       }
-      incluir(0,50);
+      incluir(0,limite);
     }
     function abrirEditor(op={}) {
       aviso.textContent='';
@@ -404,8 +448,17 @@ const EsportesAtividades = (() => {
     const atualizarBtn=botao('Atualizar Strava',()=>atualizar(true));
     const registrarBtn=botao('Registrar treino',()=>abrirEditor(),'eativ-primario');
     toolbar.append(registrarBtn,atualizarBtn);
-    host.append(no('h3','',modalidade ? 'Histórico de '+todas[modalidade] : 'Atividades realizadas'),filtros,navData,toolbar,formHost,aviso,corpo,status);
+    host.append(no('h3','',modalidade ? 'Histórico de '+todas[modalidade] : 'Atividades realizadas'));
+    if (modalidade === 'hyrox') host.append(no('p','eativ-status','No Strava, inclua HYROX no título do treino de Cardio. A Central o coloca aqui e no calendário automaticamente.'));
+    host.append(filtros,navData,toolbar,formHost,aviso,corpo,status);
     render();atualizar(false);
+    acompanharImportacoes(host, (mudou, motivo)=>{
+      erro = motivo;
+      if (mudou) {
+        edicao?.atualizarVinculos();
+        render(true);
+      } else status.textContent = situacao(dadosStrava(), erro);
+    });
     if(registrarAoAbrir)abrirEditor();
     return host;
   }

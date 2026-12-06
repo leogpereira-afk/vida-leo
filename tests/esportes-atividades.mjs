@@ -123,6 +123,76 @@ test('histórico anual soma todas as atividades recebidas mesmo quando a lista v
   assert.equal(p.querySelectorAll('li').length,1001);
 });
 
+test('classifica os pedais e os títulos HYROX sem presumir a modalidade de treinos genéricos', () => {
+  const {run}=setup();
+  const saida=run(`EsportesAtividades.juntar([],[
+    ...['Ride','GravelRide','VirtualRide','MountainBikeRide','EBikeRide','EMountainBikeRide'].map(tipo=>({id:tipo,tipo})),
+    {id:'circuito',tipo:'Workout',nome:'HYROX - circuito'},
+    {id:'aula',tipo:'Workout',nome:'Treino de Hyrox'},
+    {id:'generico',tipo:'Workout'},
+    {id:'corrida',tipo:'Run'},
+    {id:'forca',tipo:'WeightTraining'},
+    {id:'prova',tipo:'HybridRacing'}
+  ].map(a=>({...a,inicioLocal:hoje()+'T09:00:00'})))`);
+  const modalidades=Object.fromEntries(Array.from(saida,a=>[a.stravaId,a.modalidade]));
+  for(const tipo of ['Ride','GravelRide','VirtualRide','MountainBikeRide','EBikeRide','EMountainBikeRide'])assert.equal(modalidades[tipo],'mtb');
+  assert.equal(modalidades.circuito,'hyrox');
+  assert.equal(modalidades.aula,'hyrox');
+  assert.equal(modalidades.generico,'outros');
+  assert.equal(modalidades.corrida,'corrida');
+  assert.equal(modalidades.forca,'musculacao');
+  assert.equal(modalidades.prova,'hyrox');
+});
+
+test('renomear um treino no Strava para HYROX atualiza calendário e aba abertos uma vez e preserva a edição', async () => {
+  const {run,document,ctx}=setup({hostname:'leogpereira-afk.github.io'});
+  const pedidos=[], timers=new Map();
+  let n=0;
+  ctx.setTimeout=(fn,ms)=>{timers.set(++n,{fn,ms});return n;};
+  ctx.clearTimeout=id=>timers.delete(id);
+  ctx.localStorage={getItem:k=>k==='cl_token'?'sessao-sintetica':null,setItem(){},removeItem(){}};
+  const cardio={id:'teste-cardio',tipo:'Workout',nome:'Treino de HYROX',inicioLocal:run('hoje()')+'T09:00:00'};
+  ctx.fetch=async(_,op)=>{
+    pedidos.push(JSON.parse(op.body));
+    return {status:200,ok:true,json:async()=>({atividades:[cardio,{...cardio}],sync:{autorizado:true}})};
+  };
+  ctx.antes={...cardio,nome:'Treino matinal'};
+  run(`stravaCache={atividades:[antes],em:Date.now()}; E.esportes={atividadesManuais:[]};
+    document.body.append(EsportesAtividades.painel({calendario:EsportesCalendario.render}),
+      EsportesAtividades.painel({modalidade:'hyrox'}))`);
+  await Promise.resolve();
+  const [calendario,aba]=document.querySelectorAll('.eativ-painel');
+  assert.equal(aba.querySelectorAll('.eativ-lista li').length,0);
+  assert.equal(calendario.querySelectorAll('.eativ-lista li').length,1);
+  aba.querySelector('.eativ-primario').click();
+  const form=aba.querySelector('form');
+  form.querySelector('[name=nome]').value='Rascunho';
+  const tick=async()=>{const t=[...timers.values()][0];assert.ok(t,'O painel deve conferir o Strava sem o clique em Atualizar');await t.fn();};
+  run('stravaCache.em-=10*60000');
+  await tick();
+  assert.deepEqual(pedidos,[{acao:'stravaLer',sincronizar:false}]);
+  assert.equal(calendario.querySelector('[data-data="'+run('hoje()')+'"] .ecl-real').textContent,'1');
+  assert.equal(aba.querySelectorAll('.eativ-lista li').length,1);
+  assert.equal(calendario.querySelectorAll('.eativ-lista li').length,1);
+  assert.match(calendario.querySelector('.eativ-lista').textContent,/Treino de HYROX/);
+  assert.equal(aba.querySelector('form'),form);
+  assert.equal(form.querySelector('[name=nome]').value,'Rascunho');
+  const linha=aba.querySelector('.eativ-lista li');
+  run('stravaCache.em-=10*60000');
+  Object.defineProperty(document,'hidden',{value:true,configurable:true});
+  await tick();
+  assert.equal(pedidos.length,1,'a aba em segundo plano pausa as leituras');
+  Object.defineProperty(document,'hidden',{value:false,configurable:true});
+  document.dispatchEvent(new document.defaultView.Event('visibilitychange'));
+  await new Promise(setImmediate);
+  assert.equal(aba.querySelector('.eativ-lista li'),linha,'a releitura sem mudanças preserva a lista aberta');
+  aba.remove();calendario.remove();
+  run('stravaCache.em-=10*60000');
+  await tick();
+  assert.equal(pedidos.length,2);
+  assert.equal(timers.size,0);
+});
+
 test('todo o histórico de MTB reúne pedais de vários anos uma vez, inclusive sem trilha', async () => {
   const app=setup();
   app.run(`

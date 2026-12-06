@@ -24,7 +24,8 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 // O Strava mora em strava.ts: aqui só se confere o crachá e se despacha (14/09/2026).
-import { stravaAcao } from "./strava.ts";
+import { stravaAcao, processarAvisosStrava } from "./strava.ts";
+import { receberWebhookStrava } from "./strava-webhook.mjs";
 // O Google mora em google.ts: a autorização fica no servidor e a tela recebe só um crachá curto (14/09/2026).
 import { atualizarResumos } from "./resumos-servidor.mjs";
 import { sincronizarAgendaServidor } from "./agenda-servidor.mjs";
@@ -264,6 +265,13 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
 
   if (!SESSION_SECRET) return json({ erro: "LEO_SESSION_SECRET ausente" }, 500);
+
+  const webhook = new URL(req.url).pathname.match(/\/stravaWebhook\/([0-9a-f]{48})\/?$/);
+  if (webhook) {
+    return receberWebhookStrava(req, sb, webhook[1], {
+      despertar: () => EdgeRuntime.waitUntil(processarAvisosStrava(sb).catch(() => {})),
+    });
+  }
 
   if (req.method === "POST") {
     const corpo = await req.json().catch(() => ({}));

@@ -23,7 +23,7 @@
 //   leo_strava_atividades  uma linha por atividade (bruto do Strava; best_efforts das corridas)
 //   leo_strava_gear        os tênis — id SEM a letra: o Strava manda "g12345", aqui é "12345"
 //   leo_strava_cache       'token' (access_token com a validade do Strava) e os carimbos
-//                          'hoje' (1 h), 'mes' e 'ano' (4 h) das janelas já lidas
+//                          'hoje' (4 min), 'mes' e 'ano' (4 h) das janelas já lidas
 //   leo_strava_sync        UMA linha: última sincronização, orçamento de chamadas, erro, trava
 //   leo_config             chave 'strava_refresh' = o refresh_token (o único segredo que sobrevive)
 //
@@ -38,6 +38,8 @@
 // ============================================================================
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+
+import { garantirAssinaturaStrava } from "./strava-webhook.mjs";
 
 type Registro = Record<string, unknown>;
 type Banco = SupabaseClient;
@@ -67,7 +69,7 @@ const PRAZO_CRON_MS = 85_000;
    guarda essa conta. */
 const TRAVA_MIN = 3;               // trava mais velha que isto é de uma execução que morreu
 const FOLGA_GEAR = 6;              // fichas que a etapa 2 deixa para os tênis da etapa 3
-const TTL_HOJE = 3600;             // janela curta: desde a última atividade conhecida − 2 dias
+const TTL_HOJE = 240;             // janela curta: desde a última atividade conhecida − 2 dias
 const TTL_MES = 4 * 3600;          // últimos 31 dias: pega nome/tênis editados depois
 const TTL_ANO = 4 * 3600;          // desde 1º de janeiro: idem, e refaz os totais dos tênis
 const POR_PAGINA = 200;            // máximo que o Strava aceita
@@ -560,6 +562,39 @@ async function listar(s: Sessao, afterSeg: number): Promise<{ itens: Registro[];
   return { itens, completo: false };
 }
 
+// A notificação só identifica o treino. A ficha, inclusive após renomear uma
+// atividade antiga, vem do Strava com o acesso do atleta conectado.
+async function drenarEventos(s: Sessao): Promise<number> {
+  const { data, error } = await s.sb.from("leo_strava_cache").select("cache_key, data, fetched_at")
+    .like("cache_key", "evento:%").order("fetched_at", { ascending: true }).limit(24);
+  if (error) throw new Error("Ler notificações do Strava: " + error.message);
+  let gravados = 0;
+  for (const evento of (data ?? []) as Registro[]) {
+    if (Date.now() >= s.prazo || !temOrcamento(s.o)) break;
+    const chave = texto(evento.cache_key);
+    const id = chave.slice("evento:".length);
+    const atleta = texto((evento.data as Registro)?.atleta);
+    if (!/^\d+$/.test(id) || !/^\d+$/.test(atleta)) continue;
+    try {
+      const a = await chamar(s, "/activities/" + id + "?include_all_efforts=false") as Registro;
+      if (texto(a.id) === id && texto((a.athlete as Registro)?.id) === atleta) {
+        const resumo = linhaDaAtividade(a);
+        await gravarAtividades(s.sb, [{ ...resumo, ...colunasDoDetalhe(a, texto(resumo.tipo)) }]);
+        gravados++;
+      }
+    } catch (e) {
+      if (!(e instanceof ErroStrava) || (e.status !== 403 && e.status !== 404)) throw e;
+      // O aviso pode chegar antes de o detalhe estar disponível.
+      if (Date.now() - Date.parse(texto(evento.fetched_at)) < 24 * 3600e3) continue;
+    }
+    // Um novo aviso para o mesmo ID durante o GET continua na fila.
+    const fim = await s.sb.from("leo_strava_cache").delete()
+      .eq("cache_key", chave).eq("fetched_at", evento.fetched_at);
+    if (fim.error) throw new Error("Confirmar notificação do Strava: " + fim.error.message);
+  }
+  return gravados;
+}
+
 // ---------------------------------------------------------------- sincronizar
 interface Resultado {
   ok: boolean; janela: string; novas: number; atualizadas: number; detalhes: number; gear: number;
@@ -567,7 +602,7 @@ interface Resultado {
   emAndamento: boolean; erro: string | null; aviso: string | null;
 }
 
-async function sincronizar(sb: Banco, corpo: Registro, prazoMs = PRAZO_MS): Promise<Resultado> {
+async function sincronizar(sb: Banco, corpo: Registro, prazoMs = PRAZO_MS, apenasEventos = false): Promise<Resultado> {
   const forcar = corpo.forcar === true;
   const r: Resultado = {
     ok: true, janela: "", novas: 0, atualizadas: 0, detalhes: 0, gear: 0, chamadas: 0,
@@ -597,10 +632,14 @@ async function sincronizar(sb: Banco, corpo: Registro, prazoMs = PRAZO_MS): Prom
   try {
     s.o = orcamentoDe(await lerSync(sb));
     s.token = await tokenAcesso(sb);
+    if (apenasEventos) {
+      r.detalhes = await drenarEventos(s);
+      return r;
+    }
 
     /* ---- 1. A LISTA. Três janelas, a mais larga que estiver vencida:
        'ano' (4 h) desde 1º de janeiro, 'mes' (4 h) últimos 31 dias, 'hoje'
-       (1 h) desde a última atividade conhecida − 2 dias. A larga cobre a
+       (4 min) desde a última atividade conhecida − 2 dias. A larga cobre a
        estreita, por isso uma listagem só. */
     const [cHoje, cMes, cAno] = await Promise.all([cacheLer(sb, "hoje"), cacheLer(sb, "mes"), cacheLer(sb, "ano")]);
     const cursor = await cursorDe(sb);
@@ -632,6 +671,8 @@ async function sincronizar(sb: Banco, corpo: Registro, prazoMs = PRAZO_MS): Prom
         r.parcial = true;
       }
     }
+
+    if (!s.parada) r.detalhes += await drenarEventos(s);
 
     /* ---- 2. OS DETALHES. perf_lido=false é a fila INTEIRA, em ordem de
        interesse: corrida ≥ 1 km primeiro (é dela que saem os recordes), depois
@@ -922,6 +963,12 @@ async function callback(sb: Banco, url: URL): Promise<Response> {
   return voltar(escopo && !escopo.includes("activity:read_all") ? "escopo" : "");
 }
 
+// Se a rodada estiver ocupada ou a execução de fundo for interrompida, o
+// agendamento retoma os avisos persistidos.
+export async function processarAvisosStrava(sb: Banco): Promise<void> {
+  await sincronizar(sb, {}, PRAZO_MS, true);
+}
+
 // ---------------------------------------------------------------- porta única
 export async function stravaAcao(acao: string, corpo: Registro, sb: Banco, req: Request, url?: URL): Promise<Response> {
   const u = url ?? new URL(req.url);
@@ -931,7 +978,15 @@ export async function stravaAcao(acao: string, corpo: Registro, sb: Banco, req: 
     if (acao === "stravaSincronizar") return json(await sincronizar(sb, c));
     // rodada da tarefa agendada: prazo longo e corpo ignorado (nada de `forcar`,
     // que releria o ano inteiro e queimaria o orçamento de que a fila precisa)
-    if (acao === "stravaSincronizarCron") return json(await sincronizar(sb, {}, PRAZO_CRON_MS));
+    if (acao === "stravaSincronizarCron") {
+      const resultado = await sincronizar(sb, {}, PRAZO_CRON_MS);
+      if (!resultado.ok || resultado.emAndamento) return json(resultado);
+      const { id, secret } = credenciais();
+      const assinatura = await garantirAssinaturaStrava(sb, {
+        baseUrl: texto(Deno.env.get("SUPABASE_URL")), clientId: id, clientSecret: secret,
+      });
+      return json({ ...resultado, notificacoes: assinatura.status });
+    }
     if (acao === "stravaAutorizarUrl") return autorizarUrl(c);
     if (acao === "stravaCallback") return await callback(sb, u);
     return json({ erro: "ação inválida" }, 400);
