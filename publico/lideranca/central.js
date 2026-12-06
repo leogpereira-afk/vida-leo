@@ -1,7 +1,8 @@
 import { createLeadershipDrive } from './drive.js';
 import { createLeadershipStore } from './store.js';
-import { mountLeadershipHub } from './hub.js';
-import { createViradaStore } from './model.js';
+import { mountLeadershipHub } from './hub.js?v=8400b000bf50';
+import { createViradaStore } from './model.js?v=9075052a1f8d';
+import { importarPrevia } from './importar-previa.js';
 
 // The current account selects the local library. Drive authorizes each remote read.
 function contaDaBiblioteca(sessao, local) {
@@ -22,5 +23,13 @@ export async function montarLideranca(pagina, { sessao, local, listar }) {
   const api = createLeadershipStore({ namespace, ...createLeadershipDrive(listar) });
   const art = Object.fromEntries(['oficina','conferencia','silk','auditorio','inteligencia'].map(name =>
     [name,new URL('./imagens/'+name+'.webp',import.meta.url).href]));
-  return mountLeadershipHub(pagina, {library:api, program:createViradaStore(namespace), art});
+  const program = createViradaStore(namespace);
+  const portraits = await program.loadPortraits();
+  if (!pagina.isConnected) return;
+  return mountLeadershipHub(pagina, {library:api, program, art, portraits,
+    async onImportPreview(file) {
+      await importarPrevia(file, {program, library:api});
+      Object.assign(portraits, await program.loadPortraits());
+    },
+  });
 }

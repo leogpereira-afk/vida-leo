@@ -21,7 +21,7 @@ function node(tag, className, text) {
   return element;
 }
 
-export async function mountLeadershipHub(root, {library, program, art, observedOn, portraits={}, initialSection='virada'}) {
+export async function mountLeadershipHub(root, {library, program, art, observedOn, portraits={}, initialSection='virada', onImportPreview}) {
   const view = node('section','lh');
   root.replaceChildren(view);
   const header = node('header','lh-top');
@@ -36,6 +36,41 @@ export async function mountLeadershipHub(root, {library, program, art, observedO
   let current = '', version = 0, dispose, closePresentation;
   const regionId='lh-area-'+crypto.randomUUID();
   body.id=regionId;
+  let refreshDashboard;
+  const importArea = onImportPreview ? createImportArea() : null;
+  function createImportArea() {
+    const area = node('div','lh-source');
+    const description = node('span','','Importe o HTML da prévia para trazer a equipe e os materiais para esta conta, neste navegador.');
+    description.id = regionId+'-importacao';
+    const choose = node('button','btn ghost','Importar prévia');
+    choose.type = 'button';
+    choose.setAttribute('aria-describedby',description.id);
+    const fileInput = node('input');
+    fileInput.type = 'file';
+    fileInput.accept = '.html,.htm,text/html';
+    fileInput.hidden = true;
+    const status = node('span','');
+    status.setAttribute('role','status');
+    choose.onclick = () => fileInput.click();
+    fileInput.onchange = async () => {
+      const file = fileInput.files?.[0];
+      if (!file || choose.disabled) return;
+      fileInput.value = '';
+      choose.disabled = true;
+      status.textContent = 'Importando a prévia…';
+      try {
+        await onImportPreview(file);
+        await refreshDashboard?.();
+        status.textContent = 'Prévia importada. A equipe e os materiais estão disponíveis neste navegador.';
+      } catch (error) {
+        status.textContent = error?.message || 'Não foi possível importar a prévia.';
+      } finally {
+        choose.disabled = false;
+      }
+    };
+    area.append(description, choose, fileInput, status);
+    return area;
+  }
   const controls = new Map();
   for (const [id,label] of sections) {
     const control = node('button','',label);
@@ -77,6 +112,7 @@ export async function mountLeadershipHub(root, {library, program, art, observedO
   async function open(id, options = {}) {
     if (id===current) return;
     current=id; const ticket=++version;
+    refreshDashboard = null;
     closePresentation?.();closePresentation=null;dispose?.(); dispose=null;
     for(const [key,control] of controls) control.setAttribute('aria-pressed',String(key===id));
     message.textContent='';
@@ -101,6 +137,8 @@ export async function mountLeadershipHub(root, {library, program, art, observedO
           onJourney:initialSection=>navigateTo('jornada',{initialSection}),
         });
         if(ticket!==version){dashboard?.destroy();return;}
+        refreshDashboard = dashboard.refresh;
+        if (importArea) section.append(importArea);
         dispose=()=>dashboard.destroy();
         function go(tab){
           dashboard.show(tab);
@@ -134,5 +172,5 @@ export async function mountLeadershipHub(root, {library, program, art, observedO
   }
   if (initialSection==='glossario') await open('jornada',{initialSection});
   else await open(controls.has(initialSection) ? initialSection : 'virada');
-  return ()=>{version++;closePresentation?.();dispose?.();view.remove();};
+  return ()=>{version++;refreshDashboard=null;closePresentation?.();dispose?.();view.remove();};
 }

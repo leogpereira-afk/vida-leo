@@ -309,6 +309,7 @@ export function createViradaStore(namespace = 'previa-local') {
     if (requestId) {
       const previous = await request(store.index('byRequest').get(requestId));
       if (previous) {
+        if (importing) throw new Error('O identificador deste lançamento já foi usado em outra importação ou edição.');
         if (personId !== previous.personId || reason !== previous.reason || points !== previous.points ||
             taskId !== previous.taskId || meetingId !== previous.meetingId || (suppliedDate && suppliedDate !== previous.date)) {
           throw new Error('Este identificador já foi usado em outro lançamento.');
@@ -461,6 +462,35 @@ export function createViradaStore(namespace = 'previa-local') {
     });
   }
 
+  async function loadPortraits() {
+    return transaction(['settings'], 'readonly', async tx => {
+      const row = await request(tx.objectStore('settings').get('portraits'));
+      return row?.byPerson || {};
+    });
+  }
+
+  async function savePortraits(portraits) {
+    if (!portraits || typeof portraits !== 'object' || Array.isArray(portraits)) {
+      throw new Error('Informe os retratos por participante.');
+    }
+    return transaction(['settings'], 'readwrite', async tx => {
+      const settings = tx.objectStore('settings');
+      const row = await request(settings.get('portraits'));
+      const byPerson = new Map(Object.entries(row?.byPerson || {}));
+      const previousSize = byPerson.size;
+      for (const [id, image] of Object.entries(portraits)) {
+        if (!id.trim() || id !== id.trim() || Object.hasOwn(Object.prototype, id) ||
+            typeof image !== 'string' || !image.startsWith('data:image/webp;base64,')) {
+          throw new Error('Confira o identificador e a imagem do participante.');
+        }
+        if (!byPerson.has(id)) byPerson.set(id, image);
+      }
+      const result = Object.fromEntries(byPerson);
+      if (byPerson.size > previousSize) await request(settings.put({id:'portraits',byPerson:result}));
+      return result;
+    });
+  }
+
   // These dates and scoreboard readings belong to the private namespace only.
   async function setCycleStart(value, revision) {
     const startDate = civilDate(value);
@@ -575,7 +605,7 @@ export function createViradaStore(namespace = 'previa-local') {
     name === 'tasks' ? ['tasks','people','meetings','entries','activity'] : [name,'activity'],
     'readwrite', tx => saveEntity(tx, name, data));
   return {
-    snapshot, importSeed, reversePoints, setCycleStart, recordOfficialSnapshot,
+    snapshot, importSeed, loadPortraits, savePortraits, reversePoints, setCycleStart, recordOfficialSnapshot,
     validateTask:(id, data) => updateMission('validate', id, data),
     reopenTask:(id, data) => updateMission('reopen', id, data),
     savePerson:data => save('people', data),
