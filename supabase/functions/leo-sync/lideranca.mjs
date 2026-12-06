@@ -86,6 +86,27 @@ function estadoPublico(atual) {
   return atual ? {versao:atual.versao,dados:atual.dados} : {versao:0,dados:null};
 }
 
+function placarPublico(fonte) {
+  if (!fonte || fonte.cycleId == null) {
+    throw new ErroLideranca(503,'O ciclo ativo de A Virada não está disponível no Painel da Impresilk.');
+  }
+  const {cycleId,version,sourceUpdatedAt,scores,unavailable} = fonte;
+  const erro = new ErroLideranca(503,'O Painel da Impresilk não confirmou o placar de A Virada.');
+  if (typeof cycleId !== 'string' || !cycleId.trim() || !Number.isSafeInteger(version) || version < 1 ||
+      typeof sourceUpdatedAt !== 'string' || !Number.isFinite(Date.parse(sourceUpdatedAt)) ||
+      !Array.isArray(scores) || !Array.isArray(unavailable)) throw erro;
+  const ids = new Set();
+  function conferirPessoa(id) {
+    if (typeof id !== 'string' || !id.trim() || ids.has(id)) throw erro;
+    ids.add(id);
+    return id;
+  }
+  return {cycleId,version,sourceUpdatedAt, scores:scores.map(item=>{
+    if (!Number.isSafeInteger(item?.points) || item.points < 0) throw erro;
+    return {personId:conferirPessoa(item.personId),points:item.points};
+  }),unavailable:unavailable.map(conferirPessoa),checkedAt:new Date().toISOString()};
+}
+
 function jaGravada(atual, operacao, assinatura, base) {
   const r = atual?.recibos?.find(item => item.operacao === operacao);
   if (!r) return null;
@@ -141,7 +162,12 @@ export async function atenderLideranca(corpo, conta, abrirBanco, cors) {
     if (!conta) throw new ErroLideranca(401,'Entre na Central com a conta do proprietário.');
     const banco = await abrirBanco(conta);
     let dados;
-    if (corpo.acao === 'liderancaLer') {
+    if (corpo.acao === 'liderancaPlacarPdg') {
+      if (Object.keys(corpo).some(chave=>chave !== 'acao')) {
+        throw new ErroLideranca(400,'O placar consulta as fichas vinculadas à sua conta.');
+      }
+      dados = placarPublico(await banco.placarPdg());
+    } else if (corpo.acao === 'liderancaLer') {
       const {desde} = corpo;
       if (desde !== undefined && (!Number.isSafeInteger(desde) || desde < 0)) {
         throw new ErroLideranca(400,'Informe a versão conhecida neste aparelho.');
@@ -167,6 +193,7 @@ export async function atenderLideranca(corpo, conta, abrirBanco, cors) {
     return resposta(dados,200,cors);
   } catch (erro) {
     if (erro instanceof ErroLideranca) return resposta({erro:erro.message,...erro.extras},erro.status,cors);
+    if (corpo?.acao === 'liderancaPlacarPdg') return resposta({erro:'Não foi possível consultar o placar da Impresilk agora.'},503,cors);
     return resposta({erro:'O armazenamento da liderança está temporariamente indisponível.'},503,cors);
   }
 }
@@ -207,6 +234,11 @@ export async function bancoLideranca(sb, conta) {
   // One instance per request. For a manifest with many chunks, share the privacy check.
   const bucketPrivado = criar => verificacao ??= conferirBucket(criar);
   return {
+    async placarPdg() {
+      const {data,error} = await sb.rpc('leo_lideranca_placar',{p_chave:chave});
+      if (error) throw error;
+      return data;
+    },
     async versao() {
       const {data,error} = await sb.from('leo_config').select('revisao:valor->>versao').eq('chave',chave).maybeSingle();
       if (error) throw error;

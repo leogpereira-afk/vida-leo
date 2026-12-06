@@ -90,3 +90,59 @@ test('consulta a mesma versão sem transferir retratos ou materiais novamente',a
   assert.deepEqual(await api('liderancaLer',{desde:1}), {status:200,versao:1,inalterado:true});
   assert.deepEqual(await api('liderancaLer'), {status:200,versao:1,dados});
 });
+
+function apiPlacar(fonte) {
+  const chamadas=[];
+  const sb={storage:{from:()=>({})}, async rpc(funcao,parametros) {
+    chamadas.push({funcao,parametros});
+    return fonte();
+  }};
+  return {chamadas, consultar:(extra={},dono=conta)=>atenderLideranca(
+    {acao:'liderancaPlacarPdg',...extra},dono,usuario=>bancoLideranca(sb,usuario),{})};
+}
+const placarTeste=()=>({
+  cycleId:'73f92cff-1668-42bc-9763-2a5f8c255227',version:8,sourceUpdatedAt:'2026-04-05T10:30:00.000Z',
+  scores:[{personId:'ficha-a',points:0},{personId:'ficha-b',points:10}],unavailable:['ficha-c'],
+});
+
+test('placar PDG usa só a conta autenticada e devolve valores confirmados e ausências separadamente',async()=>{
+  const dados=placarTeste();
+  const api=apiPlacar(()=>({data:{...dados,interno:'omitir',scores:dados.scores.map(s=>({...s,nome:'privado'}))}}));
+  assert.equal((await api.consultar({},null)).status,401);
+  for (const extra of [{personId:'outra-ficha'},{p_chave:'outra-conta'},{scores:[]}]) {
+    assert.equal((await api.consultar(extra)).status,400);
+  }
+  assert.deepEqual(api.chamadas,[]);
+  const inicio=Date.now();
+  const res=await api.consultar(), {checkedAt,...retorno}=await res.json();
+  assert.equal(res.status,200);
+  assert.equal(res.headers.get('Cache-Control'),'no-store');
+  assert.ok(Date.parse(checkedAt)>=inicio && Date.parse(checkedAt)<=Date.now());
+  assert.deepEqual(retorno,dados);
+  const hash=createHash('sha256').update(conta).digest('hex');
+  assert.deepEqual(api.chamadas,[{funcao:'leo_lideranca_placar',parametros:{p_chave:'lideranca:v1:'+hash}}]);
+});
+test('reabrir uma missão faz a leitura seguinte do PDG refletir a redução do saldo',async()=>{
+  const dados=placarTeste(), api=apiPlacar(()=>({data:dados}));
+  assert.equal((await (await api.consultar()).json()).scores[1].points,10);
+  dados.version++;
+  dados.scores[1].points=0;
+  const atualizado=await (await api.consultar()).json();
+  assert.equal(atualizado.version,9);
+  assert.equal(atualizado.scores[1].points,0);
+});
+test('placar não informa zero para fonte indisponível, ciclo ausente ou resposta inconsistente',async()=>{
+  const dados=placarTeste();
+  for(const resposta of [null,{...dados,cycleId:null},{...dados,version:null},{...dados,sourceUpdatedAt:'?'},{...dados,scores:null},
+      {...dados,scores:[{personId:'p',points:null}]},{...dados,scores:[{personId:'p',points:-10}]},
+      {...dados,unavailable:['ficha-a']},{...dados,scores:[...dados.scores,dados.scores[0]]}]) {
+    const r=await apiPlacar(()=>({data:resposta})).consultar();
+    assert.equal(r.status,503);
+    const json=await r.json();
+    assert.match(json.erro,/placar|ciclo/i);
+    assert.equal(json.scores,undefined);
+  }
+  const r=await apiPlacar(()=>({error:{message:'detalhe interno'}})).consultar();
+  assert.equal(r.status,503);
+  assert.doesNotMatch((await r.json()).erro,/interno/);
+});
