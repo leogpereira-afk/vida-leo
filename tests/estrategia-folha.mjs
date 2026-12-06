@@ -262,3 +262,56 @@ test('dado financeiro inválido, título conflitante ou fonte indisponível não
   await assert.rejects(lerFolhaMensal(conflito, mes, agora), /não confirmou/)
   await assert.rejects(lerFolhaMensal(banco([['p1', {}]], [], 'pagamentos'), mes, agora), /não confirmou/)
 })
+
+test('datas de contrato incoerentes exigem verba confirmada por ID, empresa e mês', async () => {
+  const invertida = { statusId: 'encerrado', dataAdmissao: '2026-10-01', dataDesligamento: '2026-08-01' }
+  const semDatas = { statusId: 'encerrado', dataAdmissao: null, dataDesligamento: null }
+  const sb = banco(
+    [
+      ['p1', invertida],
+      ['c1', semDatas],
+      ['c2', semDatas],
+      ['transferida', invertida],
+      ['outra', { ...invertida, empresa: 'Outra empresa' }],
+      ['outro', {}]
+    ],
+    [
+      pagamento('s1', 'Salário', 220, { competencia: '2026-08', dataPagamento: '2026-08-15' }),
+      pagamento('c1', 'Comissão', 10, { competencia: '2026-08' }),
+      pagamento('z1', 'Salário', 220, { competencia: '2026-08', colaboradorId: 'transferida' }),
+      pagamento('z2', 'Salário', 220, { competencia: '2026-08', colaboradorId: 'outra' }),
+      pagamento('z3', 'Salário', 220, { competencia: '2026-08', colaboradorId: 'c2', statusErp: 'PENDENTE' }),
+      pagamento('z4', 'Adiantamento', 40, { competencia: '2026-08', colaboradorId: 'c2' }),
+      movimento('lancamentos', 'r1', 'hora_extra', 35, { competencia: '2026-08', colaboradorId: 'c1' }),
+      [
+        'alteracoes',
+        'tr',
+        {
+          colecao: 'colaboradores',
+          registroId: 'transferida',
+          criadoEm: '2026-08-02T15:00:00Z',
+          mudancas: [{ campo: 'Empresa', de: 'Anterior', para: 'Impresilk' }]
+        }
+      ]
+    ]
+  )
+  const agosto = await lerFolhaMensal(sb, '2026-08', agora)
+  assert.deepEqual(
+    agosto.rows.map((p) => p.id),
+    ['c1', 'outro', 'p1']
+  )
+  const pessoa = agosto.rows.find((r) => r.id === 'p1')
+  assert.equal(pessoa.rosterStatus, 'verificar_datas')
+  assert.equal(pessoa.salary, null)
+  assert.equal(pessoa.baseSource, 'indisponivel')
+  assert.equal(pessoa.paidSalary, 220)
+  assert.equal(pessoa.paidAdditionsTotal, 10)
+  assert.equal(agosto.rows[0].additionsTotal, 35)
+  assert.equal(agosto.totals.missingBase, 2)
+  const setembro = await lerFolhaMensal(sb, '2026-09', agora)
+  assert.deepEqual(
+    setembro.rows.map((p) => p.id),
+    ['outro']
+  )
+  assert.equal(setembro.totals.missingBase, 0)
+})

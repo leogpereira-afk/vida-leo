@@ -1,6 +1,6 @@
 import { companies as allCompanies, today as demoToday, initialState } from './dados.js';
 import { criarContaEstrategia } from './conta.js';
-import { recursosConta } from './recursos-conta.js?v=folha1';
+import { recursosConta } from './recursos-conta.js?v=folha2';
 import { montarSincronizacao } from './sincronizacao.js';
 import { panorama, prazosDaSemana } from './panorama.js';
 import { fluxos } from './fluxos.js';

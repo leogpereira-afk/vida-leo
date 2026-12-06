@@ -85,14 +85,14 @@ function dataValida(dia) {
 }
 function situacao(ficha, mes, atual, statusAtivos) {
   if (normalizar(ficha.empresa) !== 'IMPRESILK' || ficha.ehDirecao) return null
-  if (dataValida(ficha.dataAdmissao) ? ficha.dataAdmissao.slice(0, 7) > mes : mes !== atual) return null
-  if (!ficha.dataDesligamento) return statusAtivos.has(ficha.statusId) ? 'ativo' : null
-  return dataValida(ficha.dataAdmissao) &&
-    dataValida(ficha.dataDesligamento) &&
-    ficha.dataAdmissao <= ficha.dataDesligamento &&
-    ficha.dataDesligamento.slice(0, 7) >= mes
-    ? 'desligado'
-    : null
+  const entradaValida = dataValida(ficha.dataAdmissao)
+  const saidaValida = dataValida(ficha.dataDesligamento)
+  if (!ficha.dataDesligamento && statusAtivos.has(ficha.statusId)) {
+    if (entradaValida) return ficha.dataAdmissao.slice(0, 7) <= mes ? 'ativo' : null
+    return mes === atual ? 'ativo' : 'verificar_datas'
+  }
+  if (!entradaValida || !saidaValida || ficha.dataAdmissao > ficha.dataDesligamento) return 'verificar_datas'
+  return ficha.dataAdmissao.slice(0, 7) <= mes && mes <= ficha.dataDesligamento.slice(0, 7) ? 'desligado' : null
 }
 const camposVinculo = ['empresa', 'dataAdmissao', 'dataDesligamento', 'ehDirecao', 'statusId']
 async function quadroNaCompetencia(sb, mes, atual) {
@@ -217,28 +217,6 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
     const entradas = new Map(ids.map((id) => [id, entradaPorTransferencia(porTransferencia.get(id) || [])]))
     const elegiveis = ids.filter((id) => entradas.get(id).slice(0, 7) <= competencia)
     if (!elegiveis.length) continue
-    const fichas = await paginas(() =>
-      registros(sb, 'colaboradores', [
-        ...camposVinculo,
-        'nome',
-        'funcao',
-        'cargoId',
-        'areaId',
-        'salario',
-        'adicionais'
-      ])
-        .ilike('registro->>empresa', 'Impresilk')
-        .in('id', elegiveis)
-    )
-    if (
-      fichas.length !== elegiveis.length ||
-      fichas.some(
-        (f) =>
-          !situacao(f, competencia, atual, quadro.ativos) ||
-          !grupo.some((antes) => antes.id === f.id && camposVinculo.every((k) => antes[k] === f[k]))
-      )
-    )
-      throw erroFonte()
     // Em competência com transferência entre empresas, não há CNPJ nas baixas.
     // Preserve a base da ficha, mas não atribua lançamentos do antigo vínculo.
     const idsFinanceiros = elegiveis.filter((id) => entradas.get(id).slice(0, 7) !== competencia)
@@ -250,27 +228,67 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
               .eq('registro->>competencia', competencia)
           )
         : []
-    const [movimentos, lancamentos, fechamentos, pagamentos] = await Promise.all([
-      competencia === atual && !fichas.some((f) => f.dataDesligamento)
-        ? []
-        : paginas(() =>
-            registros(sb, 'movimentacoes', ['colaboradorId', 'data', 'salarioAnterior', 'salarioNovo']).in(
-              'registro->>colaboradorId',
-              elegiveis
-            )
-          ),
+    const [lancamentos, fechamentos, pagamentos] = await Promise.all([
       mes('lancamentos', ['tipo', 'valor', 'data']),
       mes('fechamentos', ['aprovado']),
       mes('pagamentos', ['tipo', 'valor', 'statusErp', 'idMubi', 'dataPagamento'])
     ])
-    const mov = porPessoa(movimentos),
-      lan = porPessoa(lancamentos),
-      fec = porPessoa(fechamentos),
-      pag = porPessoa(pagosUnicos(pagamentos, titulosVistos))
+    const lan = porPessoa(lancamentos)
+    const fec = porPessoa(fechamentos)
+    const pag = porPessoa(pagosUnicos(pagamentos, titulosVistos))
+    // Não atribuir um período fictício a um contrato inconsistente. Lançamentos
+    // nominais da competência sustentam somente a presença nessa competência.
+    const comPeriodo = new Set(
+      grupo.filter((f) => situacao(f, competencia, atual, quadro.ativos) !== 'verificar_datas').map((f) => f.id)
+    )
+    const confirmados = elegiveis.filter(
+      (id) =>
+        comPeriodo.has(id) ||
+        (lan.get(id) || []).some((l) => categoriasRH.has(l.tipo) && centavos(l.valor) !== null) ||
+        (pag.get(id) || []).some((p) => centavos(p.valor) !== null)
+    )
+    if (!confirmados.length) continue
+    const fichas = await paginas(() =>
+      registros(sb, 'colaboradores', [
+        ...camposVinculo,
+        'nome',
+        'funcao',
+        'cargoId',
+        'areaId',
+        'salario',
+        'adicionais'
+      ])
+        .ilike('registro->>empresa', 'Impresilk')
+        .in('id', confirmados)
+    )
+    if (
+      fichas.length !== confirmados.length ||
+      fichas.some(
+        (f) =>
+          !situacao(f, competencia, atual, quadro.ativos) ||
+          !grupo.some((antes) => antes.id === f.id && camposVinculo.every((k) => antes[k] === f[k]))
+      )
+    )
+      throw erroFonte()
+    const idsHistorico = fichas
+      .filter((f) => comPeriodo.has(f.id) && (competencia !== atual || f.dataDesligamento))
+      .map((f) => f.id)
+    const movimentos = idsHistorico.length
+      ? await paginas(() =>
+          registros(sb, 'movimentacoes', ['colaboradorId', 'data', 'salarioAnterior', 'salarioNovo']).in(
+            'registro->>colaboradorId',
+            idsHistorico
+          )
+        )
+      : []
+    const mov = porPessoa(movimentos)
     for (const ficha of fichas) {
       const id = ficha.id
       const rosterStatus = situacao(ficha, competencia, atual, quadro.ativos)
-      const desde = [dataValida(ficha.dataAdmissao) ? ficha.dataAdmissao : '', entradas.get(id)].sort().at(-1)
+      const verificarDatas = rosterStatus === 'verificar_datas'
+      const desde = [!verificarDatas && dataValida(ficha.dataAdmissao) ? ficha.dataAdmissao : '', entradas.get(id)]
+        .sort()
+        .at(-1)
       const ate = [ficha.dataDesligamento || hoje, hoje].sort()[0]
       const pertence = (d) => !dataValida(d) || d >= desde
       const lanc = (lan.get(id) || []).filter((l) => pertence(l.data))
@@ -294,14 +312,16 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
         hasPaidDaily: diarias.length > 0,
         paidSalary,
         hasPaidSalary: baixas.some((p) => p.tipo === 'Salário'),
-        ...baseDoMes(
-          competencia,
-          rosterStatus === 'desligado' ? null : atual,
-          ficha.salario,
-          desde,
-          ate,
-          mov.get(id) || []
-        ),
+        ...(verificarDatas
+          ? { salary: null, baseSource: 'indisponivel' }
+          : baseDoMes(
+              competencia,
+              rosterStatus === 'desligado' ? null : atual,
+              ficha.salario,
+              desde,
+              ate,
+              mov.get(id) || []
+            )),
         registeredAllowance: reais(centavos(ficha.adicionais)),
         additions: adicionais.items,
         additionsTotal: adicionais.total,

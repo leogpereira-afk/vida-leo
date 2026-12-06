@@ -9,6 +9,8 @@
 .folha-stats .rec-stat:first-child{background:#f1f4ff;border-color:#cdd5f1}
 .folha-stats .rec-stat strong{color:#263965}
 .folha-equipe .sub{margin:5px 0 10px}
+.folha-vinculos{margin:5px 0 10px;color:var(--muted);font-size:.8rem;line-height:1.45}
+.folha-tabela .folha-datas{color:#8a510e;font-weight:600}
 .folha-tabela{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:15px}
 .folha-tabela th,.folha-tabela td{font-size:.85rem;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:11px 10px;overflow-wrap:anywhere}
 .folha-tabela th:first-child{padding-left:0}

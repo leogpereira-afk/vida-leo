@@ -125,22 +125,30 @@ export function folhaMensal({esc, render, request}) {
   function tabela() {
     if (!dados.rows.length) return '<p class="empty">Nenhum vínculo com a Impresilk foi identificado nesta competência.</p>'
     const totalPessoas = dados.rows.length
+    const revisarDatas = dados.rows.filter(p=>p.rosterStatus==='verificar_datas').length
+    const confirmados = totalPessoas - revisarDatas
+    const quadro = revisarDatas
+      ? '<p class="folha-vinculos">'+totalPessoas+(totalPessoas===1?' pessoa':' pessoas')+' · '+confirmados+
+        (confirmados===1?' vínculo confirmado':' vínculos confirmados')+'<br>'+revisarDatas+
+        (revisarDatas===1?' ficha':' fichas')+' com lançamentos · conferir datas</p>'
+      : '<p class="sub">'+totalPessoas+(totalPessoas===1?' vínculo identificado':' vínculos identificados')+
+        ' nesta competência. A base é o valor mensal integral, inclusive nos meses de admissão e desligamento. O adicional da ficha é o valor cadastrado hoje.</p>'
     const temSalarioPago = dados.rows.some(p=>p.hasPaidSalary || Number.isFinite(p.paidSalary))
     const temAdicionalPago = dados.rows.some(p=>p.paidAdditions?.length)
     const temDiarias = dados.totals.withPaidDaily > 0
     const temPagos = temSalarioPago || temAdicionalPago || temDiarias
     const linhas = dados.rows.map(p=>{
+      const datasPendentes = p.rosterStatus==='verificar_datas'
       const local = [p.role,p.sector,p.rosterStatus==='desligado'?'Vínculo encerrado':null].filter(Boolean).map(esc).join(' · ')
       const infoBase = fonteDaBase[p.baseSource] || fonteDaBase.indisponivel
       const ficha = Number.isFinite(p.registeredAllowance) ? dinheiro(p.registeredAllowance) : '<span class="folha-nenhum">Sem valor cadastrado</span>'
-      return '<tr><th scope="row"><strong>'+esc(p.person)+'</strong><small>'+local+'</small></th>'+
-        '<td data-label="Salário-base"><strong>'+dinheiro(p.salary)+'</strong><small>'+infoBase+'</small></td>'+
+      return '<tr><th scope="row"><strong>'+esc(p.person)+'</strong><small>'+local+'</small>'+
+        (datasPendentes?'<small class="folha-datas">Datas do vínculo a conferir no RH</small>':'')+'</th>'+
+        '<td data-label="Salário-base">'+(datasPendentes?'<strong>Sem confirmação</strong>':'<strong>'+dinheiro(p.salary)+'</strong><small>'+infoBase+'</small>')+'</td>'+
         '<td data-label="Adicionais do mês">'+lancamentos(p,temPagos)+'</td>'+
         '<td data-label="Adicional da ficha atual">'+ficha+'</td></tr>'
     }).join('')
-    return '<section class="panel folha-equipe"><h3>Detalhamento por funcionário</h3>'+
-      '<p class="sub">'+totalPessoas+(totalPessoas===1?' vínculo identificado':' vínculos identificados')+
-      ' nesta competência. A base é o valor mensal integral, inclusive nos meses de admissão e desligamento. O adicional da ficha é o valor cadastrado hoje.</p>'+
+    return '<section class="panel folha-equipe"><h3>Detalhamento por funcionário</h3>'+quadro+
       (temPagos?'<div class="folha-nota-pagos"><strong>Pagamentos registrados no mês</strong><dl>'+
         '<div><dt>Salários</dt><dd>'+(temSalarioPago?dinheiro(dados.totals.paidSalary):'Sem lançamento')+'</dd></div>'+
         '<div><dt>Adicionais</dt><dd>'+(temAdicionalPago?dinheiro(dados.totals.paidAdditions):'Sem lançamento')+'</dd></div>'+
