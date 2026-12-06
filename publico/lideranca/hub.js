@@ -1,10 +1,10 @@
 import { mountAccountStatus } from './conta-status.js?v=eb89b3590541';
 import { apresentarCiclo } from './apresentar.js';
-import { mountOfficialSnapshot } from './oficial.js?v=6561a1109d3f';
+import { mountOfficialSnapshot } from './oficial.js?v=6674a4fc1237';
 import { mountLeadership } from './ui.js?v=476ca12d8c60';
-import { mountPeople } from './pessoas.js?v=e1bc615f6cfb';
+import { mountPeople } from './pessoas.js?v=ef5c7927f599';
 import { mountJourney } from './jornada.js';
-import { mountVirada } from './painel.js?v=fdc8fd4db9b6';
+import { mountVirada } from './painel.js?v=7ac7d168953e';
 
 const sections = [
   ['virada', 'A Virada'],
@@ -40,7 +40,8 @@ export async function mountLeadershipHub(root, {library, program, art, observedO
   const regionId='lh-area-'+crypto.randomUUID();
   body.id=regionId;
   let refreshDashboard, refreshSection, refreshPending=false;
-  async function refresh() {
+  async function refresh(reason) {
+    if (reason === 'placar' && current !== 'virada' && current !== 'pessoas') return;
     refreshPending=true;
     if(view.querySelector('dialog[open]') || view.contains(document.activeElement) && document.activeElement?.matches('input,textarea,select')) return;
     refreshPending=false;
@@ -139,7 +140,7 @@ export async function mountLeadershipHub(root, {library, program, art, observedO
         const source=node('footer','lh-source');
         const link=node('a','','Consultar A Virada na Impresilk ↗');
         link.href=official;link.rel='noopener noreferrer';link.target='_blank';
-        source.append(node('span','',observedOn ? 'Saldo inicial conferido no Painel da Impresilk em '+observedOn+'.' : (cloud ? 'O saldo do PDG mostra a última conferência registrada.' : 'Os registros de acompanhamento ficam neste navegador.')),link);
+        source.append(node('span','',program.placarPdg ? 'O XP oficial de cada participante vem do Painel da Impresilk.' : observedOn ? 'Saldo inicial conferido no Painel da Impresilk em '+observedOn+'.' : (cloud ? 'O saldo do PDG mostra a última conferência registrada.' : 'Os registros de acompanhamento ficam neste navegador.')),link);
         section.append(hero,work,source);
         missions.disabled=people.disabled=true;
         const dashboard=await mountVirada(work,program,{

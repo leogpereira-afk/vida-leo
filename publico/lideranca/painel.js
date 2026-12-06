@@ -1,3 +1,5 @@
+import { officialScoreText } from './oficial.js?v=6674a4fc1237';
+
 const meetingStates = ['Planejada', 'Realizada', 'Cancelada'];
 const taskStates = ['A fazer', 'Em andamento', 'Concluída', 'Cancelada'];
 const tabNames = { summary: 'Visão geral', meetings: 'Encontros', tasks: 'Missões', people: 'Equipe e XP', log: 'Histórico' };
@@ -283,12 +285,22 @@ export async function mountVirada(root, store, options = {}) {
     const assigned=snap.tasks.filter(t=>t.personId===person.id&&t.status!=='Cancelada');
     main.append(meta(assigned.filter(t=>t.status==='Validada').length+' de '+counter(assigned.length,'missão validada','missões validadas')));
     const current=scores.get(person.id);
-    const value=current?.officialPoints;
-    const hasLocalPoints = current?.missionPoints > 0;
-    const officialLabel = value == null ? 'Sem saldo oficial' : Number(value).toLocaleString('pt-BR')+' XP · PDG';
-    const score=el('span','vd-score',hasLocalPoints ? signed(current.missionPoints)+' XP · missões' : officialLabel);
-    if (hasLocalPoints) main.append(meta(officialLabel));
-    if (value==null && !hasLocalPoints) score.classList.add('vd-unscored');
+    const managed=!!store.placarPdg;
+    let score;
+    if (managed) {
+      const official=officialScoreText(person);
+      score=el('span','vd-score',official.label);
+      if (official.detail) main.append(meta(official.detail));
+      if (person.officialPoints==null || person.pdgStatus!=='live') score.classList.add('vd-unscored');
+      if (current?.missionPoints) main.append(meta(signed(current.missionPoints)+' XP em missões da Central'));
+    } else {
+      const value=current?.officialPoints;
+      const hasLocalPoints = current?.missionPoints > 0;
+      const officialLabel = value == null ? 'Sem saldo oficial' : Number(value).toLocaleString('pt-BR')+' XP · PDG';
+      score=el('span','vd-score',hasLocalPoints ? signed(current.missionPoints)+' XP · missões' : officialLabel);
+      if (hasLocalPoints) main.append(meta(officialLabel));
+      if (value==null && !hasLocalPoints) score.classList.add('vd-unscored');
+    }
     line.append(icon,main,score);
     if (editable) {
       const actions=el('div','vd-actions'); actions.append(mini('Extrato',()=>{ledgerPerson=person.id;switchTab('log');}),
@@ -317,7 +329,7 @@ export async function mountVirada(root, store, options = {}) {
     }
   }
   function logPage() {
-    const {section,list}=sections(body,'Extrato de XP');
+    const {section,list}=sections(body,store.placarPdg?'Extrato das missões da Central':'Extrato de XP');
     const tools=el('div','vd-tools');section.insertBefore(tools,list);
     const person=pick([['','Todas as pessoas'],...personOptions()],ledgerPerson);
     tools.append(labeledFilter('Filtrar extrato por pessoa',person,()=>{ledgerPerson=person.value;draw();}));
@@ -400,7 +412,7 @@ export async function mountVirada(root, store, options = {}) {
       {key:'name',label:'Nome',value:p?.name,required:true,wide:true},
       {key:'role',label:'Função na equipe',value:p?.role,wide:true},
       {key:'company',label:'Empresa',value:p?.company,wide:true}
-    ],values=>store.savePerson({...p,...values}),p?'Pessoa atualizada.':'Pessoa cadastrada.',after);
+    ],values=>store.savePerson(p ? {...values,id:p.id,revision:p.revision} : values),p?'Pessoa atualizada.':'Pessoa cadastrada.',after);
   }
   function editMeeting(m) {
     formDialog(m?'Editar encontro':'Novo encontro',m?'Salvar alterações':'Criar encontro',[

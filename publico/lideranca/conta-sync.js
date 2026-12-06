@@ -183,7 +183,7 @@ function decodeProgram(program) {
   const list=[...program.activity].sort((a,b)=>String(a.at).localeCompare(String(b.at))||byId(a,b));
   return {...program,activity:list.map((row,i)=>({...row,sequence:i+1}))};
 }
-function accountMetadata(namespace){
+export function accountMetadata(namespace){
   let connection;
   function open(){
     if(!connection) connection=new Promise((resolve,reject)=>{

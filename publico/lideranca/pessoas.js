@@ -1,3 +1,5 @@
+import { officialScoreText } from './oficial.js?v=6674a4fc1237';
+
 const levels = ['Com apoio', 'Com autonomia', 'Orienta outras pessoas'];
 const actionStates = ['Combinada', 'Em andamento', 'Concluída'];
 const tabs = {skills:'Competências', preferences:'Como liderar', actions:'Plano de desenvolvimento', checkins:'Conversas'};
@@ -135,8 +137,14 @@ export async function mountPeople(root,store,{portraits={},personId='',initialTa
     const score=snap.scores?.find(s=>s.personId===person.id);
     const missions=(snap.tasks || []).filter(t=>t.personId===person.id && t.status!=='Cancelada');
     const nDone=missions.filter(t=>t.status==='Validada').length;
-    line.append(node('span','',score?.officialPoints==null?'XP oficial a conferir':score.officialPoints+' XP no painel da Impresilk'));
-    if(score?.missionPoints)line.append(node('span','','+'+score.missionPoints+' XP em missões'));
+    if(store.placarPdg) {
+      const official=officialScoreText(person);
+      line.append(node('strong','',official.label));
+      if(official.detail)line.append(node('span','',official.detail));
+    } else {
+      line.append(node('span','',score?.officialPoints==null?'XP oficial a conferir':score.officialPoints+' XP no painel da Impresilk'));
+    }
+    if(score?.missionPoints)line.append(node('span','',score.missionPoints.toLocaleString('pt-BR',{signDisplay:'exceptZero'})+' XP em missões da Central'));
     line.append(node('span','',nDone+' de '+count(missions.length,'missão validada','missões validadas')));
     if(person.pertenceVirada!==false){line.prepend(node('strong','','Participa de A Virada'));region.append(line);}
     region.append(conversationGuide(person),nav,content);setTab(tab);

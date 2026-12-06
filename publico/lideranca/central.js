@@ -1,9 +1,10 @@
 import { createLeadershipDrive } from './drive.js';
 import { createLeadershipStore } from './store.js?v=2a4f8d45d472';
-import { mountLeadershipHub } from './hub.js?v=ec7cac1ab391';
-import { createViradaStore } from './model.js?v=f558f596d8ca';
+import { mountLeadershipHub } from './hub.js?v=550c044f93ca';
+import { createViradaStore } from './model.js?v=1467a1ce2d8e';
 import { importarPrevia } from './importar-previa.js';
-import { createLeadershipSync } from './conta-sync.js?v=c90cc7148e8a';
+import { criarPlacarPdg } from './placar-pdg.js?v=bbdbccc1ef35';
+import { accountMetadata, createLeadershipSync } from './conta-sync.js?v=911c8a7a77a0';
 
 function contaDaBiblioteca(sessao, local) {
   if (local && !sessao) return 'desenvolvimento-local';
@@ -23,6 +24,7 @@ export function prepararContaLideranca({sessao, local, lerSessao, endpoint, list
   const namespace = contaDaBiblioteca(sessao, local);
   if (active?.namespace === namespace) return active;
   active?.sync?.stop();
+  active?.placar?.stop();
   const program = createViradaStore(namespace);
   const library = createLeadershipStore({namespace, ...createLeadershipDrive(listar)});
   const account = {
@@ -52,7 +54,16 @@ export function prepararContaLideranca({sessao, local, lerSessao, endpoint, list
       return result;
     } finally {clearTimeout(timeout);}
   };
-  account.sync = createLeadershipSync({namespace,program,library,request,
+  const metadata = accountMetadata(namespace);
+  const placar = criarPlacarPdg({request,metadata,
+    onChange() { account.revision++; dispatch('placar'); },
+  });
+  account.placar = placar;
+  account.program = {...program, snapshot:()=>program.snapshot(placar.enrichPeople),
+    placarPdg:true, async atualizarPlacar() {
+      if (!await placar.atualizar()) throw new Error('Não foi possível atualizar o placar da Impresilk.');
+    }};
+  account.sync = createLeadershipSync({namespace,program,library,request,metadata,
     onStatus(status) {account.status=status; dispatch('status');},
     onRemoteChange() {account.revision++; dispatch('remote');},
   });
@@ -81,14 +92,15 @@ export async function montarLideranca(pagina, options) {
   async function update(event) {
     if (closed || !pagina.isConnected) return;
     controls.updateStatus?.();
-    if (event === 'remote') {
+    if (event === 'remote' || event === 'placar') {
       try {
-        Object.assign(portraits,await program.loadPortraits());
-        if (!closed) await controls.refresh?.();
+        if (event === 'remote') Object.assign(portraits,await program.loadPortraits());
+        if (!closed) await controls.refresh?.(event);
       } catch { /* The next refresh reads the persisted data again. */ }
     }
   }
   account.listeners.add(update);
-  pagina._liderancaDispose=()=>{closed=true;account.listeners.delete(update);controls();};
+  account.placar?.start();
+  pagina._liderancaDispose=()=>{closed=true;account.listeners.delete(update);if (!account.listeners.size) account.placar?.stop();controls();};
   await update(revision===account.revision?'status':'remote');
 }

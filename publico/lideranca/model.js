@@ -112,7 +112,7 @@ const byCreation = (a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.loca
 
 export function deriveVirada({people = [], meetings = [], tasks = [], stages = [], entries = [], activity = []}) {
   const ledgers = new Map(people.map(p => [p.id, {
-    personId:p.id, officialPoints:p.officialPoints ?? null, officialAsOf:p.officialAsOf || '',
+    personId:p.id, pdgStatus:p.pdgStatus, officialPoints:p.officialPoints ?? null, officialAsOf:p.officialAsOf || '',
     mission:0n, manual:0n, count:0, netEntries:0
   }]));
   for (const entry of entries) {
@@ -123,12 +123,15 @@ export function deriveVirada({people = [], meetings = [], tasks = [], stages = [
     if (entry.kind === 'reversal') score.netEntries -= 1;
     else { score.count += 1; score.netEntries += 1; }
   }
-  const scores = Array.from(ledgers.values(), ({personId, officialPoints, officialAsOf, mission, manual, count, netEntries}) => ({
-    personId, officialPoints, officialAsOf, missionPoints:amount(Number(mission)), manualPoints:amount(Number(manual)),
-    points:officialPoints != null ? amount(Number(BigInt(officialPoints) + mission)) :
-      count ? amount(Number(mission + manual)) : null,
-    count, netEntries
-  }));
+  const scores = Array.from(ledgers.values(), ({personId, pdgStatus, officialPoints, officialAsOf, mission, manual, count, netEntries}) => {
+    let points = null;
+    if (pdgStatus) {
+      if (pdgStatus==='live' || pdgStatus==='cached') points=officialPoints;
+    } else if (officialPoints != null) points=amount(Number(BigInt(officialPoints) + mission));
+    else if (count) points=amount(Number(mission + manual));
+    return {personId, officialPoints, officialAsOf, missionPoints:amount(Number(mission)),
+      manualPoints:amount(Number(manual)), points, count, netEntries};
+  });
   const orderedEntries = [...entries].sort((a,b) => b.date.localeCompare(a.date) || byCreation(a,b));
   const orderedActivity = [...activity].sort((a,b) => b.at.localeCompare(a.at) || b.sequence - a.sequence);
   return {people, meetings, tasks, stages, entries: orderedEntries, scores, activity: orderedActivity};
@@ -432,12 +435,14 @@ export function createViradaStore(namespace = 'previa-local') {
     });
   }
 
-  async function snapshot() {
+  async function snapshot(enrichPeople) {
     const names = [...Object.keys(entityTypes), 'entries', 'activity'];
     return transaction([...names,'settings'], 'readonly', async tx => {
       const rows = await Promise.all(names.map(name => request(tx.objectStore(name).getAll())));
       const cycle = await request(tx.objectStore('settings').get('cycle'));
-      return {...deriveVirada(Object.fromEntries(names.map((name, i) => [name, rows[i]]))),
+      const data = Object.fromEntries(names.map((name, i) => [name, rows[i]]));
+      if (typeof enrichPeople === 'function') data.people = enrichPeople(data.people);
+      return {...deriveVirada(data),
         cycle:cycle || {startDate:'',revision:0}};
     });
   }
