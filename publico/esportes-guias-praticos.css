@@ -1,0 +1,30 @@
+.egp-guia,.egp-form{display:grid;gap:14px;min-width:0}
+.egp-guia h4,.egp-guia h5,.egp-guia p,.egp-form p{margin:0}
+.egp-guia h4{font-size:1.12rem;line-height:1.25}
+.egp-guia h5{font-size:.92rem;margin-top:5px}
+.egp-guia p,.egp-form p{line-height:1.5}
+.egp-modelo,.egp-checklist,.egp-forca-exemplo,.egp-forca-esforco,.egp-detalhes{border:1px solid var(--linha);border-radius:12px;padding:14px;background:var(--card);min-width:0}
+.egp-modelo,.egp-checklist,.egp-forca-exemplo,.egp-forca-esforco,.egp-detalhes[open]{display:grid;gap:8px}
+.egp-detalhes>summary{font-weight:700;cursor:pointer;line-height:1.45}
+.egp-detalhes[open]>summary{margin-bottom:8px}
+.egp-linha-titulo,.egp-acoes,.egp-links{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.egp-linha-titulo{justify-content:space-between}
+.egp-links{column-gap:18px;row-gap:4px}
+.egp-links a{color:var(--sucesso);font-weight:650;font-size:.87rem;text-decoration:underline;text-underline-offset:.15em}
+.egp-andamento,.egp-origem{font-size:.82rem;color:var(--suave)}
+.egp-especificacoes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:10px;margin:5px 0 0}
+.egp-especificacoes>div{border-top:1px solid var(--linha);padding-top:6px}
+.egp-especificacoes dt,.egp-campo>span{font-weight:650;font-size:.86rem}
+.egp-especificacoes dd{margin:3px 0 0;overflow-wrap:anywhere}
+.egp-origem,.egp-checklist label span span{display:block;margin-top:3px}
+.egp-checklist fieldset{border:0;padding:0;margin:0;display:grid;gap:6px;min-width:0}
+.egp-checklist legend{font-size:.85rem;color:var(--suave);margin-bottom:6px}
+.egp-checklist label{display:flex;align-items:flex-start;gap:9px;cursor:pointer;line-height:1.4;padding:7px 0;border-top:1px solid var(--linha)}
+.egp-checklist input[type=checkbox]{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:var(--sucesso)}
+.egp-checklist label span span{font-size:.91rem;color:var(--suave)}
+.egp-checklist>button{justify-self:start}
+.egp-grade-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:10px}
+.egp-campo{display:grid;gap:4px;min-width:0}
+.egp-campo select,.egp-campo input{width:100%;max-width:100%;min-width:0;padding:8px 10px;border:1px solid var(--linha);border-radius:7px;background:var(--card);color:var(--tinta,#142322);font:inherit;min-height:42px;box-sizing:border-box}
+.egp-erro{color:var(--vermelho,#a12c36)}
+.egp-erro:empty{display:none}

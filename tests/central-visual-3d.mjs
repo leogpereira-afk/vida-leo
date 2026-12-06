@@ -53,7 +53,7 @@ test('Central: lateral usa emojis sem alterar os atalhos externos nem os cards 3
   assert.match(ic.textContent,/\p{Extended_Pictographic}/u,bt.querySelector('.tx').textContent);
  }
  assert.equal(botoes.find(x=>x.querySelector('.tx').textContent==='Google Drive').querySelector('.ic').textContent,'📁');
- assert.equal(botoes.find(x=>x.querySelector('.tx').textContent==='Strava').querySelector('.ic').textContent,'🏃');
+ assert.equal(botoes.find(x=>x.querySelector('.tx').textContent==='Esportes').querySelector('.ic').textContent,'🏅');
  const externos=JSON.parse(run('JSON.stringify(MODS.filter(m=>m.url).map(m=>({nome:m.nome,url:m.url})))'));
  externos.forEach(m=>{
   const bt=[...document.querySelectorAll('#nav button')].find(x=>x.querySelector('.tx').textContent===m.nome);

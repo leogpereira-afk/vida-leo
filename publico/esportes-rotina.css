@@ -1,0 +1,22 @@
+.esr,.esr-local,.esr-form{display:grid;gap:.75rem;min-width:0}
+.esr>header,.esr-local>header,.esr-horario,.esr-acoes{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}
+.esr h3,.esr h4,.esr p{margin:0}
+.esr-local,.esr-proximo{border:1px solid var(--linha);border-radius:12px;background:var(--card);padding:.85rem 1rem}
+.esr-proximo{background:var(--marca-cl)}
+.esr-proximo span{margin-inline-start:.35rem}
+.esr-dados{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.2rem}
+.esr-dados p,.esr-horario{font-size:.88rem;overflow-wrap:anywhere}
+.esr-dados p strong,.esr-vazio{color:var(--suave)}
+.esr-horario{justify-content:flex-start;border-top:1px solid var(--linha);padding-top:.6rem}
+.esr-horario>span{margin-right:auto}
+.esr-acoes{justify-content:flex-end}
+.esr-form{padding:1rem}
+.esr-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:.75rem}
+.esr-campos>label{display:grid;gap:.35rem;min-width:0}
+.esr-campos>label[hidden]{display:none}
+.esr-campos label>span,.esr-modalidades legend{font-size:.86rem;font-weight:600}
+.esr-campos input:not([type=checkbox]),.esr-campos select{width:100%;min-height:42px;box-sizing:border-box;padding:.45rem .65rem;border:1px solid var(--linha);border-radius:8px;background:var(--card);color:var(--tinta);font:inherit}
+.esr-modalidades{grid-column:1/-1;border:1px solid var(--linha);border-radius:8px;display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1rem;padding:.5rem .75rem}
+.esr-modalidades label{display:flex;align-items:center;gap:.3rem}
+.esr-erro{color:var(--vermelho);margin:0}
+.esr-vencimento{display:block;white-space:nowrap;padding:.15rem .35rem;color:var(--suave);font-variant-numeric:tabular-nums}

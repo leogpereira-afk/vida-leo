@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {setup} from './helpers/dom.mjs';
 
-test('Strava abre pelo menu em uma página única, sem botão flutuante', async () => {
+test('Strava abre dentro de Esportes em uma página única, sem botão flutuante', async () => {
   const {run,document}=setup();
   run(`stravaCache={
     atividades:[{id:'123',nome:'Corrida curta',tipo:'Run',inicioLocal:hoje()+'T07:00:00',distanciaM:5000,movingTime:1500,calorias:300}],
@@ -17,7 +17,8 @@ test('Strava abre pelo menu em uma página única, sem botão flutuante', async 
   assert.equal(document.querySelector('.stv-ultimo .stv-titulo')?.textContent.includes('Corrida curta'),true);
   assert.equal(document.getElementById('stravaBtn'),null);
   assert.equal(document.getElementById('stravaGaveta'),null);
-  assert.equal(document.querySelector('.nav button.on')?.textContent.includes('Strava'),true);
+  assert.equal(document.querySelector('.nav button.on')?.textContent.includes('Esportes'),true);
+  assert.equal(document.querySelector('.esportes-nav [aria-current=page]')?.textContent,'Strava');
   assert.equal(document.querySelector('.aviso[role="alert"]'),null);
 });
 

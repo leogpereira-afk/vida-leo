@@ -1,0 +1,36 @@
+.eativ-painel{background:var(--card);border:1px solid var(--linha);border-radius:16px;padding:clamp(12px,2vw,22px);display:grid;gap:12px;min-width:0}
+.eativ-painel h3,.eativ-painel h4,.eativ-painel p{margin:0}
+.eativ-filtros,.eativ-periodos,.eativ-acoes,.eativ-setas{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.eativ-filtros{justify-content:space-between}
+.eativ-painel button,.eativ-painel select{font:inherit;font-size:.85rem;cursor:pointer;border:1px solid var(--linha);border-radius:9px;padding:7px 10px;color:inherit;background:var(--card)}
+.eativ-painel button:disabled{opacity:.45;cursor:default}
+.eativ-painel .eativ-primario,.eativ-painel button[aria-pressed="true"]{background:var(--leo-accent);color:white;border-color:transparent}
+.eativ-range{font-size:.85rem;font-variant-numeric:tabular-nums}
+.eativ-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:8px}
+.eativ-kpis>div,.eativ-form{background:var(--bg);border-radius:12px;padding:12px}
+.eativ-kpis strong,.eativ-kpis small,.eativ-lista span,.eativ-lista small,.eativ-lista strong{display:block}
+.eativ-kpis small,.eativ-status,.eativ-origem,.eativ-descricao small{color:var(--suave)}
+.eativ-corpo,.eativ-form{display:grid;gap:10px}
+.eativ-lista{margin:0;padding:0;list-style:none}
+.eativ-lista li{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid var(--linha);flex-wrap:wrap}
+.eativ-descricao{min-width:0;overflow-wrap:anywhere}
+.eativ-descricao span,.eativ-modalidades,.eativ-vazio{font-size:.88rem}
+.eativ-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:8px}
+.eativ-campos label{display:grid;gap:4px;font-size:.82rem}
+.eativ-campos input,.eativ-campos select{min-width:0;width:100%;padding:8px;border:1px solid var(--linha);border-radius:7px;background:var(--card);color:inherit}
+.eativ-inicio{font:inherit;text-align:left;display:grid;gap:4px;background:var(--card);border:1px solid var(--linha);border-radius:12px;padding:12px 16px;cursor:pointer;color:inherit}
+.eativ-inicio span{font-size:.9rem}.eativ-inicio small{font-size:.78rem}.eativ-erro{color:var(--vermelho)}.eativ-feedback:empty,.eativ-erro:empty,.eativ-form:empty{display:none}
+.eativ-ritmo{font-weight:650;align-self:end;padding:6px 0;color:var(--leo-accent)}
+.eativ-ritmo:empty,.eativ-form .eativ-status:empty,.eativ-form>.eativ-campos:empty,.eativ-form>div:empty{display:none}
+.eativ-detalhes{min-width:0;border:1px solid var(--linha);border-radius:10px;background:var(--card);padding:10px}
+.eativ-detalhes summary{cursor:pointer;font-weight:650;font-size:.9rem}
+.eativ-detalhes[open]>summary{margin-bottom:10px}
+.eativ-series,.eativ-comparacao [aria-live]{grid-column:1/-1;min-width:0}
+.eativ-linha-serie{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(125px,100%),1fr));gap:8px;border-top:1px solid var(--linha);padding:10px 0;align-items:end}
+.eativ-linha-serie small{grid-column:1/-1}
+.eativ-linha-serie small:empty{display:none}
+.eativ-comparacao [aria-live]{overflow-x:auto;margin-top:8px}
+.eativ-comparacao table{font-size:.85rem;min-width:100%;border-collapse:collapse}
+.eativ-comparacao td,.eativ-comparacao th{text-align:left;padding:5px 8px;border-bottom:1px solid var(--linha);white-space:nowrap}
+.eativ-painel .eativ-nome{border:0;background:none;font-weight:700;padding:0;text-align:left;font-size:inherit}
+.eativ-painel .eativ-nome:hover,.eativ-painel .eativ-nome:focus-visible{text-decoration:underline}

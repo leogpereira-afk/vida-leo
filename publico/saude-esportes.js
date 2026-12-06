@@ -2,7 +2,7 @@
 var SaudeEsportesUI={modalidade:'',secao:'training',busca:''};
 var _saudeEsportesInstancia=0;
 
-function saudeEsportes(){
+function saudeEsportes(estado = SaudeEsportesUI, mostrarVoltar = true, {incluirDemonstracoes3D = true} = {}){
   const dados=typeof SaudeEsportesDados==='object'&&SaudeEsportesDados?SaudeEsportesDados:{};
   const guias=typeof SaudeEsportesGuias==='object'?SaudeEsportesGuias:{};
   const complementos=typeof SaudeEsportesGuiasComplementos==='object'?SaudeEsportesGuiasComplementos:{};
@@ -19,7 +19,7 @@ function saudeEsportes(){
   function no(tag,classe,texto){const n=document.createElement(tag);if(classe)n.className=classe;if(texto!=null)n.textContent=String(texto);return n}
   function lista(valor){return Array.isArray(valor)?valor:[]}
   function normalizar(valor){return String(valor||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}
-  function corresponde(valor){return normalizar(valor).includes(normalizar(SaudeEsportesUI.busca.trim()))}
+  function corresponde(valor){return normalizar(valor).includes(normalizar(estado.busca.trim()))}
   function textoItem(item){return typeof item==='string'?item:[item?.title,item?.text,item?.cue,item?.care,item?.label,item?.application,item?.limitation,item?.authors,item?.journal,item?.year,item?.brand,item?.name,item?.category,item?.use,item?.limit,item?.muscles,item?.explanation,item?.breathing,item?.dose,item?.progression,item?.stop,item?.notes,...lista(item?.setup),...lista(item?.steps),...lista(item?.adaptations),...lista(item?.examples),...lista(item?.selection),...lista(item?.commonMistakes),...lista(item?.checks),...lista(item?.alternatives)].filter(Boolean).join(' ')}
   function data(valor,comHora=false){
     if(!valor)return 'Ainda não consultado';
@@ -29,7 +29,7 @@ function saudeEsportes(){
   }
   function modelo(){return typeof SaudeEsportesModelo==='object'&&SaudeEsportesModelo?SaudeEsportesModelo:null}
   function consulta(id){try{return modelo()?.get(id)||{items:[],checkedAt:'',error:'',loading:false}}catch(e){return{items:[],checkedAt:'',error:'Não foi possível ler as consultas salvas.',loading:false}}}
-  function modalidadeAtual(){return modalidades.find(m=>m.id===SaudeEsportesUI.modalidade)}
+  function modalidadeAtual(){return modalidades.find(m=>m.id===estado.modalidade)}
   function botao(rotulo,fn,classe=''){const b=no('button','esp-botao '+classe,rotulo);b.type='button';b.onclick=fn;return b}
   function urlSegura(valor){try{const u=new URL(String(valor));return /^https?:$/.test(u.protocol)?u.href:''}catch(e){return ''}}
   function link(rotulo,url){const href=urlSegura(url);if(!href)return no('span','esp-link-invalido',rotulo);const a=no('a','esp-link',rotulo);a.href=href;a.target='_blank';a.rel='noopener noreferrer';return a}
@@ -93,12 +93,12 @@ function saudeEsportes(){
   }
   function produtos(m,painel){
     const encontrados=lista(m.products).filter(p=>corresponde(textoItem(p)));const sec=no('section','esp-produtos');sec.append(no('h3','','Modelos para conhecer'),no('p','esp-produtos-nota','Exemplos de fabricantes para comparar categorias e uso. Não indicam que você possui esses modelos nem substituem experimentar o ajuste.'));
-    if(!encontrados.length){sec.append(estadoVazio('Nenhum modelo nesta busca',SaudeEsportesUI.busca?'Tente a marca, o modelo ou a categoria.':'Os exemplos de modelos serão incluídos em uma próxima revisão.'));painel.append(sec);return}
+    if(!encontrados.length){sec.append(estadoVazio('Nenhum modelo nesta busca',estado.busca?'Tente a marca, o modelo ou a categoria.':'Os exemplos de modelos serão incluídos em uma próxima revisão.'));painel.append(sec);return}
     if(m.productsCheckedAt)sec.append(no('p','esp-produtos-data','Modelos conferidos em '+data(m.productsCheckedAt)));const grade=no('div','esp-produtos-grade');encontrados.forEach(p=>{const card=no('article','esp-produto');if(urlSegura(p.image)){const foto=imagem(p.image,p.imageAlt||p.name,'esp-produto-foto');foto.referrerPolicy='no-referrer';foto.onerror=()=>foto.replaceWith(no('p','esp-produto-foto-falha','Foto indisponível agora. Abra a página do fabricante para visualizar o modelo.'));card.append(foto)}card.append(tag(p.category||'Equipamento'),no('small','esp-produto-marca',p.brand||''),no('h4','',p.name||'Modelo'));if(p.use)card.append(no('p','',p.use));if(p.limit){const limit=no('p','esp-produto-limite');limit.append(no('strong','','Observe: '),document.createTextNode(p.limit));card.append(limit)}card.append(link('Ver no fabricante ↗',p.url));grade.append(card)});sec.append(grade,no('p','esp-produtos-creditos','Fotos oficiais dos fabricantes, carregadas de suas páginas. Cores e disponibilidade podem variar.'));painel.append(sec);
   }
   function focar(seletor){const alvo=raiz.querySelector(seletor);if(alvo&&typeof alvo.focus==='function')alvo.focus({preventScroll:true})}
-  function abrir(id){SaudeEsportesUI.modalidade=id;SaudeEsportesUI.secao='training';SaudeEsportesUI.busca='';renderizar();focar('.esp-titulo-modalidade')}
-  function trocarSecao(id){SaudeEsportesUI.secao=id;renderizar();focar('[data-esp-tab="'+id+'"]')}
+  function abrir(id){estado.modalidade=id;estado.secao='training';estado.busca='';renderizar();focar('.esp-titulo-modalidade')}
+  function trocarSecao(id){estado.secao=id;renderizar();focar('[data-esp-tab="'+id+'"]')}
 
   async function atualizar(id){
     if(ocupado)return;
@@ -125,10 +125,10 @@ function saudeEsportes(){
   }
   function busca(aoBuscar){
     const barra=no('div','esp-busca-barra'),label=no('label','esp-busca');
-    const input=no('input');input.type='search';input.id=prefixo+'-busca';input.value=SaudeEsportesUI.busca;input.placeholder=SaudeEsportesUI.modalidade?'Buscar nesta seção':'Buscar modalidade, exercício ou termo';input.autocomplete='off';input.setAttribute('aria-label',SaudeEsportesUI.modalidade?'Buscar na seção atual':'Buscar na biblioteca de esportes');
+    const input=no('input');input.type='search';input.id=prefixo+'-busca';input.value=estado.busca;input.placeholder=estado.modalidade?'Buscar nesta seção':'Buscar modalidade, exercício ou termo';input.autocomplete='off';input.setAttribute('aria-label',estado.modalidade?'Buscar na seção atual':'Buscar na biblioteca de esportes');
     label.append(no('span','esp-busca-icone','⌕'),input);barra.append(label);
-    const limpar=botao('Limpar',()=>{SaudeEsportesUI.busca='';input.value='';aoBuscar();limpar.hidden=true;input.focus()},'esp-botao-suave');limpar.hidden=!input.value;barra.append(limpar);
-    input.oninput=()=>{SaudeEsportesUI.busca=input.value;limpar.hidden=!input.value;aoBuscar()};return barra;
+    const limpar=botao('Limpar',()=>{estado.busca='';input.value='';aoBuscar();limpar.hidden=true;input.focus()},'esp-botao-suave');limpar.hidden=!input.value;barra.append(limpar);
+    input.oninput=()=>{estado.busca=input.value;limpar.hidden=!input.value;aoBuscar()};return barra;
   }
 
   function renderizarResumo(){
@@ -140,7 +140,7 @@ function saudeEsportes(){
     const pintar=()=>{
       resultados.replaceChildren();
       const visiveis=modalidades.filter(m=>corresponde([m.title,m.intro,...['training','glossary','gear','care','products'].flatMap(k=>lista(m[k]).map(textoItem))].join(' ')));
-      contador.textContent=SaudeEsportesUI.busca?visiveis.length+' modalidade'+(visiveis.length===1?' encontrada':'s encontradas'):'';
+      contador.textContent=estado.busca?visiveis.length+' modalidade'+(visiveis.length===1?' encontrada':'s encontradas'):'';
       if(!visiveis.length){resultados.append(estadoVazio('Nenhum resultado','Tente outro termo, como cadência, tênis, força ou trilha.'));return}
       const grade=no('div','esp-modalidades');
       visiveis.forEach(m=>{
@@ -159,11 +159,11 @@ function saudeEsportes(){
     nota.append(no('p','','O botão Atualizar estudos consulta novas publicações. Ele não altera as orientações revisadas nem monta uma prescrição de treino.'));raiz.append(nota,rodape());
   }
 
-  const atlas={
+  const atlas=incluirDemonstracoes3D ? {
     peito:['supino','Supino reto com barra'],
     quadriceps:['agachamento','Agachamento com barra nas costas'],
     biceps:['rosca','Rosca com halteres']
-  };
+  } : {};
   function linkAtlas(movimento){
     const [vista,titulo]=movimento;
     const a=no('a','esp-botao',titulo);
@@ -179,7 +179,7 @@ function saudeEsportes(){
     linha.append(no('span','esp-item-numero',String(index+1).padStart(2,'0')),no('strong','',item.title||'Conteúdo'));grupo.append(linha,no('span','esp-item-texto',(item.text||'').split(/(?<=[.!?])\s+/)[0]));summary.append(grupo,no('span','esp-expandir','+'));detalhe.append(summary);
     const conteudo=no('div','esp-item-detalhes');
     if(visual){const fig=no('figure','esp-guia-figura');fig.append(imagem(visual.src,visual.alt,'esp-item-imagem'),no('figcaption','',visual.kind==='diagram'?'Esquema educativo · exemplos visuais não são metas individuais.':secao==='training'?'Imagem ilustrativa · confira os pontos de execução abaixo.':'Imagem ilustrativa da categoria · compare os critérios de escolha abaixo.'));const ampliar=no('a','esp-ampliar-imagem','Ver imagem em tamanho maior ↗');ampliar.href=visual.src;ampliar.target='_blank';ampliar.rel='noopener noreferrer';ampliar.setAttribute('aria-label','Ampliar imagem de '+item.title+' em nova aba');fig.append(ampliar);conteudo.append(fig)}
-    if(secao==='training'&&typeof SaudeEsportes3D==='object'){const studio=SaudeEsportes3D.create(m.id,index,item);if(studio)conteudo.prepend(studio)}
+    if(incluirDemonstracoes3D&&secao==='training'&&typeof SaudeEsportes3D==='object'){const studio=SaudeEsportes3D.create(m.id,index,item);if(studio)conteudo.prepend(studio)}
     if(secao==='training'&&m.id==='musculacao'&&atlas[item.id]){
       const bloco=no('section','esp-guia-bloco');
       bloco.append(no('h4','','Atlas do movimento em 3D'),linkAtlas(atlas[item.id]));
@@ -228,22 +228,24 @@ function saudeEsportes(){
     if(novos.length){const grade=no('div','esp-fontes');novos.forEach(item=>{
       const card=no('article','esp-fonte esp-fonte-nova'),topo=no('div','esp-fonte-meta');topo.append(tag(item.year||'Ano não informado'),tag('Não revisado','esp-tag-pendente'));card.append(topo);const h=no('h4');h.append(link(item.title||'Publicação sem título',item.url));card.append(h);
       const autores=Array.isArray(item.authors)?item.authors.join(', '):item.authors;if(autores)card.append(no('p','esp-autores',autores));if(item.journal)card.append(no('p','esp-revista',item.journal));grade.append(card);
-    });recentes.append(grade)}else recentes.append(estadoVazio(c.checkedAt?'Nenhuma publicação nesta seleção':'Estudos novos ainda não consultados',c.checkedAt?(SaudeEsportesUI.busca?'Tente outro termo ou limpe o filtro.':'A consulta não retornou publicações. Isso não significa ausência de evidência.'):'Use Atualizar estudos para buscar publicações desta modalidade.'));
+    });recentes.append(grade)}else recentes.append(estadoVazio(c.checkedAt?'Nenhuma publicação nesta seleção':'Estudos novos ainda não consultados',c.checkedAt?(estado.busca?'Tente outro termo ou limpe o filtro.':'A consulta não retornou publicações. Isso não significa ausência de evidência.'):'Use Atualizar estudos para buscar publicações desta modalidade.'));
     painel.append(recentes);
   }
   function renderizarModalidade(m){
-    const topo=no('div','esp-detalhe-topo');topo.append(botao('← Esportes',()=>{SaudeEsportesUI.modalidade='';SaudeEsportesUI.busca='';renderizar();focar('[data-esp-modalidade="'+m.id+'"]')},'esp-voltar'),botaoAtualizar(m.id));raiz.append(topo,avisoAtualizacao());
+    const topo=no('div','esp-detalhe-topo');
+    if(mostrarVoltar)topo.append(botao('← Esportes',()=>{estado.modalidade='';estado.busca='';renderizar();focar('[data-esp-modalidade="'+m.id+'"]')},'esp-voltar'));
+    topo.append(botaoAtualizar(m.id));raiz.append(topo,avisoAtualizacao());
     const cab=no('header','esp-modalidade-header'),titulos=no('div');const h=no('h2','esp-titulo-modalidade',m.title);h.tabIndex=-1;titulos.append(no('span','esp-eyebrow','BIBLIOTECA DE ESPORTES'),h,no('p','',m.intro||''));cab.append(titulos);raiz.append(cab);
     const tabs=no('div','esp-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Conteúdo de '+m.title);
-    if(!secoes.some(([id])=>id===SaudeEsportesUI.secao))SaudeEsportesUI.secao='training';
+    if(!secoes.some(([id])=>id===estado.secao))estado.secao='training';
     secoes.forEach(([id,rotulo])=>{
-      const b=botao(rotulo,()=>trocarSecao(id),'esp-tab');b.dataset.espTab=id;b.id=prefixo+'-tab-'+id;b.setAttribute('role','tab');b.setAttribute('aria-selected',String(SaudeEsportesUI.secao===id));b.setAttribute('aria-controls',prefixo+'-painel');b.tabIndex=SaudeEsportesUI.secao===id?0:-1;
+      const b=botao(rotulo,()=>trocarSecao(id),'esp-tab');b.dataset.espTab=id;b.id=prefixo+'-tab-'+id;b.setAttribute('role','tab');b.setAttribute('aria-selected',String(estado.secao===id));b.setAttribute('aria-controls',prefixo+'-painel');b.tabIndex=estado.secao===id?0:-1;
       b.onkeydown=e=>{const pos=secoes.findIndex(x=>x[0]===id);let proximo;if(e.key==='ArrowRight')proximo=(pos+1)%secoes.length;else if(e.key==='ArrowLeft')proximo=(pos+secoes.length-1)%secoes.length;else if(e.key==='Home')proximo=0;else if(e.key==='End')proximo=secoes.length-1;else return;e.preventDefault();trocarSecao(secoes[proximo][0])};tabs.append(b);
     });raiz.append(tabs);
-    const painel=no('div','esp-painel');painel.id=prefixo+'-painel';painel.setAttribute('role','tabpanel');painel.setAttribute('aria-labelledby',prefixo+'-tab-'+SaudeEsportesUI.secao);painel.tabIndex=0;
+    const painel=no('div','esp-painel');painel.id=prefixo+'-painel';painel.setAttribute('role','tabpanel');painel.setAttribute('aria-labelledby',prefixo+'-tab-'+estado.secao);painel.tabIndex=0;
     const contador=no('p','esp-contador');contador.setAttribute('role','status');contador.setAttribute('aria-live','polite');
     const pintar=()=>{
-      painel.querySelectorAll('.esp-movimento').forEach(n=>n.espDispose?.());painel.replaceChildren();const atual=SaudeEsportesUI.secao;
+      painel.querySelectorAll('.esp-movimento').forEach(n=>n.espDispose?.());painel.replaceChildren();const atual=estado.secao;
       if(atual==='studies'){contador.textContent='';estudos(m,painel);return}
       const originais=lista(m[atual]),visiveis=originais.filter(x=>corresponde(textoItem(x)) ||
         (m.id==='musculacao' && atual==='training' && atlas[x.id] && corresponde(atlas[x.id][1])));
@@ -255,8 +257,8 @@ function saudeEsportes(){
         }
       }
       const total=visiveis.length+(atual==='gear'?lista(m.products).filter(p=>corresponde(textoItem(p))).length:0);
-      contador.textContent=SaudeEsportesUI.busca?total+' resultado'+(total===1?'':'s'):'';
-      if(!visiveis.length){painel.append(estadoVazio('Nenhum conteúdo encontrado',SaudeEsportesUI.busca?'Tente outro termo ou limpe a busca.':'O conteúdo desta seção será incluído na próxima revisão.'));if(atual!=='gear')return}
+      contador.textContent=estado.busca?total+' resultado'+(total===1?'':'s'):'';
+      if(!visiveis.length){painel.append(estadoVazio('Nenhum conteúdo encontrado',estado.busca?'Tente outro termo ou limpe a busca.':'O conteúdo desta seção será incluído na próxima revisão.'));if(atual!=='gear')return}
       if(atual==='care'){
         const visual=typeof SaudeEsportesVisuais==='object'?SaudeEsportesVisuais[m.id+'/care']:null;
         if(visual)painel.append(imagem(visual.src,visual.alt,'esp-cuidados-imagem'));
@@ -267,6 +269,6 @@ function saudeEsportes(){
     };
     raiz.append(busca(pintar),contador,painel);pintar();raiz.append(rodape());
   }
-  function renderizar(){raiz.querySelectorAll('.esp-movimento').forEach(n=>n.espDispose?.());raiz.replaceChildren();raiz.setAttribute('aria-busy',String(ocupado));const m=modalidadeAtual();if(m)renderizarModalidade(m);else{SaudeEsportesUI.modalidade='';renderizarResumo()}}
+  function renderizar(){raiz.querySelectorAll('.esp-movimento').forEach(n=>n.espDispose?.());raiz.replaceChildren();raiz.setAttribute('aria-busy',String(ocupado));const m=modalidadeAtual();if(m)renderizarModalidade(m);else{estado.modalidade='';renderizarResumo()}}
   renderizar();return raiz;
 }

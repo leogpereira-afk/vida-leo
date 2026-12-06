@@ -1,0 +1,121 @@
+/* Movimentos do aquecimento dinâmico W2.3, HYROX Youngstars 14–15, p. 13.
+   As fichas descrevem os gestos. A dose da sessão juvenil não integra o catálogo. */
+var EsportesHyroxAquecimentos = [
+  {
+    id: 'hyrox-aquec-trote-leve', nome: 'Light Jog', nomePt: 'Trote leve',
+    aliases: ['Light jog', 'Jogging', 'Corrida leve'],
+    definicao: 'Corrida de baixa intensidade em que a respiração ainda permite conversar.',
+    objetivo: 'Elevar o esforço aos poucos e perceber como está a passada antes dos exercícios de técnica.',
+    equipamento: 'Tênis e trecho plano com espaço para correr.',
+    passos: ['Comece andando e aumente suavemente a velocidade até entrar no trote.',
+      'Deixe os braços acompanharem a passada, com ombros relaxados e mãos soltas.',
+      'Observe a respiração. Diminua o ritmo se falar uma frase inteira ficar difícil.'],
+    dica: 'Use a facilidade de conversar como referência, inclusive se o ritmo no relógio variar.',
+    imagem: 'assets/esportes/unicos/corrida-training-0.webp',
+    imagemAlt: 'Atleta ao ar livre em passada de corrida, com os cotovelos flexionados.'
+  },
+  {
+    id: 'hyrox-aquec-agachamento-sem-carga', nome: 'Squats', nomePt: 'Agachamento sem carga',
+    aliases: ['Bodyweight squat', 'Bodyweight squats', 'Air squat', 'Squat', 'Squats', 'Agachamento livre'],
+    definicao: 'Flexão e extensão de joelhos e quadris, em pé, sustentando o próprio peso.',
+    objetivo: 'Ensaiar a descida e a subida usadas no wall ball, percebendo a pressão do pé no chão.',
+    equipamento: 'Espaço plano para apoiar os dois pés.',
+    passos: ['Encontre uma distância confortável entre os pés e deixe os braços livres para equilibrar.',
+      'Dobre joelhos e quadris juntos. Desça até onde consegue manter os pés apoiados.',
+      'Empurre o chão para voltar a ficar em pé, acompanhando com os joelhos a direção dos pés.'],
+    dica: 'Se o calcanhar levantar ao descer, experimente uma amplitude menor e repita com controle.',
+    imagem: 'assets/esportes/aquecimentos/agachamento-sem-carga.webp',
+    imagemAlt: 'Atleta na descida do agachamento, com joelhos e quadris dobrados e os pés no chão.'
+  },
+  {
+    id: 'hyrox-aquec-avanco-alternado', nome: 'Lunges', nomePt: 'Avanço alternado sem carga',
+    aliases: ['Forward lunge', 'Forward lunges', 'Bodyweight lunge', 'Bodyweight lunges', 'Lunge', 'Lunges', 'Passada alternada', 'Afundo alternado'],
+    definicao: 'Passo à frente seguido de flexão dos dois joelhos e retorno à posição inicial, alternando as pernas.',
+    objetivo: 'Praticar equilíbrio e controle da passada antes de acrescentar carga no avanço com saco de areia.',
+    equipamento: 'Espaço livre à frente, em piso firme.',
+    passos: ['Em pé, dê um passo à frente mantendo alguma distância lateral entre os pés.',
+      'Dobre os dois joelhos e deixe o joelho de trás descer em direção ao chão.',
+      'Apoie o pé da frente por inteiro, empurre o piso e volte à posição inicial. Troque o lado.'],
+    dica: 'Pense em apoiar cada pé no seu próprio trilho para conseguir equilibrar-se na volta.',
+    imagem: 'assets/esportes/aquecimentos/avanco-alternado.webp',
+    imagemAlt: 'Atleta com um pé à frente, os dois joelhos dobrados e as mãos livres de carga.'
+  },
+  {
+    id: 'hyrox-aquec-balanco-dos-bracos', nome: 'Arm Swings', nomePt: 'Balanço dos braços',
+    aliases: ['Arm swings', 'Cross-body arm swings', 'Balanço horizontal dos braços'],
+    definicao: 'Movimento dinâmico de abrir os braços e cruzá-los à frente do peito.',
+    objetivo: 'Explorar o movimento dos ombros antes das puxadas e dos arremessos.',
+    equipamento: 'Espaço livre para abrir os braços.',
+    passos: ['Fique em pé e afaste os braços para os lados em uma altura confortável.',
+      'Traga-os para a frente até se cruzarem de leve diante do peito.',
+      'Abra de novo e alterne qual braço fica por cima no cruzamento seguinte.'],
+    dica: 'Mantenha o tronco estável e diminua o arco se começar a elevar os ombros.',
+    imagem: 'assets/esportes/aquecimentos/balanco-dos-bracos.webp',
+    imagemAlt: 'Atleta em pé demonstrando o balanço horizontal dos braços diante do tronco.'
+  },
+  {
+    id: 'hyrox-aquec-joelhos-altos', nome: 'High Knees', nomePt: 'Elevação alternada dos joelhos',
+    aliases: ['High knees', 'Joelhos altos', 'Corrida com joelhos altos'],
+    definicao: 'Alternância de apoios como em uma corrida no lugar, com elevação de um joelho a cada troca.',
+    objetivo: 'Ensaiar a troca rápida de apoio e a coordenação entre o joelho e o braço oposto.',
+    equipamento: 'Espaço plano para correr no lugar.',
+    passos: ['Comece marchando no lugar. Eleve um joelho e acompanhe com o braço do lado oposto.',
+      'Alterne os pés e acelere a troca gradualmente, mantendo o tronco alto.',
+      'Traga cada pé de volta para baixo do corpo antes de levantar a outra perna.'],
+    dica: 'Escolha uma altura de joelho que permita continuar ereto, com apoios leves e regulares.',
+    imagem: 'assets/esportes/aquecimentos/joelhos-altos.webp',
+    imagemAlt: 'Atleta ereto com um joelho elevado à frente e o braço da outra lateral avançando.'
+  },
+  {
+    id: 'hyrox-aquec-corrida-progressiva', nome: 'Build-Up Runs', nomePt: 'Corrida progressiva',
+    aliases: ['Build-up run', 'Build-up runs', 'Build up run', 'Build up runs', 'Progressivos', 'Aceleração progressiva'],
+    definicao: 'Trecho de corrida em que a velocidade aumenta gradualmente e termina sob controle.',
+    objetivo: 'Experimentar uma passada mais rápida depois do trote e antes de começar a parte principal.',
+    equipamento: 'Trecho reto e desimpedido com espaço para desacelerar.',
+    passos: ['Escolha dois pontos de referência e deixe espaço livre depois do segundo.',
+      'Entre no trecho trotando. Aumente a velocidade aos poucos, acompanhando o movimento com os braços.',
+      'Ao final, reduza gradualmente e recupere a respiração.'],
+    dica: 'Acelere enquanto a passada continua fluida. A diferença para o trote leve está na variação do ritmo ao longo do trecho.',
+    imagem: 'assets/esportes/unicos/corrida-training-6.webp',
+    imagemAlt: 'Atleta em uma passada de corrida ao ar livre, usada para ilustrar o trecho progressivo.'
+  },
+  {
+    id: 'hyrox-aquec-deslocamento-lateral', nome: 'Side Shuffles', nomePt: 'Deslocamento lateral',
+    aliases: ['Side shuffle', 'Side shuffles', 'Lateral shuffle', 'Lateral shuffles', 'Passada lateral', 'Deslocamento lateral sem cruzar os pés'],
+    definicao: 'Deslocamento para um dos lados com passos curtos e pés que se aproximam e afastam.',
+    objetivo: 'Praticar deslocamento e mudança de direção lateral antes de retornar à corrida em linha reta.',
+    equipamento: 'Faixa livre e plana para deslocar-se para os dois lados.',
+    passos: ['Fique de frente, com joelhos soltos e pés afastados.',
+      'Dê um passo lateral com o pé do lado para onde vai. Aproxime o outro pé e repita mantendo a base.',
+      'Reduza a velocidade antes de inverter o sentido e iniciar com o outro pé.'],
+    dica: 'Mantenha peito e quadris voltados para a frente enquanto se desloca para o lado.',
+    imagem: 'assets/esportes/aquecimentos/deslocamento-lateral.webp',
+    imagemAlt: 'Atleta de frente, em base semiflexionada, com os pés afastados durante o passo lateral.'
+  },
+  {
+    id: 'hyrox-aquec-skipping-com-saltito', nome: 'Skips', nomePt: 'Skipping com saltito',
+    aliases: ['Skips', 'Skipping', 'Saltito alternado', 'Passo saltitado'],
+    definicao: 'Sequência de passo e pequeno salto sobre o mesmo pé antes de alternar o lado.',
+    objetivo: 'Trabalhar o ritmo do apoio e o movimento coordenado dos braços e das pernas.',
+    equipamento: 'Trecho plano e livre para avançar.',
+    passos: ['Dê um passo e faça um pequeno saltito sobre esse mesmo pé, elevando o joelho oposto.',
+      'Volte a tocar o chão com o pé que saltou. Transfira o próximo passo para o outro lado.',
+      'Repita o padrão alternando as pernas, com os braços acompanhando como na corrida.'],
+    dica: 'Conte “passo e saltito, passo e saltito”. Ouvir esse ritmo ajuda a distinguir o educativo da corrida de joelhos altos.',
+    imagem: 'assets/esportes/aquecimentos/skipping-com-saltito.webp',
+    imagemAlt: 'Atleta demonstra o passo saltitado, com o joelho oposto ao pé de impulsão levantado.'
+  },
+  {
+    id: 'hyrox-aquec-calcanhar-ao-gluteo', nome: 'Butt Kicks', nomePt: 'Calcanhar ao glúteo',
+    aliases: ['Butt kicks', 'Heel flicks', 'Calcanhares nos glúteos', 'Anfersen'],
+    definicao: 'Educativo de corrida que alterna a flexão dos joelhos, trazendo o calcanhar para trás.',
+    objetivo: 'Praticar a recuperação da perna na passada, percebendo o movimento do calcanhar.',
+    equipamento: 'Espaço plano para ficar no lugar ou avançar devagar.',
+    passos: ['Comece com passos curtos. Dobre um joelho e aproxime o calcanhar do glúteo do mesmo lado.',
+      'Apoie esse pé de novo abaixo do corpo e faça o mesmo com a outra perna.',
+      'Mantenha o tronco ereto e deixe os braços acompanharem a alternância.'],
+    dica: 'Chegue só até onde o joelho dobra confortavelmente. O calcanhar pode ficar afastado do glúteo.',
+    imagem: 'assets/esportes/aquecimentos/calcanhar-ao-gluteo.webp',
+    imagemAlt: 'Atleta com um joelho flexionado e o calcanhar elevado atrás do corpo, em direção ao glúteo.'
+  }
+];

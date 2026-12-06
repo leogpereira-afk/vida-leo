@@ -665,6 +665,14 @@ tr:hover .lixo{opacity:1}
 <link rel="stylesheet" href="./central-fluida.css?v=25438d2d9ef6">
 <link rel="stylesheet" href="./documentos-revisao.css?v=d5f854cb1895">
 <link rel="stylesheet" href="./painel-compacto.css?v=4baf1a7c4d03">
+<link rel="stylesheet" href="./esportes.css?v=05145042e8c4">
+<link rel="stylesheet" href="./esportes-atividades.css?v=27532711e5c7">
+<link rel="stylesheet" href="./esportes-glossario.css?v=62b2af1a6f5a">
+<link rel="stylesheet" href="./esportes-planilha.css?v=4aa0c6026e80">
+<link rel="stylesheet" href="./esportes-calendario.css?v=96ae4094cb7c">
+<link rel="stylesheet" href="./esportes-guias-praticos.css?v=7b2418b9edca">
+<link rel="stylesheet" href="./esportes-corrida.css?v=8e98ab628fda">
+<link rel="stylesheet" href="./esportes-rotina.css?v=d7e43b7625bf">
 <link rel="stylesheet" href="./saude-esportes.css?v=439735ff0884">
 <link rel="stylesheet" href="./saude-painel.css?v=31a18008c14b">
 <link rel="stylesheet" href="./saude-visual.css?v=81aa61302df9">
@@ -781,14 +789,14 @@ tr:hover .lixo{opacity:1}
 <script src="./fortemais-obras-dashboard.js?v=d8bd2eac5e6f"></script>
 <script src="openclaw-fila.js?v=066cb079a2b5"></script>
 <script src="./saude-comparacao.js?v=c7876474a532"></script>
-<script src="./leonardo-design.js?v=5c4c63f3a765"></script>
+<script src="./leonardo-design.js?v=6b4a0a3767e5"></script>
 <script src="./rendimentos-modelo.js?v=a2faa87ce0bd"></script>
 <script src="./rendimentos-dashboards-modelo.js?v=0987eb11dd63"></script>
 <script src="./financeiro-graficos.js?v=493dcd6ca9b6"></script>
 <script src="./rendimentos-dashboards.js?v=defdf1766d9f"></script>
 <script src="./rendimentos-avancado.js?v=19a1188d85bb"></script>
 <script src="./gastos-modelo.js?v=363d272a4e23"></script>
-<script src="./gastos-painel.js?v=f343dab93ace"></script>
+<script src="./gastos-painel.js?v=74a64ebb10b7"></script>
 <script src="./saude-modelo.js?v=f4466fcfb8e5"></script>
 <script src="./saude-documentos.js?v=0607d7cf9d4a"></script>
 <script src="./saude-evolucao.js?v=12f05d21e858"></script>
@@ -799,7 +807,27 @@ tr:hover .lixo{opacity:1}
 <script src="./saude-esportes-modelo.js?v=21384dc60838"></script>
 <script src="./saude-esportes-visuais.js?v=7f4e0e38adc6"></script>
 <script src="./saude-esportes-3d.js?v=620cb3e8c174"></script>
-<script src="./saude-esportes.js?v=e8188da03cd6"></script>
+<script src="./saude-esportes.js?v=54a6fb395c1b"></script>
+<script src="./esportes-rotina.js?v=1f8550c638dd"></script>
+<script src="./esportes-calendario.js?v=2061ca3f0232"></script>
+<script src="./esportes-sessao-detalhes.js?v=d5556bd998cb"></script>
+<script src="./esportes-sessao-historico.js?v=8e6d1476b533"></script>
+<script src="./esportes-atividades.js?v=1880a1d96299"></script>
+<script src="./esportes-manuais.js?v=6d94c4b2d1c7"></script>
+<script src="./esportes-imagens.js?v=3e2265616d14"></script>
+<script src="./esportes-icones.js?v=a2d9a34d9603"></script>
+<script src="./esportes-coach-endurance.js?v=2a4c6c929854"></script>
+<script src="./esportes-coach-forca.js?v=f1262913e094"></script>
+<script src="./esportes-hyrox-apoio.js?v=94fe4459628b"></script>
+<script src="./esportes-hyrox-aquecimentos.js?v=bafed2268fec"></script>
+<script src="./esportes-corrida.js?v=5aff1662271f"></script>
+<script src="./esportes-guias-praticos.js?v=aa61bb81d9e9"></script>
+<script src="./esportes-exercicios.js?v=a14822c83ecf"></script>
+<script src="./esportes-exportar.js?v=9c609aaaec66"></script>
+<script src="./esportes-planilha.js?v=4c367b3f7db2"></script>
+<script src="./esportes-catalogo.js?v=d4111eadcd33"></script>
+<script src="./esportes-guia.js?v=9e062fa9d362"></script>
+<script src="./esportes.js?v=679eabc2a563"></script>
 <script src="./saude-painel.js?v=7b9f30859dc4"></script>
 <script src="./saude-tratamentos.js?v=61c11657de29"></script>
 <script src="./saude-medicamentos.js?v=3f2ae0c1a8f4"></script>
@@ -1186,6 +1214,7 @@ const SEED={
     manutencaoTotalAtual:null,manutencaoTotalFonte:null,aportes:[],mensalidades:[],despesas:[],
     importacao:null},
   strava:{tenis:{},metas:[],dicasDispensadas:{}},
+  esportes:{atividadesManuais:[]},esportesLocais:[],esportesHorarios:[],
   planilhas:[],
   rendHist:{anos:[],empresas:{},totalAno:[],totalGeral:0,mediaAnual:0,parciais:[],aIdentificar:[],aplicPorInst:{},detalhe:{}},
   rendimentos:[],gastos:[],agenda:[],demandas:[],peso:[],exames:[],tratamentos:[],
@@ -2433,7 +2462,12 @@ const MODS=[
   {id:'viagens',ic:'✈️',nome:'Viagens',grupo:'Vida',render:vViagens},
   {id:'demandas',ic:'✅',nome:'Demandas',grupo:'',render:vDemandas},
   {id:'saude',ic:'🩺',nome:'Saúde',grupo:'',render:vSaude},
-  {id:'strava',ic:LOGO_STRAVA,nome:'Strava',grupo:'',render:vStrava},
+  {id:'esportes',ic:'🏅',nome:'Esportes',grupo:'',render:m=>EsportesUI.render(m)},
+  {id:'esportes-corrida',ic:'🏅',nome:'Corrida',grupo:'',oculto:true,render:m=>EsportesUI.render(m,'corrida')},
+  {id:'esportes-mtb',ic:'🏅',nome:'Mountain Bike',grupo:'',oculto:true,render:m=>EsportesUI.render(m,'mtb')},
+  {id:'esportes-hyrox',ic:'🏅',nome:'HYROX',grupo:'',oculto:true,render:m=>EsportesUI.render(m,'hyrox')},
+  {id:'esportes-musculacao',ic:'🏅',nome:'Musculação',grupo:'',oculto:true,render:m=>EsportesUI.render(m,'musculacao')},
+  {id:'strava',ic:LOGO_STRAVA,nome:'Strava',grupo:'',oculto:true,render:m=>EsportesUI.render(m,'strava')},
   {id:'estrategia',ic:'♟️',nome:'Planejamento estratégico',grupo:'',oculto:true,render:vEmpresas},
   {id:'fortemais',ic:'🏗️',nome:'Fortemais',grupo:'Projeto especial',render:vFortemais},
   {id:'domo',ic:'🏗️',nome:'Domo Construtora',url:'https://leogpereira-afk.github.io/domo/'},
@@ -2454,7 +2488,7 @@ function menu(){
   // A lateral usa emojis; imagens 3D continuam nos cards e cabeçalhos das áreas.
   const emojis={donboy:'🤖',marketing:'📣','metodo-vof':'🎯',drive:'📁',strava:'🏃'};
   MODS.filter(m=>!m.oculto).forEach(m=>{
-    const selecionado=!m.url&&(m.id===atual||(atual==='estrategia'&&m.id==='empresas')||(['aviao','universo-imoveis','universo-empresas'].includes(atual)&&m.id==='universo-holding'));
+    const selecionado=!m.url&&(m.id===atual||(m.id==='esportes'&&(atual==='strava'||atual.startsWith('esportes-')))||(atual==='estrategia'&&m.id==='empresas')||(['aviao','universo-imoveis','universo-empresas'].includes(atual)&&m.id==='universo-holding'));
     if(m.grupo)nav.appendChild(el(`<div class="sep">${m.grupo}</div>`));
     /* Entrada com `url` é ATALHO para outro sistema, não tela daqui: abre em
        outra aba, nunca fica marcada como ativa, e o ↗ avisa antes do clique.
@@ -2643,6 +2677,7 @@ function tela(opcoes={}){
   for(const p of m.querySelectorAll('[data-fm-pagina]'))p._fmDispose?.();
   m.firstElementChild?._liderancaDispose?.();
   m.replaceChildren(pagina);
+  if(opcoes.baseRemota===true)pagina.dataset.baseRemota='true';
   if(typeof LeonardoDesign!=='undefined')LeonardoDesign.aplicar(atual,pagina);
   const alvo=_alvoBloco;_alvoBloco=null;
   if(atual==='rendimentos'&&typeof RendimentosUI!=='undefined')RendimentosUI.destino(alvo);
@@ -2960,6 +2995,7 @@ function vInicio(m){
   const topo=m.querySelector('.topo');topo.appendChild(acao('⌕ Buscar',abrirBusca,'ghost'));topo.appendChild(acao('Abrir agenda',()=>irTela('agenda')));
   const hero=el(`<div class="inicio-contexto"><span><small>SEU DIA, EM FOCO</small><strong>${urgentes?urgentes+(urgentes===1?' prazo para revisar':' prazos para revisar'):rd.length?'Veja o que vem pela frente':'Seu painel está pronto'}</strong><p>${ag.length?'Próximo compromisso: '+esc(ag[0].titulo||'Sem título')+' · '+fmtDataAno(ag[0].data):'Registre compromissos, decisões e planos para acompanhar por aqui.'}</p></span><div class="inicio-contexto-acoes"></div></div>`);
   hero.querySelector('.inicio-contexto-acoes').appendChild(acao('Ver demandas',()=>irTela('demandas'),'ghost'));
+  hero.appendChild(EsportesUI.semanaNoInicio(m.dataset.baseRemota==='true'));
   const radarBloco=m.querySelector('[data-bid="ini-radar"]'),agendaBloco=m.querySelector('[data-bid="ini-agenda"]'),viagemBloco=m.querySelector('[data-bid="ini-viagem"]');
   [radarBloco,agendaBloco,viagemBloco].forEach(b=>{b.classList.remove('fechado');const hd=b.querySelector('header');hd.removeAttribute('role');hd.removeAttribute('tabindex');hd.removeAttribute('aria-expanded');hd.onclick=null;hd.onkeydown=null;hd.querySelector('.seta')?.remove()});
   const fila=el('<div class="inicio-agenda-viagem"></div>');fila.append(agendaBloco,viagemBloco);
@@ -13389,7 +13425,10 @@ function modalBem(x,novo=false){
 /* ===================== GASTOS ===================== */
 /* ---- custo fixo: o que debita sozinho todo mês (cadastro, não lançamento) ---- */
 const categoriasGasto=()=>[...new Set(['Casa','Filhos','Esposa',...CFG('catGasto')])];
-const valorMensal=x=>x.ciclo==='Anual'?(+x.valor||0)/12:(+x.valor||0);
+const valorMensal=(x,mes=mesAtual())=>{
+  if(x.esporteInicioCobranca && mes<x.esporteInicioCobranca)return 0;
+  return x.ciclo==='Anual'?(+x.valor||0)/12:(+x.valor||0);
+};
 const ativos=l=>(l||[]).filter(x=>x.status!=='Cancelar'&&x.status!=='Cancelado');
 // cada cadastro fixo cai numa classificação do mesmo dicionário dos lançamentos
 const FIXOS=()=>[
@@ -13398,7 +13437,7 @@ const FIXOS=()=>[
   {lista:ativos(E.seguros),  classe:'Seguros',     nome:x=>(x.tipo||'')+(x.item?' — '+x.item:''), extra:x=>x.seguradora||''},
   {lista:ativos(E.planos),   classe:'Saúde',       nome:x=>'Plano '+(x.operadora||'')+(x.quem?' ('+x.quem+')':''), extra:x=>x.plano||''},
 ];
-const fixoMensal=()=>FIXOS().reduce((s,f)=>s+f.lista.reduce((a,x)=>a+valorMensal(x),0),0);
+const fixoMensal=(mes=mesAtual())=>FIXOS().reduce((s,f)=>s+f.lista.reduce((a,x)=>a+valorMensal(x,mes),0),0);
 
 // detalhe de um item fixo (casa, assinatura, seguro, plano): observação + arquivos
 function modalItemGasto(x, titulo, sub, ref, dica){
@@ -13472,10 +13511,10 @@ function vGastosBase(m,opcoes={}){
   const doMes=opcoes.itens??(todos?E.gastos:E.gastos.filter(g=>g.mes===mes));
   const pagamentos=financeiroPagamentos(doMes);
   const varTot=doMes.reduce((s,g)=>s+(+g.valor||0),0);
-  const fixo=fixoMensal();
-  // somando todos os meses, o fixo também se repete mês a mês
-  const nMeses=todos?Math.max(meses.length,1):1;
-  const fixoPer=fixo*nMeses;
+  const competencias=todos?(meses.length?meses:[mesAtual()]):[mes];
+  const fixo=fixoMensal(todos?mesAtual():mes);
+  const nMeses=competencias.length;
+  const fixoPer=competencias.reduce((s,mm)=>s+fixoMensal(mm),0);
   const tot=varTot+fixoPer;
   const rendMes=todos?E.rendimentos.reduce((s,x)=>s+(+x.valor||0),0)
     :E.rendimentos.filter(x=>(x.data||'').startsWith(mes)).reduce((s,x)=>s+(+x.valor||0),0);
@@ -13526,20 +13565,19 @@ function vGastosBase(m,opcoes={}){
     doMes.filter(g=>(g.classe||g.categoria||'Sem categoria')===cl).forEach(g=>
       itens.push({nome:g.oque||g.obs||'(sem descrição)',v:+g.valor||0,fixo:false,extra:g.mes&&todos?rot(g.mes):''}));
     FIXOS().filter(f=>f.classe===cl).forEach(f=>f.lista.forEach(x=>
-      itens.push({nome:f.nome(x),v:valorMensal(x)*nMeses,fixo:true,extra:f.extra(x)})));
+      itens.push({nome:f.nome(x),v:competencias.reduce((s,mm)=>s+valorMensal(x,mm),0),fixo:true,extra:f.extra(x)})));
     return {classe:cl,total:itens.reduce((s,i)=>s+i.v,0),itens:itens.sort((a,b)=>b.v-a.v)};
   }).filter(g=>g.itens.length).sort((a,b)=>b.total-a.total);
 
   // serie mensal de uma classificacao: o variavel varia mes a mes, o fixo se repete igual
   const mesesTodos=[...new Set(E.gastos.map(g=>g.mes).filter(Boolean))].sort();
   const serieClasse=cl=>{
-    const fixoCl=FIXOS().filter(f=>f.classe===cl)
-      .reduce((a,f)=>a+f.lista.reduce((b,x)=>b+valorMensal(x),0),0);
+    const fixosClasse=FIXOS().filter(f=>f.classe===cl);
     return mesesTodos.map(mm=>({
       mes:mm,
       variavel:E.gastos.filter(g=>g.mes===mm&&(g.classe||g.categoria||'Sem categoria')===cl)
         .reduce((a,g)=>a+(+g.valor||0),0),
-      fixo:fixoCl,
+      fixo:fixosClasse.reduce((a,f)=>a+f.lista.reduce((b,x)=>b+valorMensal(x,mm),0),0),
     })).map(x=>({...x,total:x.variavel+x.fixo}));
   };
 
@@ -15094,26 +15132,32 @@ function stvMetaAtiva(config,recordes,curva){
 
 
 /* ---------- carga e cache (1 h em memória) ---------- */
-let stravaCache=null,stravaPedido=null,stravaFalhaEm=0;
+let stravaCache=null,stravaPedido=null,stravaPedidoPassivo=false,stravaFalhaEm=0;
 const STRAVA_CACHE_MS=36e5;
 const stravaCacheValido=()=>!!(stravaCache&&Date.now()-stravaCache.em<STRAVA_CACHE_MS);
-/* Chegar até o pedido significa uma de duas coisas: não há cache válido (primeira
-   abertura ou a hora venceu) ou o Léo clicou em "Atualizar"/"Tentar de novo". Nos
-   dois casos o servidor busca no Strava o que há de novo ANTES de devolver
-   (`sincronizar:true`, prazo curto no servidor). Com cache válido nem sai pedido. */
-function stravaCarregar(forcar){
-  if(!forcar&&stravaCacheValido())return Promise.resolve(stravaCache);
+/* O Início e o resumo leem a base já importada. A aba Strava e o botão
+   Atualizar podem pedir sincronização. Uma consulta em andamento pode ser
+   compartilhada; uma leitura passiva nunca substitui um pedido de atualização. */
+function stravaCarregar(forcar, sincronizar=true){
+  if(!forcar&&stravaCacheValido()&&(!sincronizar||!stravaCache.somenteLeitura))return Promise.resolve(stravaCache);
   // prévia local (sem crachá) não bate na função de produção
   if(typeof naNuvem==='function'&&!naNuvem())return Promise.reject(new Error('Rodando no computador, fora do site: os dados do Strava só aparecem na Central publicada.'));
-  if(stravaPedido)return stravaPedido;
-  stravaPedido=apiSync('POST',{acao:'stravaLer',sincronizar:true}).then(r=>{
+  if(stravaPedido){
+    if(sincronizar&&stravaPedidoPassivo){
+      const continuar=()=>stravaCarregar(forcar,true);
+      return stravaPedido.then(continuar,continuar);
+    }
+    return stravaPedido;
+  }
+  stravaPedidoPassivo=!sincronizar;
+  stravaPedido=apiSync('POST',{acao:'stravaLer',sincronizar}).then(r=>{
     if(!r||!Array.isArray(r.atividades))throw new Error('o servidor não devolveu a lista de atividades');
     const atividades=r.atividades.filter(a=>a&&typeof a==='object')
       .sort((x,y)=>String(y.inicioLocal||'').localeCompare(String(x.inicioLocal||'')));
-    stravaCache={atividades,gear:Array.isArray(r.gear)?r.gear.filter(g=>g&&typeof g==='object'):[],atualizadoEm:r.atualizadoEm||'',sync:r.sync&&typeof r.sync==='object'?r.sync:null,em:Date.now()};
+    stravaCache={atividades,somenteLeitura:!sincronizar,gear:Array.isArray(r.gear)?r.gear.filter(g=>g&&typeof g==='object'):[],atualizadoEm:r.atualizadoEm||'',sync:r.sync&&typeof r.sync==='object'?r.sync:null,em:Date.now()};
     stravaFalhaEm=0;return stravaCache;
   }).catch(e=>{stravaFalhaEm=Date.now();throw new Error('Não foi possível carregar os dados do Strava'+(e&&e.message?': '+e.message:'.'))})
-    .finally(()=>{stravaPedido=null});
+    .finally(()=>{stravaPedido=null;stravaPedidoPassivo=false});
   return stravaPedido;
 }
 // E.strava com defaults; não salva sozinho (quem muda algo chama salvar()).
@@ -17432,6 +17476,13 @@ function validarBackup(j){
     if(typeof DocumentosHabitualidade==='undefined')throw new Error('Atualize a página para conferir a habitualidade antes de restaurar.');
     DocumentosHabitualidade.validarEstrutura(d.habitualidade);
   }
+  if(j.esportes?.planilhas!==undefined){
+    if(typeof EsportesPlanilha==='undefined')throw new Error('Atualize a página para conferir as planilhas de treino.');
+    EsportesPlanilha.validarBackup(j.esportes.planilhas);
+  }
+  if(j.esportes?.atividadesManuais!==undefined && (!Array.isArray(j.esportes.atividadesManuais) || j.esportes.atividadesManuais.length)) EsportesAtividades.validarBackup(j.esportes.atividadesManuais);
+  if(j.esportes?.planejados!==undefined) EsportesCalendario.validarBackup(j.esportes.planejados);
+  if(j.esportes?.bicicleta!==undefined) EsportesGuiasPraticos.validarBicicleta(j.esportes.bicicleta);
   if(j.aviao)for(const k of ['aportes','mensalidades','despesas'])
     if(j.aviao[k]!==undefined&&(!Array.isArray(j.aviao[k])||j.aviao[k].some(v=>!v||typeof v!=='object'||Array.isArray(v))))
       throw new Error('Lista inválida: aviao.'+k);

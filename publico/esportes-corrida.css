@@ -1,0 +1,14 @@
+.ec-corrida > .ec-assuntos { margin-bottom:16px }
+.ec-sequencias { margin:12px 0; border:1px solid var(--linha); border-radius:12px; padding:8px 13px; background:var(--card) }
+.ec-sequencias h3 { margin:2px 0 4px; font-size:1rem }
+.ec-sequencias details + details { border-top:1px solid var(--linha) }
+.ec-sequencias summary { padding:10px 0; font-weight:600; cursor:pointer }
+.ec-sequencias p { margin:0 0 8px; line-height:1.45 }
+.ec-sequencias ol { padding-inline-start:24px; margin:0 0 8px }
+.ec-sequencias li { padding:6px 0; clear:both }
+.ec-sequencias li::marker { font-weight:700; color:var(--ec-ink) }
+.ec-sequencias li img { float:inline-start; width:58px; height:45px; object-fit:cover; border-radius:6px; margin-inline-end:9px }
+.ec-sequencias li div { display:flow-root }
+.ec-sequencias li span { display:block; font-size:.84rem; color:var(--suave) }
+.ec-sequencias li p { margin:3px 0 0; font-size:.91rem }
+.ec-sequencias details > button { margin-bottom:10px }

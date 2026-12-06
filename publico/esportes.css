@@ -1,0 +1,121 @@
+/* Central de esportes: superfícies da Central, fotografia editorial e botões rotulados. */
+.esp-pagina{--ec-ink:#111e23;--ec-lima:#d8f784;--ec-tom:#245c4d;min-width:0;max-width:100%;color:var(--tinta)}
+.ec-icone{display:inline-flex;align-items:center;justify-content:center;flex:none}
+.ec-icone svg{display:block;width:1.16em;height:1.16em}
+.ec-hero{position:relative;isolation:isolate;overflow:hidden;border-radius:18px;background:#11242b;color:#fff;margin:0 0 17px}
+.ec-hero-img{position:absolute;inset:0 0 0 auto;width:73%;height:100%;object-fit:cover;object-position:50% 9%;z-index:-2}
+.ec-hero:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(92deg,#102329 9%,rgba(12,31,37,.97) 29%,rgba(14,33,40,.74) 51%,rgba(12,28,33,.06) 83%)}
+.ec-hero-copy{padding:clamp(20px,2.7vw,40px);max-width:min(64%,680px);position:relative}
+.ec-hero-copy small{display:flex;align-items:center;gap:7px;color:var(--ec-lima);font-size:.78rem;font-weight:700;letter-spacing:.03em}
+.ec-hero-copy h1{color:white;margin:8px 0 5px;font:inherit;font-size:clamp(2rem,3.2vw,3.6rem);font-weight:800;line-height:1.04;letter-spacing:-.053em}
+.ec-hero-copy p{margin:0;color:#e2ebe9;font-size:clamp(.85rem,1.2vw,1rem);line-height:1.5}
+.ec-hero-acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:17px}
+.ec-hero-acoes button,.ec-strava,.ec-pill,.esp-opcoes button,.esportes-nav a{display:inline-flex;justify-content:center;align-items:center;gap:7px;font:inherit;font-weight:600;font-size:.85rem;text-decoration:none;cursor:pointer;min-height:40px}
+.ec-hero-acoes button{padding:8px 13px;color:#fff;border:1px solid #829693;border-radius:8px;background:#1b343b}
+.ec-hero-acoes button:first-child{background:var(--ec-lima);color:#16362d;border-color:var(--ec-lima)}
+.ec-modalidades{margin:0 0 18px}
+.ec-modalidades>header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.ec-modalidades h2,.ec-glossario-geral h2{margin:0;font-size:1.14rem;letter-spacing:-.03em}
+.ec-strava{padding:3px 8px;color:var(--tinta);min-height:36px}
+.ec-strava .ec-icone:first-child{color:#c5450d}
+.ec-cartoes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.ec-cartao{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-flow:column;justify-content:space-between;gap:10px;padding:13px 14px;min-height:clamp(100px,10vw,145px);background:#182b31;border:1px solid #273e43;border-radius:12px;color:#fff;text-decoration:none}
+.ec-cartao img{width:100%;height:100%;object-fit:cover;position:absolute;inset:0;z-index:-2}
+.ec-cartao:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,rgba(9,20,23,.93),rgba(9,20,23,.1) 78%)}
+.ec-cartao>.ec-icone{align-self:flex-start;background:#112529cc;border:1px solid #ffffff66;border-radius:8px;color:#effccf;padding:5px;font-size:1.05rem}
+.ec-cartao-nome{display:flex;justify-content:space-between;align-items:center;font-weight:750;font-size:clamp(.95rem,1.55vw,1.35rem);line-height:1.2;letter-spacing:-.035em}
+.ec-cartao-nome>.ec-icone{font-size:.9rem;color:var(--ec-lima)}
+.ec-cartao:hover,.ec-cartao:focus-visible{outline:2px solid var(--leo-accent);outline-offset:2px}
+.esportes-nav,.esp-opcoes,.ec-assuntos{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.esportes-nav{margin:0 0 10px}
+.esportes-nav a,.ec-pill,.esp-opcoes button{color:var(--tinta);border:1px solid var(--linha);background:var(--card);border-radius:8px;padding:6px 10px}
+.esportes-nav [aria-current=page],.esp-opcoes [aria-pressed=true]{background:var(--ec-ink);border-color:var(--ec-ink);color:#fff}
+.esportes-nav [aria-current=page] .ec-icone,.esp-opcoes [aria-pressed=true] .ec-icone{color:var(--ec-lima)}
+.esp-opcoes{gap:5px;margin:0 0 12px;border-bottom:1px solid var(--linha);padding-bottom:12px}
+.esp-opcoes button{font-size:.92rem;padding-inline:14px}
+.esp-conteudo,.ec-guia,.ec-materia{min-width:0}
+.ec-assuntos{gap:5px;margin:0 0 12px}
+.ec-pill{border-radius:20px;min-height:36px;font-weight:500}
+.ec-pill[aria-pressed=true]{background:var(--marca-cl);border-color:var(--leo-accent);font-weight:700}
+.ec-guia .ec-titulo-materia{font-size:1.3rem;margin:12px 0;letter-spacing:-.035em}
+.ec-destaque-tecnico,.ec-praticas,.ec-fotos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ec-praticas,.ec-fotos,.ec-destaque-tecnico+.ec-praticas{margin-top:12px}
+.ec-pratica,.ec-definicoes>div,.ec-fontes,.ec-glossario-geral,.ec-tempo,.ec-fig{border:1px solid var(--linha);border-radius:12px;background:var(--card);min-width:0}
+.ec-pratica{padding:clamp(14px,1.5vw,22px)}
+.ec-pratica h4,.ec-tempo strong{font-size:1.02rem;line-height:1.35;margin:0}
+.ec-pratica p,.ec-tempo p,.ec-definicoes dd{font-size:.93rem;line-height:1.6;margin:6px 0 0}
+.ec-aplicar{padding:8px 12px;border-inline-start:3px solid var(--leo-accent);background:var(--bg);border-radius:0 7px 7px 0;margin-top:12px}
+.ec-aplicar strong,.ec-tipo,.ec-contagem{font-size:.76rem;font-weight:700;color:var(--suave)}
+.ec-aplicar p{margin:2px 0 0}.ec-tipo{display:block;margin-bottom:5px}
+.ec-fig{margin:0;overflow:hidden;align-self:start}
+.ec-materia>.ec-fig{max-width:720px}
+.ec-foto-abrir{display:block;position:relative;width:100%;border:0;padding:0;cursor:zoom-in;background:var(--ec-ink)}
+.ec-foto-abrir img{width:100%;height:auto;display:block}
+.ec-ampliar{position:absolute;inset:auto 9px 9px auto;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;color:white;background:#15242de6}
+.ec-fig figcaption{padding:9px 12px;line-height:1.45;font-size:.84rem;color:var(--tinta)}
+.ec-zoom{width:max-content;max-width:94vw;max-height:94vh;box-sizing:border-box;border:0;border-radius:12px;background:#0f1d22;color:white;padding:12px;overflow:auto}
+.ec-zoom::backdrop{background:#091019db}
+.ec-zoom img{display:block;max-width:100%;max-height:73vh;width:auto;height:auto;object-fit:contain;margin:auto}
+.ec-zoom p{font-size:.92rem;line-height:1.5;margin:9px 2px 0}
+.ec-zoom-fechar{display:flex;align-items:center;gap:5px;margin:0 0 8px auto;border:1px solid #b5c3c4;background:transparent;color:white;border-radius:7px;padding:7px 10px;cursor:pointer}
+.ec-tempo{list-style:none;padding:16px 22px;margin:0}
+.ec-tempo li{border-inline-start:2px solid var(--linha);position:relative;margin-left:5px;padding:3px 0 18px 20px}
+.ec-tempo li:last-child{padding-bottom:3px}
+.ec-tempo li:before{content:"";position:absolute;top:8px;left:-5px;width:8px;height:8px;border-radius:50%;background:var(--leo-accent)}
+.ec-fontes{margin-top:15px;padding:10px 14px}.ec-fontes summary{cursor:pointer;font-weight:600}.ec-fontes li{margin:6px 0}.ec-fontes a{color:var(--tinta);text-decoration:underline}
+.ec-busca{display:flex;gap:8px;align-items:center;border:1px solid var(--linha);border-radius:9px;background:var(--card);padding:0 11px;max-width:600px}
+.ec-busca input{border:0;min-width:0;flex:1;font:inherit;padding:10px 0;color:var(--tinta);background:transparent}
+.ec-contagem{display:block;margin:7px 0}
+.ec-definicoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0}
+.ec-definicoes>div{padding:12px 14px}.ec-definicoes dt{font-weight:700}.ec-modalidade{display:inline-block;color:var(--suave);font-size:.72rem;font-weight:500;margin-left:8px}
+.ec-glossario-geral{padding:14px;margin:0 0 16px}.ec-glossario-geral h2{margin-bottom:10px}
+.ec-glossario-geral .ec-definicoes{max-height:min(52vh,510px);overflow:auto}
+.esp-pagina .eativ-painel>h3{font-size:1.18rem;letter-spacing:-.02em}
+.esp-pagina :is(a,button,input,summary):focus-visible,.ec-zoom button:focus-visible{outline:3px solid var(--azul);outline-offset:2px}
+@media(max-width:720px){
+ .ec-cartoes{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .ec-hero-copy{max-width:78%;padding:18px}.ec-hero-copy h1{font-size:2.1rem}
+ .ec-destaque-tecnico,.ec-praticas,.ec-fotos,.ec-definicoes{grid-template-columns:1fr}
+ .ec-hero-copy p{font-size:.86rem;line-height:1.4}
+ .ec-cartao{min-height:90px;padding:9px 11px}
+ .ec-assuntos{gap:5px}.ec-pill{min-height:40px}
+}
+@media(max-width:470px){
+ .ec-hero-copy{max-width:92%}.ec-hero:before{background:linear-gradient(90deg,#102329ed 0%,#102329c4 55%,#1023291c 100%)}
+ .ec-hero-img{width:100%}.ec-hero-acoes button,.ec-pill,.esp-opcoes button,.esportes-nav a{min-height:41px}
+ .ec-cartoes{gap:7px}.ec-modalidades{margin-bottom:12px}
+ .esp-opcoes button,.esportes-nav a{padding:5px 8px;font-size:.8rem}
+}
+
+/* Catálogo de exercícios e ações acessíveis por nome, inclusive em telas estreitas. */
+.ec-catalogo{min-width:0}
+.ec-cat-cab,.ec-cat-busca{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.ec-cat-cab h2{font-size:1.35rem;margin:0 auto 0 0;letter-spacing:-.035em}
+.ec-cat-botao{display:inline-flex;align-items:center;justify-content:center;gap:6px;font:inherit;font-size:.84rem;font-weight:600;padding:7px 11px;min-height:38px;border-radius:8px;border:1px solid var(--linha);background:var(--card);color:var(--tinta);cursor:pointer}
+.ec-cat-botao:disabled{color:var(--suave);cursor:default}
+.ec-cat-cab .ec-cat-botao:last-child{background:var(--ec-ink);color:#fff;border-color:var(--ec-ink)}
+.ec-cat-busca{margin:12px 0 8px}.ec-cat-busca .ec-busca{flex:1;max-width:430px}
+.ec-cat-aviso{margin:8px 0;font-size:.88rem}.ec-cat-aviso:empty{margin:0}
+.ec-cat-lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
+.ec-cat-item{position:relative;min-width:0;border:1px solid var(--linha);border-radius:12px;background:var(--card);overflow-wrap:anywhere}
+.ec-cat-resumo{display:flex;align-items:center;gap:10px;min-height:52px;list-style:none;cursor:pointer;padding:8px 12px}
+.ec-cat-resumo::-webkit-details-marker{display:none}
+.ec-cat-resumo h3{font:inherit;font-weight:700;font-size:1rem;line-height:1.25;margin:0}
+.ec-cat-resumo img{height:51px;width:76px;object-fit:cover;border-radius:7px;flex:none}
+.ec-cat-resumo>.ec-icone{margin-inline-start:auto}
+.ec-cat-item details[open] .ec-cat-resumo>.ec-icone{transform:rotate(180deg)}
+.ec-cat-item>.ec-cat-botao{margin:0 12px 9px;min-height:32px;border-color:transparent;background:var(--bg);padding:4px 8px}
+.ec-cat-corpo{padding:0 14px 10px;line-height:1.5;font-size:.92rem}
+.ec-cat-corpo p,.ec-cat-corpo ol{margin:4px 0 9px}.ec-cat-corpo ol{padding-left:1.4rem}
+.ec-cat-corpo li+li{margin-top:4px}.ec-cat-corpo h4{margin:9px 0 2px}
+@media(max-width:650px){.ec-cat-lista{grid-template-columns:1fr}.ec-cat-cab h2{width:100%}.ec-cat-botao,.ec-cat-item>.ec-cat-botao{min-height:40px}}
+
+.ec-cat-fonte{font-size:.85rem;color:var(--suave);margin:12px 0 0}
+.ec-cat-fonte a{color:var(--tinta);text-decoration:underline}
+.ec-cat-corpo>.ec-fig{margin:0 0 10px}
+
+.ec-cat-nomes{min-width:0}.ec-cat-nomes small,.eplan-lista td:first-child small{display:block;margin-top:3px;color:var(--suave);font-size:.82rem;font-weight:400}
+.ec-cat-grupo+.ec-cat-grupo{margin-top:20px}.ec-cat-grupo>h3{font-size:1.03rem;margin:12px 0 7px}
+.ec-cat-filtro{max-width:100%;min-height:40px;border-radius:8px;border:1px solid var(--linha);background:var(--card);color:var(--tinta);font:inherit;font-size:.87rem;padding:5px 7px}
+
+.ec-hero-acoes button:focus-visible{outline:2px solid white;outline-offset:3px}

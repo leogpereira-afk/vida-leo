@@ -20,6 +20,11 @@ const LeonardoDesign = (() => {
     viagens: ['#087c81','#7adce0','#194e51','globe'],
     demandas: ['#7051a1','#c7adf1','#423356','check'],
     saude: ['#276e5d','#90d5bb','#294e43','heart'],
+    esportes: ['#21675d','#90d5bb','#294e43','activity'],
+    'esportes-corrida': ['#32558a','#90d5bb','#294e43','activity'],
+    'esportes-mtb': ['#37653f','#90d5bb','#294e43','activity'],
+    'esportes-hyrox': ['#854d23','#90d5bb','#294e43','activity'],
+    'esportes-musculacao': ['#565584','#90d5bb','#294e43','activity'],
     strava: ['#b34c18','#ffb789','#5e3624','activity'],
     estrategia: ['#5464a8','#aebdf4','#333d60','target'],
     fortemais: ['#333333','#d5d5d5','#242424','building'],
@@ -57,7 +62,7 @@ const LeonardoDesign = (() => {
     inicio:'Seu dia em foco','lideranca-palestras':'Treinamentos, palestras e materiais',donboy:'Assistentes e decisões',agenda:'Compromissos e prazos',planilhas:'Dados e consultas',
     rendimentos:'Entradas e resultados',gastos:'Despesas e recorrentes',empresas:'Negócios e planejamento',marketing:'Canais e resultados',
     bancos:'Contas e organização',patrimonio:'Bens e investimentos',caixavgv:'Obras e recebimentos','universo-holding':'Imóveis, avião e empresas','universo-empresas':'Participações em empresas','universo-imoveis':'Carteira imobiliária',aviao:'Voos e operação',
-    viagens:'Roteiros e reservas',demandas:'Próximos passos',saude:'Cuidados e acompanhamento',strava:'Atividades e evolução',
+    viagens:'Roteiros e reservas',demandas:'Próximos passos',saude:'Cuidados e acompanhamento',esportes:'Treinos, locais e modalidades',strava:'Atividades e evolução',
     estrategia:'Objetivos e iniciativas',fortemais:'Obras e ferramentas',oportunidades:'Ideias e possibilidades',
     'metodo-vof':'Visão, organização e foco',documentos:'Arquivos e vencimentos',drive:'Pastas e arquivos',guia:'Planos e referências',config:'Preferências e conexões'
   };

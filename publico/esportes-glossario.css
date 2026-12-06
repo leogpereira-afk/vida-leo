@@ -1,0 +1,9 @@
+.ec-verbete-traducao{display:block;margin-top:2px;color:var(--suave);font-size:.84rem;font-weight:500;line-height:1.4}
+.ec-definicoes [data-movimento] dd{display:grid;grid-template-columns:clamp(82px,23%,150px) minmax(0,1fr);align-items:start;gap:12px}
+.ec-definicoes [data-movimento] dd p{margin:2px 0 0}
+.ec-verbete-tipo{display:block;color:var(--suave);font-size:.78rem;font-weight:600;line-height:1.4}
+.ec-definicoes [data-movimento] .ec-fig{width:100%;min-width:0;border:0;border-radius:8px}
+.ec-definicoes [data-movimento] .ec-foto-abrir img{width:100%;height:auto;aspect-ratio:4/3;object-fit:contain}
+.ec-definicoes [data-movimento] .ec-ampliar{inset:auto 3px 3px auto;width:24px;height:24px;font-size:.78rem}
+.ec-verbete-credito:not([hidden]){display:block;margin-top:8px;color:var(--suave);font-size:.76rem;line-height:1.4}
+.ec-verbete-fonte{display:inline-block;margin-top:6px;font-size:.79rem;line-height:1.4;color:var(--tinta);text-decoration:underline;overflow-wrap:anywhere}
