@@ -4,17 +4,31 @@ import {setup} from './helpers/dom.mjs';
 
 const iniciar=()=>{const a=setup();a.run("E.tratamentos=[];E.peso=[];E.consultas=[];E.gastos=[];E.agenda=[];tela=()=>{};atual='saude'");return a};
 const enviar=a=>a.document.querySelector('.trat-form').onsubmit({preventDefault(){}});
-const principais=a=>[...a.document.querySelector('.trat-form>.rotina-form-campos').querySelectorAll('[name]')].map(i=>i.name);
+const principais=a=>[...a.document.querySelector('.trat-form>.rotina-form-campos').querySelectorAll('[name]')]
+  .filter(i=>!i.closest('[hidden]')).map(i=>i.name);
 
 test('medicamento mostra o essencial e mantém todos os campos opcionais no formulário',()=>{
   const a=iniciar();a.run('editarTratamento()');
-  assert.deepEqual(principais(a),['oque','tipo','status','frequencia']);
-  assert.equal(a.document.querySelectorAll('.trat-form [name]').length,21);
+  const essenciais=['oque','tipo','status','prazoModo','inicio'];
+  assert.deepEqual(principais(a),[...essenciais,'frequencia']);
+  assert.equal(a.document.querySelectorAll('.trat-form [name]').length,23);
   assert.equal(a.document.querySelector('.trat-form [name=oque]').required,true);
   assert.equal(a.document.querySelector('.trat-form-extras').hasAttribute('open'),false);
-  assert.match(a.document.querySelector('.trat-form-extras summary').textContent,/17 campos/);
+  assert.match(a.document.querySelector('.trat-form-extras summary').textContent,/15 campos/);
   assert.ok(a.document.querySelector('[name=frequencia]').closest('.trat-campo-longo'));
   assert.equal(a.document.querySelector('[name=estoqueInicial]').inputMode,'decimal');
+  const modo=a.document.querySelector('[name=prazoModo]');
+  assert.equal(modo.value,'indefinido');
+  for(const [escolha,campos] of [['dias',['prazoDias']],['data',['fim']],['continuo',[]]]){
+    [...modo.options].find(o=>o.value===escolha).selected=true;
+    modo.dispatchEvent(new a.document.defaultView.Event('change',{bubbles:true}));
+    assert.deepEqual(principais(a),[...essenciais,...campos,'frequencia']);
+    for(const nome of ['prazoDias','fim']){
+      const campo=a.document.querySelector('[name='+nome+']');
+      assert.equal(campo.disabled,!campos.includes(nome));
+      assert.equal(campo.required,campos.includes(nome));
+    }
+  }
 });
 
 test('salvar com detalhes recolhidos preserva estoque, horários, observações, vínculos e campos legados',()=>{

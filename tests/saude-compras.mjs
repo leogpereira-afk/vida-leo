@@ -33,6 +33,28 @@ test('compra por data e valor sem unidade preserva a falta de quantidade e a sit
   assert.equal(a.run('E.gastos.length'),0);
 });
 
+test('lista de Tratamentos leva o local da compra à ficha e preserva o mesmo gasto ao corrigir a loja',()=>{
+  const a=ambiente();
+  a.run("tela=()=>{};salvarCompraListaSaude(tCompra,'compra-da-lista',{...dadosCompra,local:'Farmácia do bairro'},false)");
+  const abrir=confirmar=>{
+    a.run('formularioCompraListaSaude(linhasComprasSaude([tCompra])[0],'+confirmar+')');
+    return a.document.querySelector('.compra-saude-form');
+  };
+  const confirmar=abrir(true);
+  assert.equal(confirmar.querySelector('[name=local]').value,'Farmácia do bairro');
+  confirmar.onsubmit({preventDefault(){}});
+  assert.equal(confirmar.querySelector('[role=alert]').textContent,'');
+  const editar=abrir(false);
+  editar.querySelector('[name=local]').value='  Farmácia da praça  ';
+  editar.onsubmit({preventDefault(){}});
+  assert.equal(editar.querySelector('[role=alert]').textContent,'');
+  assert.equal(a.run('tCompra.compras.length'),1);
+  assert.equal(a.run('E.gastos.length'),1);
+  assert.equal(a.run('tCompra.compras[0].local'),'Farmácia da praça');
+  assert.equal(a.run('tCompra.compras[0].valor'),42.5);
+  assert.equal(a.run('tCompra.compras[0].marca'),'Exemplo');
+});
+
 test('completar a quantidade de uma compra sem unidade reaproveita a compra e não redefine uma unidade com movimentos',()=>{
   const a=ambiente();
   a.run("delete tCompra.unidade; delete tCompra.estoqueInicial; tCompra.compras=[{id:'recebido',data:hoje(),valor:20,quantidade:null}]; comprarTratamento(tCompra,tCompra.compras[0]);");
