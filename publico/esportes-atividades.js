@@ -3,7 +3,7 @@ const EsportesAtividades = (() => {
   const modalidades = { corrida: 'Corrida', mtb: 'Mountain Bike', hyrox: 'HYROX', musculacao: 'Musculação' };
   const todas = { ...modalidades, outros: 'Outras atividades' };
   const periodos = { dia: 'Dia', semana: 'Semana', mes: 'Mês', ano: 'Ano' };
-  const permiteTodoHistorico = modalidade => ['corrida', 'mtb', 'musculacao'].includes(modalidade);
+  const permiteTodoHistorico = modalidade => Object.hasOwn(modalidades, modalidade);
   const fmt = (n, casas = 0) => n.toLocaleString('pt-BR', { maximumFractionDigits: casas });
   const numero = v => v == null || typeof v === 'boolean' || String(v).trim() === '' || !Number.isFinite(+v) || +v < 0 ? null : +v;
   const duracao = s => {
@@ -32,13 +32,16 @@ const EsportesAtividades = (() => {
     return { inicio, fim: mover(mover(inicio, unidade, 1), 'dia', -1) };
   }
   function classeStrava(a) {
-    const tipo = String(a.tipo || '').toLowerCase();
+    const tipo = String(a.tipo || '').trim().toLowerCase();
     const nome = String(a.nome || '').toLowerCase();
-    if (/\bhyrox\b/.test(nome)) return 'hyrox';
+    if (['cardio', 'hyrox', 'hybridracing'].includes(tipo) || /\bhyrox\b/.test(nome) || (tipo === 'workout' && /\bcardio\b/.test(nome))) return 'hyrox';
     if (['run', 'trailrun', 'virtualrun'].includes(tipo)) return 'corrida';
     if (['mountainbikeride', 'emountainbikeride', 'ebikeride'].includes(tipo) || (tipo === 'ride' && /\b(mtb|mountain bike)\b/.test(nome))) return 'mtb';
     if (tipo === 'weighttraining') return 'musculacao';
     return 'outros';
+  }
+  function duracaoStrava(modalidade, mov, decorrido) {
+    return modalidade === 'hyrox' ? (decorrido ?? mov) : (mov || decorrido || mov);
   }
   function importar(a) {
     if (!a || !a.id || !diaValido(String(a.inicioLocal || '').slice(0, 10))) return null;
@@ -48,7 +51,7 @@ const EsportesAtividades = (() => {
     return {
       stravaId: String(a.id), data: a.inicioLocal.slice(0, 10), hora: a.inicioLocal.slice(11, 16),
       nome: typeof stravaNomeTreino === 'function' ? stravaNomeTreino(a.nome || a.tipo) : (a.nome || a.tipo),
-      modalidade, detalhes, duracaoSeg: modalidade==='hyrox' ? (decorrido ?? mov) : (mov || decorrido || mov),
+      modalidade, detalhes, movingTime: mov, elapsedTime: decorrido, duracaoSeg: duracaoStrava(modalidade, mov, decorrido),
       distanciaKm: numero(a.distanciaM) == null ? null : a.distanciaM / 1000,
       calorias: numero(a.calorias), fonte: 'Strava'
     };
@@ -69,6 +72,7 @@ const EsportesAtividades = (() => {
         modalidade: m.modalidade, calorias: numero(m.calorias), distanciaKm: numero(m.distanciaKm),
         duracaoSeg: numero(m.duracaoSeg), local:m.local || '', tipoSessao:m.tipoSessao || '', registradoEm:m.registradoEm || '', detalhes:m.detalhes || {}, planejadoId:m.planejadoId || '', fonte: id ? 'Manual + Strava' : 'Manual' };
       if (!s) { livres.push(manual); continue; }
+      s.duracaoSeg=duracaoStrava(manual.modalidade, s.movingTime, s.elapsedTime);
       const unido={...s,...manual,nome:m.nome || s.nome,detalhes:{...s.detalhes,...manual.detalhes},data:s.data};
       for (const k of ['duracaoSeg','calorias','distanciaKm']) {
         unido[k]=m.metricasEditadas?.includes(k) ? manual[k] : (s[k] ?? manual[k]);

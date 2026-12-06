@@ -155,9 +155,7 @@ test('todo o histórico de MTB reúne pedais de vários anos uma vez, inclusive 
   assert.equal(p.querySelector('.eativ-setas').hidden,false);
   assert.ok(p.querySelector('aside'));
   assert.equal(p.querySelector('.eativ-kpis strong').textContent,'1 treino');
-  for(const modalidade of ['','hyrox']){
-    assert.equal(app.run('EsportesAtividades.painel({modalidade:'+JSON.stringify(modalidade)+'})').querySelector('[data-unidade=tudo]'),null);
-  }
+  assert.equal(app.run('EsportesAtividades.painel({})').querySelector('[data-unidade=tudo]'),null);
   app.run('stravaCache.atividades=[]; E.esportes.atividadesManuais=[]');
   botao.click();
   assert.match(p.querySelector('.eativ-kpis').textContent,/0 treinos/);
@@ -210,10 +208,51 @@ test('todo o histórico de musculação preserva sessões distintas e conta uma 
     ['Treino C','Treino B','Treino A']);
 });
 
-test('links diretos de corrida, MTB e musculação abrem todo o histórico com preferências independentes', () => {
+test('todo o histórico de HYROX reúne Cardio, HybridRacing e treinos nomeados uma vez por ID', async () => {
+  const {run}=setup();
+  run(`
+    E.esportes={atividadesManuais:[{id:'manual-hibrido',stravaId:'52',data:'2013-05-12',modalidade:'hyrox'}]};
+    const base={tipo:'Cardio',nome:'Sessão A',inicioLocal:'2013-05-12T08:00:00',calorias:40};
+    const prova={...base,id:'52',tipo:'Workout',nome:'HYROX local',inicioLocal:'2013-05-12T17:00:00',calorias:80};
+    stravaCache={atividades:[
+      {...base,id:'51'},prova,{...prova},
+      {...base,id:'53',tipo:'HybridRacing',nome:'Evento',inicioLocal:'2015-10-04T11:00:00',calorias:100},
+      {...base,id:'54',tipo:'Workout',nome:'Treino HYROX',inicioLocal:'2016-07-13T09:00:00',calorias:60},
+      {...base,id:'55',tipo:'WeightTraining',nome:'Cardio com pesos'},
+      {...base,id:'56',tipo:'Workout',nome:'Cardio',inicioLocal:'2015-11-01T07:00:00'},
+      {...base,id:'57',tipo:'Run',nome:'Cardio na pista'},
+      {...base,id:'58',tipo:'HYROX',nome:'Circuito',inicioLocal:'2016-08-01T07:00:00'}
+    ],em:Date.now()};
+  `);
+  const painel=run('EsportesAtividades.painel({modalidade:"hyrox"})');
+  await Promise.resolve();
+  const historico=painel.querySelector('[data-unidade=tudo]');
+  assert.ok(historico);
+  historico.click();
+  assert.equal(painel.querySelector('.eativ-kpis strong').textContent,'6 treinos');
+  assert.match(painel.querySelector('.eativ-kpis').textContent,/360 kcal/);
+  assert.deepEqual([...painel.querySelectorAll('.eativ-lista .eativ-nome')].map(b=>b.textContent),
+    ['Circuito','Treino HYROX','Cardio','Evento','HYROX local','Sessão A']);
+});
+
+test('HYROX vinculado usa tempo decorrido e preserva a duração editada na Central', () => {
+  const {run}=setup();
+  const duracoes=run(`
+    const strava={id:'61',tipo:'Workout',nome:'Sessão',inicioLocal:'2015-05-11T12:00:00',movingTime:400,elapsedTime:600};
+    const manual={id:'m6',stravaId:'61',data:'2015-05-11',modalidade:'hyrox',duracaoSeg:500};
+    [manual,{...manual,metricasEditadas:['duracaoSeg']}, {...manual,modalidade:'corrida'}]
+      .map(m=>EsportesAtividades.juntar([m],[strava])[0].duracaoSeg);
+  `);
+  assert.deepEqual(Array.from(duracoes),[600,500,400]);
+});
+
+test('links diretos das quatro modalidades abrem todo o histórico com preferências independentes', () => {
   const {ctx,run,document}=setup();
   const selecionado=seletor=>document.querySelector(seletor)?.getAttribute('aria-pressed');
-  for(const [modalidade,periodo] of [['mtb','mes'],['corrida','ano'],['musculacao','dia']]){
+  ctx.location.search='?hyrox=aquecimentos';
+  run('irTela("esportes-hyrox")');
+  assert.equal(selecionado('[data-aba=aquecimentos]'),'true');
+  for(const [modalidade,periodo] of [['mtb','mes'],['corrida','ano'],['musculacao','dia'],['hyrox','semana']]){
     ctx.location.search='?'+modalidade+'=historico';
     const abrir=()=>run('irTela('+JSON.stringify('esportes-'+modalidade)+')');
     abrir();
