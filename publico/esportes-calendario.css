@@ -58,3 +58,70 @@
 @media (pointer: coarse) {
   .eativ-painel .ecl-cal button { min-height: 44px }
 }
+
+.ecl-cal .ec-icone[data-modalidade] {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ecl-cor-icone, var(--suave)) 12%, var(--card));
+  color: var(--ecl-cor-icone, var(--suave));
+}
+.ecl-cal .ec-icone[data-modalidade] svg { width: 80%; height: 80%; stroke-width: 1.9 }
+.ecl-cal [data-modalidade="corrida"] { --ecl-cor-icone: #225da2 }
+.ecl-cal [data-modalidade="mtb"] { --ecl-cor-icone: #146149 }
+.ecl-cal [data-modalidade="hyrox"] { --ecl-cor-icone: #91450c }
+.ecl-cal [data-modalidade="musculacao"] { --ecl-cor-icone: #754493 }
+@media (prefers-color-scheme: dark) {
+  .ecl-cal [data-modalidade="corrida"] { --ecl-cor-icone: #92c9ff }
+  .ecl-cal [data-modalidade="mtb"] { --ecl-cor-icone: #78dcb6 }
+  .ecl-cal [data-modalidade="hyrox"] { --ecl-cor-icone: #ffb97c }
+  .ecl-cal [data-modalidade="musculacao"] { --ecl-cor-icone: #d8b2fa }
+}
+.eativ-painel .ecl-grade button[data-data] {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.ecl-esportes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  max-width: 100%;
+  min-width: 0;
+}
+.ecl-legenda-esportes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 12px;
+  margin-top: 7px;
+}
+.ecl-modalidade-legenda {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--suave);
+  font-size: .76rem;
+  font-weight: 600;
+}
+.ecl-legenda-esportes > .ecl-real {
+  border-radius: 5px;
+  padding: 1px 4px;
+  font-size: .75rem;
+  font-weight: 700;
+}
+@container calendario-treinos (max-width: 640px) {
+  .ecl-esportes { flex-basis: 100% }
+}
+@container calendario-treinos (max-width: 400px) {
+  .ecl-esportes { gap: 1px }
+  .ecl-esportes .ec-icone[data-modalidade] { width: 16px; height: 16px; border-radius: 4px }
+  .ecl-esportes .ec-icone[data-modalidade] svg { width: 15px; height: 15px }
+}

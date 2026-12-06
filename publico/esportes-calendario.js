@@ -1,6 +1,7 @@
 /* O calendário combina treinos realizados, planos com data e os horários da rotina. */
 const EsportesCalendario = (() => {
   const modalidades = {corrida:'Corrida', mtb:'Mountain Bike', hyrox:'HYROX', musculacao:'Musculação'};
+  const nomesRealizados = {...modalidades, outros:'Outras atividades'};
   const nomesDias = ['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
   const dataValida = valor => typeof valor === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(valor)
     && Number.isFinite(+new Date(valor+'T12:00:00')) && dataLocal(new Date(valor+'T12:00:00')) === valor;
@@ -93,8 +94,32 @@ const EsportesCalendario = (() => {
     const b=tag('button',texto,classe); b.type='button'; b.onclick=acao; return b;
   }
   function plural(n,unico,muitos) {return n+' '+(n===1?unico:muitos);}
-  function descricao(r,p) {
-    return [r && plural(r,'realizado','realizados'),p && plural(p,'planejado','planejados')].filter(Boolean).join(' · ');
+  function modalidadesRealizadas(itens) {
+    const praticadas = new Set(itens.map(a => Object.hasOwn(modalidades,a.modalidade) ? a.modalidade : 'outros'));
+    return Object.keys(nomesRealizados).filter(id => praticadas.has(id));
+  }
+  function iconeModalidade(id) {
+    const icone = esportesIcone(id === 'outros' ? 'atividades' : id);
+    icone.dataset.modalidade = id;
+    icone.title = nomesRealizados[id];
+    return icone;
+  }
+  function legendaEsportes(ids, noDia = false) {
+    const grupo = tag('div','','ecl-legenda-esportes');
+    grupo.setAttribute('role','group');
+    grupo.setAttribute('aria-label','Modalidades realizadas');
+    if (noDia) grupo.append(tag('span','Realizados','ecl-real'));
+    for (const id of ids) {
+      const item = tag('span',nomesRealizados[id],'ecl-modalidade-legenda');
+      item.prepend(iconeModalidade(id));
+      grupo.append(item);
+    }
+    return grupo;
+  }
+  function descricao(r,p,esportes = []) {
+    const nomes = esportes.map(id => nomesRealizados[id]).join(', ');
+    const feitos = r && (plural(r,'realizado','realizados') + (nomes ? ' ('+nomes+')' : ''));
+    return [feitos,p && plural(p,'planejado','planejados')].filter(Boolean).join(' · ');
   }
   function contagens(b,r,p) {
     const marcas=tag('span','','ecl-marcas');
@@ -112,6 +137,8 @@ const EsportesCalendario = (() => {
     const mapa=porData(recorte,esporte,itens);
     if(unidade==='dia') {
       const grupo=mapa.get(dia);
+      const praticadas=modalidadesRealizadas(grupo.realizados);
+      if(praticadas.length) sec.append(legendaEsportes(praticadas,true));
       for(const p of grupo.planejados) {
         const linha=tag('div','','ecl-ficha');
         const info=tag('div','');
@@ -147,14 +174,25 @@ const EsportesCalendario = (() => {
       for(const [data,grupo] of mapa) {
         const b=botao(String(Number(data.slice(8))),()=>selecionarDia(data));
         const r=grupo.realizados.length, p=grupo.planejados.length;
-        b.dataset.data=data; b.setAttribute('aria-label',[fmtDataAno(data),descricao(r,p)].filter(Boolean).join(' · '));
+        const praticadas=modalidadesRealizadas(grupo.realizados);
+        b.dataset.data=data; b.setAttribute('aria-label',[fmtDataAno(data),descricao(r,p,praticadas)].filter(Boolean).join(' · '));
         if(data===atual)b.setAttribute('aria-current','date');
-        contagens(b,r,p); grade.append(b);
+        contagens(b,r,p);
+        if(praticadas.length) {
+          const icones=tag('span','','ecl-esportes');
+          for(const id of praticadas) icones.append(iconeModalidade(id));
+          b.append(icones);
+        }
+        grade.append(b);
       }
     }
     const legenda=tag('div','','ecl-legenda');
     legenda.append(tag('span','Realizados','ecl-real'),tag('span','Planejados','ecl-plano'));
     sec.append(grade,legenda);
+    if(unidade!=='ano') {
+      const praticadas=modalidadesRealizadas(itens);
+      if(praticadas.length) sec.append(legendaEsportes(praticadas));
+    }
     return sec;
   }
   return {render, validarBackup};
