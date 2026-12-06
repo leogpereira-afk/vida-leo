@@ -155,6 +155,38 @@ var EsportesGuia = (function () {
     }
     return grade;
   }
+  function dicasGarmin(id) {
+    const dicas = {
+      hyrox: [
+        ['Preparar os blocos', 'Em START → Adicionar → Multiesporte, crie um perfil chamado HYROX. Inclua corrida e cardio na ordem do seu treino. Para simular uma prova, comece pela corrida.','89CDBACD-34A6-40E4-BE62-50BE269E9A64'],
+        ['Trocar de estação', 'Desative as transições se quiser trocar de modalidade com um toque em LAP. Para alternar várias vezes, confira a opção de repetição no perfil e ensaie dois ciclos antes da aula. No fim, pressione STOP e salve.','E03FFCFD-15AD-401E-A15D-715629C6DBF0']
+      ],
+      corrida: [
+        ['Preparar o ritmo de prova', 'Envie um plano PacePro do Garmin Connect ao relógio. Abra a corrida ao ar livre, segure MENU e entre em Treino → Planos do PacePro. Confira as parciais e a altimetria, aceite o plano e pressione START para começar a gravar.','47D0D0FB-F4E5-4217-B223-861518049BBA'],
+        ['Ler o ritmo durante a corrida', 'Na tela PacePro, compare o ritmo da parcial com a meta daquele trecho. Use o saldo de tempo para saber quanto está adiantado ou atrasado no total. Para seguir livre, segure MENU e encerre apenas o PacePro. A corrida continua gravando.','47D0D0FB-F4E5-4217-B223-861518049BBA']
+      ],
+      mtb: [
+        ['Ver a bateria da e-bike no pulso', 'Com a Turbo Levo SL ligada e próxima, procure a bicicleta em Sensores e acessórios no relógio. Se ela for reconhecida como eBike, adicione a bateria à tela do pedal. A autonomia só aparece quando a bicicleta transmite esse dado.','1E3CECCF-0343-431C-95F0-5716E0341C75'],
+        ['Refazer a trilha de volta', 'Durante um pedal gravado com GPS, pare em um ponto seguro e pressione STOP. Em De volta ao início, escolha TracBack. O mapa mostra o caminho já percorrido para você voltar pelos mesmos trechos.','CF774818-0C30-4992-962C-DDA9EA00E8C6']
+      ],
+      musculacao: [
+        ['Separar as séries', 'Abra Força em START e inicie o treino. Faça um movimento por série. A contagem automática aparece a partir da quarta repetição. Ao terminar, toque em LAP para conferir o total.','573EC4B6-D45B-46E7-BE37-FB542CBB4FC1'],
+        ['Registrar carga e descanso', 'No intervalo, ajuste a contagem com UP ou DOWN e informe a carga usada. Pressione LAP ao começar a próxima série. Depois da última, encerre e salve para consultar as séries no histórico.','573EC4B6-D45B-46E7-BE37-FB542CBB4FC1']
+      ]
+    };
+    const sec=elemento('section');
+    sec.append(elemento('h4','','Garmin epix Pro (Gen 2) · 51 mm'));
+    if(id==='hyrox')sec.append(fotografia({src:'./assets/esportes/garmin-hyrox-multiesporte.jpg',
+      alt:'Cartaz de HYROX com configuração multiesporte e troca entre cardio e corrida pelo botão LAP.',legenda:'Cardio e corrida no mesmo treino. Toque no cartaz para ampliar.',largura:2752,altura:1536}));
+    for(const [titulo,orientacao,fonte] of dicas[id]){
+      const detalhe=elemento('details','ec-fontes');
+      const link=elemento('a','','Consultar o manual Garmin');
+      link.href='https://www8.garmin.com/manuals/webhelp/GUID-E5C62F3F-DCE3-4197-8CA5-E419B2A55D12/PT-BR/GUID-'+fonte+'.html';
+      link.target='_blank';link.rel='noopener noreferrer';
+      detalhe.append(elemento('summary','',titulo),elemento('p','',orientacao),link);sec.append(detalhe);
+    }
+    return sec;
+  }
   function guia(id, assuntoInicial='fundamentos') {
     const raiz=elemento('section','ec-guia'),dados=material(id),fotos=EsportesImagens[id];
     const extras = EsportesGuiasPraticos.temas(id);
@@ -187,6 +219,7 @@ var EsportesGuia = (function () {
         painel.append(praticas(dados.equipamentos,{tipo:'tipo',titulo:'nome',texto:'uso',aplicar:'ajuste',rotulo:'Como ajustar ou conferir'}));
       } else if(chave==='glossario')painel.append(glossario([id]));
       else if(chave==='dicas'){
+        painel.append(dicasGarmin(id));
         painel.append(praticas(dados.dicas,{titulo:'situacao',texto:'acao',aplicar:'sinal',rotulo:'O que observar'}));
         if(fotos.galeria?.length){const g=elemento('div','ec-fotos');for(const foto of fotos.galeria)g.append(fotografia(foto));painel.append(g);}
       } else painel.append(esportesManual(id));
