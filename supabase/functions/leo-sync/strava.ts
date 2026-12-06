@@ -820,7 +820,7 @@ function gearParaTela(g: Registro): Registro {
 
 // Traçados só circulam nas fichas abertas; a listagem, o backup e as tabelas de
 // histórico não recebem o GPS. O cache curto fica na memória privada da função.
-const percursos = new Map<string, { versao: unknown; polyline: string | null; ate: number }>();
+const percursos = new Map<string, { versao: unknown; contexto: Registro; polyline: string | null; ate: number }>();
 async function percurso(sb: Banco, corpo: Registro): Promise<Response> {
   const id = texto(corpo.id);
   if (!/^[1-9]\d{0,18}$/.test(id)) return json({ erro: "Atividade inválida." }, 400);
@@ -832,7 +832,7 @@ async function percurso(sb: Banco, corpo: Registro): Promise<Response> {
   if (!conexao) return json({ erro: "Conecte o Strava para consultar o percurso." }, 403);
   const anterior = conexao.atleta && percursos.get(conexao.atleta + ":" + id);
   if (anterior && anterior.ate > Date.now() && anterior.versao === local.atualizado_em) {
-    return json({ polyline: anterior.polyline });
+    return json(corpo.contexto === true ? anterior.contexto : { polyline: anterior.polyline });
   }
   if (!(await travar(sb))) return json({ erro: "O Strava está sincronizando. Tente novamente em instantes." }, 503);
   try {
@@ -850,8 +850,15 @@ async function percurso(sb: Banco, corpo: Registro): Promise<Response> {
       typeof p === "string" && p.length > 0 && p.length <= 512 * 1024 && /^[?-~]+$/.test(p)) ?? null;
     const chave = atleta + ":" + id;
     if (percursos.size >= 32) percursos.delete(percursos.keys().next().value!);
-    percursos.set(chave, { polyline, ate: Date.now() + 4 * 60_000, versao: local.atualizado_em });
-    return json({ polyline });
+    const gps = a.start_latlng;
+    const coordenadas = Array.isArray(gps) && gps.length === 2 && gps.every(Number.isFinite)
+      && Math.abs(gps[0]) <= 90 && Math.abs(gps[1]) <= 180 ? gps : null;
+    const primaria = (a.photos as Registro | undefined)?.primary as Registro | undefined;
+    const urls = primaria?.urls as Registro | undefined;
+    const foto = Object.values(urls || {}).reverse().find(u => typeof u === "string" && /^https:\/\//.test(u)) || null;
+    const contexto = { coordenadas, foto };
+    percursos.set(chave, { contexto, polyline, ate: Date.now() + 4 * 60_000, versao: local.atualizado_em });
+    return json(corpo.contexto === true ? contexto : { polyline });
   } catch (e) {
     if (!(e instanceof ErroStrava)) throw e;
     if (e.status === 404) return json({ polyline: null });

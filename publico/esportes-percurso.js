@@ -212,7 +212,7 @@ const EsportesPercurso = (() => {
     return false;
   }
 
-  async function carregarFotos(host,treino,pontos) {
+  async function carregarFotos(host,treino,pontos,referencia) {
     const inicio=Date.parse(treino.data+'T'+treino.hora+':00Z');
     const fim=inicio+1000*(treino.elapsedTime||treino.duracaoSeg||0)+59999;
     if(!host.isConnected||!Number.isFinite(inicio))return;
@@ -232,7 +232,15 @@ const EsportesPercurso = (() => {
           const local=String(meta?.time||'').match(/^(\d{4})[:-](\d{2})[:-](\d{2})[ T](\d{2}:\d{2}:\d{2})/);
           if(!local)continue;
           const hora=Date.parse(local[1]+'-'+local[2]+'-'+local[3]+'T'+local[4]+'Z');
-          if(!(hora>=inicio && hora<=fim) || !pertoDaRota(meta.location,pontos))continue;
+          if(!(hora>=inicio && hora<=fim) || (pontos && !pertoDaRota(meta.location,pontos)))continue;
+          const gps=meta.location;
+          const temGps=Number.isFinite(gps?.latitude) && Number.isFinite(gps.longitude) && Math.abs(gps.latitude)<=90 && Math.abs(gps.longitude)<=180;
+          if(referencia && temGps) {
+            const [lat,lon]=referencia;
+            const rad=Math.PI/180;
+            const senos=Math.sin((lat-gps.latitude)*rad/2)**2+Math.cos(lat*rad)*Math.cos(gps.latitude*rad)*Math.sin((lon-gps.longitude)*rad/2)**2;
+            if(senos>Math.sin(150/12742000)**2)continue;
+          }
           const link=document.createElement('a');
           link.href='https://drive.google.com/open?id='+encodeURIComponent(f.id);
           link.target='_blank'; link.rel='noopener noreferrer';link.textContent=f.name||'Foto do treino';
@@ -240,17 +248,51 @@ const EsportesPercurso = (() => {
             const img=document.createElement('img');img.alt='';img.loading='lazy';img.src=f.thumbnailLink;
             img.onerror=()=>img.remove();link.prepend(img);
           }
-          lista.append(link);
+          const item=document.createElement('div');
+          item.append(link);
+          if(!pontos && temGps)item.append(linkLocal([gps.latitude,gps.longitude],'Local da foto'));
+          lista.append(item);
         }
         if(!pagina.nextPageToken)break;
         params.set('pageToken',pagina.nextPageToken);
       } while(host.isConnected);
-      host.textContent=lista.childElementCount?'Fotos do treino':'Nenhuma foto do Drive com horário e GPS correspondentes.';
+      host.textContent=lista.childElementCount?(pontos?'Fotos do treino':'Fotos do Drive no horário do treino'):(pontos?'Nenhuma foto do Drive com horário e GPS correspondentes.':'Nenhuma foto correspondente no Drive.');
       if(lista.childElementCount)host.append(lista);
     } catch {
-      if(host.isConnected){host.textContent='Fotos do Drive indisponíveis. ';host.append(botao('Tentar novamente',()=>carregarFotos(host,treino,pontos)));}
+      if(host.isConnected){host.textContent='Fotos do Drive indisponíveis. ';host.append(botao('Tentar novamente',()=>carregarFotos(host,treino,pontos,referencia)));}
     }
   }
 
-  return {montar};
+  function linkLocal(gps,rotulo) {
+    const link=document.createElement('a');
+    link.href='https://www.google.com/maps/search/?api=1&query='+gps.join(',');
+    link.textContent=rotulo;link.target='_blank';link.rel='noopener noreferrer';
+    return link;
+  }
+
+  async function mostrarHyrox(host,treino) {
+    let gps;
+    try {
+      const info=await apiSync('POST',{acao:'stravaPercurso',id:treino.stravaId,contexto:true});
+      if(!host.isConnected)return;
+      gps=info.coordenadas;
+      if(gps)host.append(linkLocal(gps,'Ver local registrado pelo Strava no mapa'));
+      if(info.foto) {
+        const img=document.createElement('img');img.src=info.foto;img.alt='Foto do treino no Strava';
+        img.style.cssText='display:block;max-width:100%;max-height:220px;border-radius:8px';
+        host.append(img);
+      }
+      if(!gps && !treino.local)host.append(document.createTextNode('Local do treino indisponível no Strava.'));
+    } catch {
+      if(!host.isConnected)return;
+      host.append(document.createTextNode('Não foi possível consultar o local e a foto no Strava. '),
+        botao('Tentar novamente',()=>{host.replaceChildren();mostrarHyrox(host,treino);}));
+    }
+    if(treino.hora) {
+      const fotos=document.createElement('div');host.append(fotos);
+      await carregarFotos(fotos,treino,null,gps);
+    }
+  }
+
+  return {montar,mostrarHyrox};
 })();

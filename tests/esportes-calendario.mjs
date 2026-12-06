@@ -221,6 +221,7 @@ async function abrirMesComPercursos(hostname='central-teste.github.io') {
   const pedidos=[];
   ctx.googleFetch=async()=>({json:async()=>({files:[]})});
   ctx.apiSync=(metodo,corpo)=>new Promise(resolve=>{
+    if(corpo.contexto){assert.equal(corpo.id,'304');resolve({coordenadas:[1,2],foto:null});return;}
     pedidos.push({metodo,acao:corpo.acao,id:corpo.id,responder:polyline=>resolve({polyline})});
   });
   run(`
@@ -249,9 +250,11 @@ async function abrirMesComPercursos(hostname='central-teste.github.io') {
 }
 
 test('a ficha consulta o percurso apenas de corrida ou pedal vinculados e só desenha o GPS disponível', async()=>{
-  const {pedidos,abrirEsporte,botaoFicha,figura,fechar,conferirMes}=await abrirMesComPercursos();
+  const {pedidos,abrirEsporte,botaoFicha,figura,fechar,conferirMes,janela}=await abrirMesComPercursos();
   for(const esporte of ['musculacao','hyrox']) {
     abrirEsporte(esporte);
+    await aguardarFicha();
+    if(esporte==='hyrox')assert.match(janela().textContent,/local registrado pelo Strava/);
     assert.equal(figura(),null);
     fechar();
   }

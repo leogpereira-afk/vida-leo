@@ -88,3 +88,15 @@ test('mapa ampliado, GPX e fotos com horário e localização do treino',async()
   assert.match(xml,/<trkpt lat="0.00000" lon="0.01000"/);
   assert.equal((xml.match(/<trkpt /g)||[]).length,3);
 });
+
+test('HYROX sem GPS recupera fotos do horário e identifica a localização da própria foto',async()=>{
+  const {document}=parseHTML('<html><body><section></section></body></html>');
+  const host=document.querySelector('section');
+  const foto={id:'1',name:'Treino',imageMediaMetadata:{time:'2024:05:02 10:15:00',location:{latitude:1,longitude:2}}};
+  const ctx={document,URLSearchParams,apiSync:async()=>({coordenadas:null,foto:null}),googleFetch:async()=>({json:async()=>({files:[foto]})})};
+  const api=vm.runInNewContext(fonte+'\nEsportesPercurso',ctx);
+  await api.mostrarHyrox(host,{data:'2024-05-02',hora:'10:00',duracaoSeg:1800});
+  assert.match(host.textContent,/Fotos do Drive no horário do treino/);
+  assert.match(host.textContent,/Local da foto/);
+  assert.match(host.querySelector('a:last-child').href,/1,2/);
+});

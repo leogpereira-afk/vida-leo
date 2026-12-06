@@ -185,6 +185,19 @@ const EsportesAtividades = (() => {
         corpo.append(medidas.childElementCount ? medidas : no('p','','Sem medidas registradas para este treino.'));
         if (stravaIdOk(a.stravaId)) {
           if (naNuvem() && (a.modalidade === 'corrida' || a.modalidade === 'mtb')) adicionarPercurso(corpo,a);
+          if (naNuvem() && a.modalidade === 'hyrox') {
+            const midia=no('div','ecl-hyrox-local');
+            if (!a.local && a.hora) {
+              const dia=new Date(a.data+'T12:00:00').getDay();
+              const minutos=hora=>Number(hora.slice(0,2))*60+Number(hora.slice(3,5));
+              const locais=new Set((E.esportesHorarios || []).filter(h=>h.modalidade==='hyrox' && h.dia===dia &&
+                Math.abs(minutos(h.hora)-minutos(a.hora))<=15).map(h=>h.localId));
+              const previsto=locais.size===1 && (E.esportesLocais || []).find(l=>locais.has(l.id));
+              if(previsto)corpo.append(no('p','','Local previsto na rotina: '+previsto.nome));
+            }
+            corpo.append(midia);
+            Promise.resolve().then(()=>{if(midia.isConnected)EsportesPercurso.mostrarHyrox(midia,a);});
+          }
           const abrirStrava = stravaBtnVer(a.stravaId,'Abrir no Strava');
           abrirStrava.classList.add('ec-strava');
           abrirStrava.prepend(esportesIcone('strava'));
