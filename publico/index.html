@@ -12397,8 +12397,12 @@ function painelDocsPJ(cx,empresaNome){
   if(!n)grade.appendChild(el('<p class="empresa-nota">Nenhum documento cadastrado'+(empresaNome?' nesta empresa':' nas empresas')+'. Eles são cadastrados na ficha da empresa.</p>'));
 }
 
+function atalhoEmpresasEstrategia(){
+  return el('<a class="btn mini" href="./estrategia/#grupo/resumo/semana">Empresas &amp; Estratégia</a>');
+}
+
 async function vBancos(m){
-  m.classList.add('workspace-layout','bancos-layout');const topo=cab('Gestão','Contas bancárias, contabilidade, seguros e referências em um só lugar.');topo.appendChild(acao('+ Nova conta',()=>bancoModal()));m.appendChild(topo);
+  m.classList.add('workspace-layout','bancos-layout');const topo=cab('Gestão','Contas bancárias, contabilidade, seguros e referências em um só lugar.');topo.append(atalhoEmpresasEstrategia(),acao('+ Nova conta',()=>bancoModal(),'ghost'));m.appendChild(topo);
   const busca=el('<div class="bancos-filtros"><label>Buscar conta<input type="search" aria-label="Buscar conta" placeholder="Banco, titular, agência, conta ou PIX"></label><div class="bancos-escopo"></div></div>');
   busca.querySelector('label').firstChild.textContent='';busca.querySelector('label').classList.add('bancos-busca-topo');topo.insertBefore(busca.querySelector('label'),topo.lastElementChild);
   const input=topo.querySelector('input');input.value=filtro.bancoBusca||'';
@@ -12990,7 +12994,7 @@ function empresaSelecionar(id){
 }
 function vEmpresas(m){
   m.classList.add('workspace-layout','empresas-layout');
-  const topo=cab('Empresas','Estratégia, lideranças e decisões de alta gestão.');topo.appendChild(acao('+ Nova empresa',()=>empresaModalFicha()));m.appendChild(topo);
+  const topo=cab('Empresas','Estratégia, lideranças e decisões de alta gestão.');topo.append(atalhoEmpresasEstrategia(),acao('+ Nova empresa',()=>empresaModalFicha(),'ghost'));m.appendChild(topo);
   // A rota antiga permanece válida para favoritos, busca e eventos da agenda.
   if(atual==='estrategia'){filtro.empresaAba='planejamento';if(filtro.estrEmpresaId)filtro.empresaId=filtro.estrEmpresaId;if(migrarPlanejamento(E))salvar()}
   const todas=empresaLista(''),lista=empresaLista(filtro.empresaBusca||''),emp=todas.find(e=>e.id===filtro.empresaId)||todas[0];
