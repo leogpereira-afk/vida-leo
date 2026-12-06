@@ -90,7 +90,7 @@ test('semana e mês identificam os esportes realizados de cada dia e respeitam o
     ],em:Date.now()};
     irTela('esportes');
   `);
-  const esportes=b=>[...b.querySelectorAll('.ecl-esportes .ec-icone[data-modalidade]')]
+  const esportes=b=>[...b.closest('.ecl-celula').querySelectorAll('.ecl-esportes .ec-icone[data-modalidade]')]
     .map(icone=>{
       assert.ok(icone.querySelector('svg'), 'cada modalidade precisa de um pictograma visível');
       return icone.dataset.modalidade;
@@ -124,4 +124,76 @@ test('semana e mês identificam os esportes realizados de cada dia e respeitam o
   assert.equal(modalidadesDoDia.querySelectorAll('[data-modalidade]').length,1);
   assert.ok(modalidadesDoDia.querySelector('[data-modalidade="corrida"] svg'));
   assert.match(modalidadesDoDia.textContent,/Corrida/);
+});
+
+test('o ícone abre os dados do próprio treino e mantém o mês e o filtro ao fechar a ficha', () => {
+  const {document,run}=abrir();
+  const dia=run(`
+    const ref=new Date();
+    const diaFicha=dataLocal(new Date(ref.getFullYear(),ref.getMonth()-1,12));
+    E.esportes={atividadesManuais:[
+      {id:'vinculada',stravaId:'200',data:diaFicha,modalidade:'corrida',nome:'Corrida leve'},
+      {id:'tiros',data:diaFicha,modalidade:'corrida',nome:'Tiros na pista',duracaoSeg:1800,calorias:0}
+    ]};
+    stravaCache={atividades:[
+      {id:'200',tipo:'Run',nome:'Corrida importada',inicioLocal:diaFicha+'T06:00:00',
+        movingTime:2700,distanciaM:7250,calorias:380},
+      {id:'201',tipo:'Ride',nome:'Pedal da tarde',inicioLocal:diaFicha+'T16:15:00',
+        movingTime:3600,distanciaM:21750,calorias:510}
+    ],em:Date.now()};
+    irTela('esportes');diaFicha;`);
+  const mes=document.querySelector('[data-unidade=mes]');
+  mes.click();
+  document.querySelector('[aria-label="Período anterior"]').click();
+  const periodo=document.querySelector('.eativ-range').textContent;
+  const data=()=>document.querySelector('.ecl-grade button[data-data="'+dia+'"]');
+  const icone=modalidade=>data().closest('.ecl-celula').querySelector('.ecl-esportes [data-modalidade="'+modalidade+'"] svg');
+  const janela=()=>document.querySelector('#modais [role=dialog]');
+  const metricas=()=>Object.fromEntries([...janela().querySelectorAll('.ecl-detalhes-metricas dt')]
+    .map(dt=>[dt.textContent,dt.nextElementSibling.textContent]));
+  function conferirMes() {
+    assert.equal(mes.getAttribute('aria-pressed'),'true');
+    assert.equal(document.querySelector('.eativ-range').textContent,periodo);
+    assert.ok(data());
+  }
+  const pedal=icone('mtb').closest('button');
+  assert.ok(pedal && !data().contains(pedal),'o ícone tem um botão independente do botão do dia');
+  icone('mtb').dispatchEvent(new document.defaultView.Event('click',{bubbles:true}));
+  assert.ok(janela());
+  assert.match(janela().textContent,/Pedal da tarde/);
+  assert.doesNotMatch(janela().textContent,/Tiros na pista|Corrida leve/);
+  assert.equal(janela().querySelector('.ecl-escolha-treinos'),null);
+  assert.match(metricas()['Duração'],/1 h/);
+  assert.equal(metricas().Calorias,'510 kcal');
+  assert.equal(metricas()['Distância'],'21,75 km');
+  conferirMes();
+  janela().querySelector('.fechar').click();
+  assert.equal(janela(),null);
+
+  const filtro=document.querySelector('[aria-label="Filtrar modalidade"]');
+  filtro.querySelector('[value=corrida]').selected=true;
+  filtro.onchange();
+  const corrida=icone('corrida').closest('button');
+  corrida.click();
+  const escolhas=[...janela().querySelectorAll('.ecl-escolha-treinos button')];
+  assert.equal(escolhas.length,2,'a corrida vinculada ao Strava conta uma vez');
+  assert.ok(escolhas.some(b=>b.textContent.includes('Corrida leve')));
+  escolhas.find(b=>b.textContent.includes('Tiros na pista')).click();
+  assert.match(janela().textContent,/Tiros na pista/);
+  assert.match(metricas()['Duração'],/30 min/);
+  assert.equal(metricas().Calorias,'0 kcal');
+  assert.equal(metricas()['Distância'],undefined);
+  [...janela().querySelectorAll('button')].find(b=>b.textContent==='Voltar aos treinos').click();
+  const vinculada=[...janela().querySelectorAll('.ecl-escolha-treinos button')].find(b=>b.textContent.includes('Corrida leve'));
+  assert.match(vinculada.textContent,/06:00/);
+  vinculada.click();
+  assert.match(janela().textContent,/Corrida leve/);
+  assert.equal(metricas()['Distância'],'7,25 km');
+  assert.equal(metricas().Calorias,'380 kcal');
+  janela().querySelector('.fechar').click();
+  assert.equal(janela(),null);
+  conferirMes();
+  assert.equal(filtro.value,'corrida');
+  assert.equal(icone('mtb'),null);
+  assert.equal(data().querySelector('.ecl-real').textContent,'2');
 });

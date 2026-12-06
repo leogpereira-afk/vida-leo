@@ -94,8 +94,11 @@ const EsportesCalendario = (() => {
     const b=tag('button',texto,classe); b.type='button'; b.onclick=acao; return b;
   }
   function plural(n,unico,muitos) {return n+' '+(n===1?unico:muitos);}
+  function modalidadeDoTreino(a) {
+    return Object.hasOwn(modalidades,a.modalidade) ? a.modalidade : 'outros';
+  }
   function modalidadesRealizadas(itens) {
-    const praticadas = new Set(itens.map(a => Object.hasOwn(modalidades,a.modalidade) ? a.modalidade : 'outros'));
+    const praticadas = new Set(itens.map(modalidadeDoTreino));
     return Object.keys(nomesRealizados).filter(id => praticadas.has(id));
   }
   function iconeModalidade(id) {
@@ -104,12 +107,29 @@ const EsportesCalendario = (() => {
     icone.title = nomesRealizados[id];
     return icone;
   }
-  function legendaEsportes(ids, noDia = false) {
+  function botaoTreinos(id, realizados, abrirTreinos, comNome = false) {
+    const treinos = realizados.filter(a => modalidadeDoTreino(a) === id);
+    const nome = nomesRealizados[id];
+    const b = botao(comNome ? nome : '', () => abrirTreinos(treinos,b),
+      comNome ? 'ecl-modalidade-legenda' : 'ecl-abrir-treino');
+    const rotulo = (treinos.length === 1 ? 'Ver treino de ' : 'Ver '+treinos.length+' treinos de ')
+      + nome+' em '+fmtDataAno(treinos[0].data);
+    b.setAttribute('aria-label',rotulo);
+    b.setAttribute('aria-haspopup','dialog');
+    b.title = rotulo;
+    b.prepend(iconeModalidade(id));
+    return b;
+  }
+  function legendaEsportes(ids, realizados, abrirTreinos) {
     const grupo = tag('div','','ecl-legenda-esportes');
     grupo.setAttribute('role','group');
     grupo.setAttribute('aria-label','Modalidades realizadas');
-    if (noDia) grupo.append(tag('span','Realizados','ecl-real'));
+    if (realizados) grupo.append(tag('span','Realizados','ecl-real'));
     for (const id of ids) {
+      if (realizados) {
+        grupo.append(botaoTreinos(id,realizados,abrirTreinos,true));
+        continue;
+      }
       const item = tag('span',nomesRealizados[id],'ecl-modalidade-legenda');
       item.prepend(iconeModalidade(id));
       grupo.append(item);
@@ -129,7 +149,7 @@ const EsportesCalendario = (() => {
     b.append(marcas);
   }
 
-  function render({dia,unidade,recorte,esporte,itens,selecionarDia,abrirRegistro}) {
+  function render({dia,unidade,recorte,esporte,itens,selecionarDia,abrirRegistro,abrirTreinos}) {
     const sec=tag('section','','ecl-cal'); sec.setAttribute('aria-label','Calendário de treinos');
     const cab=tag('div','','ecl-cab'); cab.append(tag('h4','Calendário de treinos'));
     cab.append(botao('Planejar treino',()=>editarPlano(dia,esporte,null,selecionarDia),'ecl-planejar'));
@@ -138,7 +158,7 @@ const EsportesCalendario = (() => {
     if(unidade==='dia') {
       const grupo=mapa.get(dia);
       const praticadas=modalidadesRealizadas(grupo.realizados);
-      if(praticadas.length) sec.append(legendaEsportes(praticadas,true));
+      if(praticadas.length) sec.append(legendaEsportes(praticadas,grupo.realizados,abrirTreinos));
       for(const p of grupo.planejados) {
         const linha=tag('div','','ecl-ficha');
         const info=tag('div','');
@@ -172,18 +192,20 @@ const EsportesCalendario = (() => {
       for(let i=0;i<espaco;i++)grade.append(tag('span',''));
       const atual=hoje();
       for(const [data,grupo] of mapa) {
-        const b=botao(String(Number(data.slice(8))),()=>selecionarDia(data));
+        const celula=tag('div','','ecl-celula');
+        const b=botao(String(Number(data.slice(8))),()=>selecionarDia(data),'ecl-data');
         const r=grupo.realizados.length, p=grupo.planejados.length;
         const praticadas=modalidadesRealizadas(grupo.realizados);
         b.dataset.data=data; b.setAttribute('aria-label',[fmtDataAno(data),descricao(r,p,praticadas)].filter(Boolean).join(' · '));
         if(data===atual)b.setAttribute('aria-current','date');
         contagens(b,r,p);
+        celula.append(b);
         if(praticadas.length) {
           const icones=tag('span','','ecl-esportes');
-          for(const id of praticadas) icones.append(iconeModalidade(id));
-          b.append(icones);
+          for(const id of praticadas) icones.append(botaoTreinos(id,grupo.realizados,abrirTreinos));
+          celula.append(icones);
         }
-        grade.append(b);
+        grade.append(celula);
       }
     }
     const legenda=tag('div','','ecl-legenda');

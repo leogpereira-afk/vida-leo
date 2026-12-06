@@ -117,6 +117,57 @@ const EsportesAtividades = (() => {
     const b = no('button', classe || 'eativ-botao', texto);
     b.type = 'button'; b.onclick = acao; return b;
   }
+  function abrirTreinos(treinos, acionador) {
+    if (!treinos.length) return;
+    const primeiro = treinos[0], modalidade = todas[primeiro.modalidade] || todas.outros;
+    const varios = treinos.length > 1;
+    const contexto = modalidade + ' · ' + fmtDataAno(primeiro.data);
+    // O modal devolve o foco ao controle ativo, inclusive após um toque no Safari.
+    acionador.focus({preventScroll:true});
+    abrirModal(varios ? 'Treinos do dia' : 'Detalhes do treino', esc(contexto), corpo => {
+      corpo.classList.add('ecl-treinos-modal');
+      function escolher(anterior) {
+        const lista = no('ol','ecl-escolha-treinos');
+        for (const a of treinos) {
+          const item = no('li');
+          const rotulo = [a.nome || modalidade, a.hora, a.duracaoSeg != null ? duracao(a.duracaoSeg) : ''].filter(Boolean);
+          const b = botao(rotulo.join(' · '), () => mostrar(a), 'btn ghost');
+          item.append(b); lista.append(item);
+        }
+        corpo.replaceChildren(lista);
+        if (anterior) lista.children[treinos.indexOf(anterior)].querySelector('button').focus();
+      }
+      function mostrar(a) {
+        const nome = no('h4','',a.nome || modalidade);
+        nome.tabIndex = -1;
+        corpo.replaceChildren(nome);
+        const contextoTreino = [a.hora, a.local].filter(Boolean).join(' · ');
+        if (contextoTreino) corpo.append(no('p','',contextoTreino));
+        const medidas = no('dl','ecl-detalhes-metricas');
+        function medida(titulo, valor) {
+          const par = no('div');
+          par.append(no('dt','',titulo), no('dd','',valor));
+          medidas.append(par);
+        }
+        if (a.duracaoSeg != null) {
+          const segundos = Math.round(a.duracaoSeg), resto = segundos % 60;
+          const tempo = segundos >= 60 && resto ? duracao(segundos - resto) + ' ' + resto + ' s' : duracao(segundos);
+          medida('Duração', tempo);
+        }
+        if (a.calorias != null) medida('Calorias', fmt(a.calorias) + ' kcal');
+        if (a.distanciaKm != null) {
+          const km = a.distanciaKm;
+          medida('Distância', km > 0 && km < 1 ? fmt(km * 1000,1) + ' m' : fmt(km,2) + ' km');
+        }
+        corpo.append(medidas.childElementCount ? medidas : no('p','','Sem medidas registradas para este treino.'));
+        if (varios) {
+          corpo.append(botao('Voltar aos treinos', () => escolher(a), 'btn ghost'));
+          nome.focus();
+        }
+      }
+      if (varios) escolher(); else mostrar(primeiro);
+    }, null, {recarregar:false});
+  }
   function opcoes(s, op, selecionada) {
     s.replaceChildren();
     for (const [id, nome] of op) {
@@ -385,7 +436,7 @@ const EsportesAtividades = (() => {
         kpis.append(k);
       }
       corpo.replaceChildren(kpis);
-      if (calendario && recorte) corpo.append(calendario({dia,unidade,recorte,esporte,itens:r.itens,atualizar:render,
+      if (calendario && recorte) corpo.append(calendario({dia,unidade,recorte,esporte,itens:r.itens,atualizar:render,abrirTreinos,
         abrirRegistro:op=>abrirEditor(op),selecionarDia:(data,novaUnidade='dia')=>{dia=data;selecionarPeriodo(novaUnidade);}}));
       const comparacao=EsportesSessaoHistorico.comparacoes(esporte,todasAtividades);
       if(comparacao)corpo.append(comparacao);

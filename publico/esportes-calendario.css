@@ -3,8 +3,7 @@
 .ecl-cab h4{font-size:1rem}.ecl-cab button{min-height:36px}
 .ecl-grade{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px}
 .ecl-dia-semana{text-align:center;font-size:.72rem;color:var(--suave)}
-.ecl-grade button{display:grid;align-content:start;justify-items:center;gap:3px;padding:5px 1px;min-width:0;min-height:44px;font-variant-numeric:tabular-nums}
-.ecl-grade button[aria-current=date]{outline:2px solid var(--leo-accent);outline-offset:-2px;font-weight:750}
+.ecl-meses button{display:grid;align-content:start;justify-items:center;gap:3px;padding:5px 1px;min-width:0;min-height:44px;font-variant-numeric:tabular-nums}
 .ecl-meses{grid-template-columns:repeat(6,minmax(0,1fr))}.ecl-meses button{text-transform:capitalize}
 .ecl-marcas,.ecl-legenda{display:flex;justify-content:center;gap:3px}.ecl-marcas span,.ecl-legenda span{border-radius:5px;padding:1px 4px;font-size:.68rem;font-weight:700}
 .ecl-real{background:#e0f3e8;color:#175338}.ecl-plano{color:#30416b;background:#eaf0ff;border:1px dashed #677dab}
@@ -29,15 +28,12 @@
 .eativ-painel .ecl-cab h4 { line-height: 1.25 }
 .eativ-painel .ecl-grade { margin-top: 7px }
 .eativ-painel .ecl-dia-semana { font-weight: 600 }
-.eativ-painel .ecl-grade button {
+.eativ-painel .ecl-meses button {
   align-content: center;
   padding: 3px 1px;
   line-height: 1.2;
 }
 .eativ-painel .ecl-marcas:empty { display: none }
-.eativ-painel .ecl-grade button[aria-current="date"] {
-  background: color-mix(in srgb, var(--leo-accent) 7%, var(--card));
-}
 .eativ-painel .ecl-grade button:focus-visible {
   outline: 2px solid var(--leo-accent);
   outline-offset: 1px;
@@ -47,7 +43,7 @@
   .eativ-painel .ecl-cab h4 { grid-area: 1 / 1 }
   .eativ-painel .ecl-legenda { grid-area: 1 / 2; margin: 0 4px 0 0 }
   .eativ-painel .ecl-planejar { grid-area: 1 / 3 }
-  .eativ-painel .ecl-grade button {
+  .eativ-painel .ecl-meses button {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -56,7 +52,7 @@
   }
 }
 @media (pointer: coarse) {
-  .eativ-painel .ecl-cal button { min-height: 44px }
+  .eativ-painel .ecl-cal :is(.ecl-meses button,.ecl-celula,.ecl-cab button,.ecl-ficha button,button.ecl-modalidade-legenda) { min-height: 44px }
 }
 
 .ecl-cal .ec-icone[data-modalidade] {
@@ -79,13 +75,51 @@
   .ecl-cal [data-modalidade="hyrox"] { --ecl-cor-icone: #ffb97c }
   .ecl-cal [data-modalidade="musculacao"] { --ecl-cor-icone: #d8b2fa }
 }
-.eativ-painel .ecl-grade button[data-data] {
+.ecl-celula {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-wrap: wrap;
   align-content: center;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  min-height: 38px;
+  min-width: 0;
+  padding: 2px 1px;
+  gap: 2px;
+  border: 1px solid var(--linha);
+  border-radius: 8px;
+  background: var(--card);
+}
+.ecl-celula:has(.ecl-data[aria-current="date"]) {
+  box-shadow: inset 0 0 0 2px var(--leo-accent);
+  background: color-mix(in srgb, var(--leo-accent) 7%, var(--card));
+}
+.eativ-painel .ecl-data {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+/* A área livre da célula pertence à data; os botões de treino ficam acima. */
+.ecl-data::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 7px;
+}
+.ecl-data[aria-current="date"] { font-weight: 750 }
+.eativ-painel .ecl-grade .ecl-data:focus-visible { outline: none }
+.ecl-data:focus-visible::after {
+  outline: 2px solid var(--leo-accent);
+  outline-offset: -2px;
 }
 .ecl-esportes {
   display: flex;
@@ -96,9 +130,25 @@
   max-width: 100%;
   min-width: 0;
 }
+.eativ-painel .ecl-abrir-treino {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+}
+.ecl-abrir-treino:hover .ec-icone,
+.ecl-abrir-treino:focus-visible .ec-icone { box-shadow: inset 0 0 0 1px currentColor }
 .ecl-esportes .ec-icone[data-modalidade] {
   display: flex;
-  width: 26px;
+  width: min(26px, 100%);
   height: auto;
   aspect-ratio: 1;
 }
@@ -122,6 +172,7 @@
   font-size: .76rem;
   font-weight: 600;
 }
+.eativ-painel button.ecl-modalidade-legenda { padding: 3px 7px; font-size: .8rem }
 .ecl-legenda-esportes > .ecl-real {
   border-radius: 5px;
   padding: 1px 4px;
@@ -130,14 +181,55 @@
 }
 @container calendario-treinos (max-width: 640px) {
   .ecl-esportes { flex-basis: 100%; gap: 1px }
-  .eativ-painel .ecl-grade button[data-data] { gap: 1px 2px; padding: 2px 0 }
+  .ecl-celula { min-height: 44px; gap: 1px; padding: 2px 0 }
   /* Duas modalidades dividem a linha. Uma modalidade usa o tamanho cheio. */
-  .ecl-esportes .ec-icone[data-modalidade]:not(:only-child) {
-    width: min(26px, calc((100% - 1px) / 2));
+  .ecl-esportes .ecl-abrir-treino:not(:only-child) {
+    width: min(30px, calc((100% - 1px) / 2));
   }
+  .ecl-esportes .ecl-abrir-treino:only-child { width: 100% }
 }
 @container calendario-treinos (max-width: 400px) {
   .eativ-painel .ecl-grade:not(.ecl-meses) { margin-inline: -6px }
   .ecl-esportes .ec-icone[data-modalidade] { border-radius: 5px }
   .ecl-esportes .ec-icone[data-modalidade] svg { width: 100% }
 }
+.modal:has(.ecl-treinos-modal) { max-width: 460px }
+.ecl-treinos-modal {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 10px;
+  padding: 16px 20px 20px;
+  overflow-wrap: anywhere;
+}
+.ecl-treinos-modal h4 { font-size: 1.1rem; line-height: 1.3 }
+.ecl-treinos-modal p { color: var(--suave) }
+.ecl-detalhes-metricas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 88px), 1fr));
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+}
+.ecl-detalhes-metricas > div {
+  padding: 10px 12px;
+  background: var(--bg);
+  border-radius: 8px;
+}
+.ecl-detalhes-metricas dt { font-size: .77rem; color: var(--suave) }
+.ecl-detalhes-metricas dd { margin: 3px 0 0; font-weight: 700; font-variant-numeric: tabular-nums }
+.ecl-escolha-treinos { display: grid; gap: 6px; width: 100%; list-style: none; margin: 0; padding: 0 }
+.ecl-escolha-treinos button {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--linha);
+  color: var(--tinta);
+  background: var(--card);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.ecl-escolha-treinos button:is(:hover,:focus-visible) { border-color: var(--leo-accent) }
