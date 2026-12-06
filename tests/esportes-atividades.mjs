@@ -155,7 +155,7 @@ test('todo o histórico de MTB reúne pedais de vários anos uma vez, inclusive 
   assert.equal(p.querySelector('.eativ-setas').hidden,false);
   assert.ok(p.querySelector('aside'));
   assert.equal(p.querySelector('.eativ-kpis strong').textContent,'1 treino');
-  for(const modalidade of ['','corrida','hyrox','musculacao']){
+  for(const modalidade of ['','hyrox','musculacao']){
     assert.equal(app.run('EsportesAtividades.painel({modalidade:'+JSON.stringify(modalidade)+'})').querySelector('[data-unidade=tudo]'),null);
   }
   app.run('stravaCache.atividades=[]; E.esportes.atividadesManuais=[]');
@@ -164,17 +164,46 @@ test('todo o histórico de MTB reúne pedais de vários anos uma vez, inclusive 
   assert.ok(p.querySelector('.eativ-vazio'));
 });
 
-test('link direto abre todos os pedais e respeita o período e a aba escolhidos em seguida', () => {
+test('todo o histórico de corrida reúne rua, trilha e corrida virtual uma vez por ID', async () => {
+  const {run}=setup();
+  run(`
+    E.esportes={atividadesManuais:[{id:'manual',stravaId:'31',data:'2012-02-03',modalidade:'corrida'}]};
+    const rua={id:'31',tipo:'Run',nome:'Rua',inicioLocal:'2012-02-03T10:00:00',distanciaM:1000};
+    stravaCache={atividades:[rua,{...rua},
+      {id:'32',tipo:'TrailRun',nome:'Trilha',inicioLocal:'2012-02-03T15:00:00',distanciaM:2000},
+      {id:'33',tipo:'VirtualRun',nome:'Esteira virtual',inicioLocal:'2016-05-06T08:00:00',distanciaM:3000},
+      {id:'34',tipo:'MountainBikeRide',nome:'Pedal',inicioLocal:'2016-05-06T07:00:00',distanciaM:9000}
+    ],em:Date.now()};
+  `);
+  const painel=run('EsportesAtividades.painel({modalidade:"corrida"})');
+  await Promise.resolve();
+  assert.equal(painel.querySelector('[data-unidade=semana]').getAttribute('aria-pressed'),'true');
+  const historico=painel.querySelector('[data-unidade=tudo]');
+  assert.ok(historico);
+  historico.click();
+  assert.equal(painel.querySelector('.eativ-kpis strong').textContent,'3 treinos');
+  assert.match(painel.querySelector('.eativ-kpis').textContent,/6 km/);
+  assert.deepEqual([...painel.querySelectorAll('.eativ-lista .eativ-nome')].map(b=>b.textContent),
+    ['Esteira virtual','Trilha','Rua']);
+});
+
+test('links diretos de corrida e MTB abrem todo o histórico com preferências independentes', () => {
   const {ctx,run,document}=setup();
+  const selecionado=seletor=>document.querySelector(seletor)?.getAttribute('aria-pressed');
+  for(const [modalidade,periodo] of [['mtb','mes'],['corrida','ano']]){
+    ctx.location.search='?'+modalidade+'=historico';
+    const abrir=()=>run('irTela('+JSON.stringify('esportes-'+modalidade)+')');
+    abrir();
+    assert.equal(selecionado('[data-aba=atividades]'),'true');
+    assert.equal(selecionado('[data-unidade=tudo]'),'true');
+    document.querySelector('[data-unidade='+periodo+']').click();
+    document.querySelector('[data-aba=manual]').click();
+    abrir();
+    assert.equal(selecionado('[data-aba=manual]'),'true');
+    document.querySelector('[data-aba=atividades]').click();
+    assert.equal(selecionado('[data-unidade='+periodo+']'),'true');
+  }
   ctx.location.search='?mtb=historico';
   run('irTela("esportes-mtb")');
-  const selecionado=seletor=>document.querySelector(seletor)?.getAttribute('aria-pressed');
-  assert.equal(selecionado('[data-aba=atividades]'),'true');
-  assert.equal(selecionado('[data-unidade=tudo]'),'true');
-  document.querySelector('[data-unidade=mes]').click();
-  document.querySelector('[data-aba=manual]').click();
-  run('irTela("esportes-mtb")');
-  assert.equal(selecionado('[data-aba=manual]'),'true');
-  document.querySelector('[data-aba=atividades]').click();
   assert.equal(selecionado('[data-unidade=mes]'),'true');
 });

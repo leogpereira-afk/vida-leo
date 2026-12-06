@@ -3,6 +3,7 @@ const EsportesAtividades = (() => {
   const modalidades = { corrida: 'Corrida', mtb: 'Mountain Bike', hyrox: 'HYROX', musculacao: 'Musculação' };
   const todas = { ...modalidades, outros: 'Outras atividades' };
   const periodos = { dia: 'Dia', semana: 'Semana', mes: 'Mês', ano: 'Ano' };
+  const permiteTodoHistorico = modalidade => modalidade === 'corrida' || modalidade === 'mtb';
   const fmt = (n, casas = 0) => n.toLocaleString('pt-BR', { maximumFractionDigits: casas });
   const numero = v => v == null || typeof v === 'boolean' || String(v).trim() === '' || !Number.isFinite(+v) || +v < 0 ? null : +v;
   const duracao = s => {
@@ -381,7 +382,7 @@ const EsportesAtividades = (() => {
       carregar(forcar,()=>{erro='';atualizarBtn.disabled=false;edicao?.atualizarVinculos();render();},
         motivo=>{erro=motivo;atualizarBtn.disabled=false;render();}, !forcar && somenteCache);
     }
-    const periodosDaAba=modalidade==='mtb' ? {...periodos,tudo:'Todo o histórico'} : periodos;
+    const periodosDaAba=permiteTodoHistorico(modalidade) ? {...periodos,tudo:'Todo o histórico'} : periodos;
     for (const [id, label] of Object.entries(periodosDaAba)) {
       const b=botao(label,()=>selecionarPeriodo(id)); b.dataset.unidade=id;nav.append(b);
     }
@@ -423,5 +424,5 @@ const EsportesAtividades = (() => {
     }
     return true;
   }
-  return { painel, inicio, juntar, resumo, intervalo, atividades, abrirRegistro, validarBackup };
+  return { painel, inicio, juntar, resumo, intervalo, atividades, abrirRegistro, validarBackup, permiteTodoHistorico };
 })();
