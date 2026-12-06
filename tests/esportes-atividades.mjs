@@ -155,7 +155,7 @@ test('todo o histórico de MTB reúne pedais de vários anos uma vez, inclusive 
   assert.equal(p.querySelector('.eativ-setas').hidden,false);
   assert.ok(p.querySelector('aside'));
   assert.equal(p.querySelector('.eativ-kpis strong').textContent,'1 treino');
-  for(const modalidade of ['','hyrox','musculacao']){
+  for(const modalidade of ['','hyrox']){
     assert.equal(app.run('EsportesAtividades.painel({modalidade:'+JSON.stringify(modalidade)+'})').querySelector('[data-unidade=tudo]'),null);
   }
   app.run('stravaCache.atividades=[]; E.esportes.atividadesManuais=[]');
@@ -187,10 +187,33 @@ test('todo o histórico de corrida reúne rua, trilha e corrida virtual uma vez 
     ['Esteira virtual','Trilha','Rua']);
 });
 
-test('links diretos de corrida e MTB abrem todo o histórico com preferências independentes', () => {
+test('todo o histórico de musculação preserva sessões distintas e conta uma vez cada vínculo com o Strava', async () => {
+  const {run}=setup();
+  run(`
+    E.esportes={atividadesManuais:[{id:'manual-forca',stravaId:'41',data:'2014-08-03',modalidade:'musculacao'}]};
+    const treino={id:'41',tipo:'WeightTraining',nome:'Treino A',inicioLocal:'2014-08-03T07:00:00',calorias:40};
+    stravaCache={atividades:[treino,{...treino},
+      {...treino,id:'42',nome:'Treino B',inicioLocal:'2014-08-03T16:00:00',calorias:60},
+      {...treino,id:'43',nome:'Treino C',inicioLocal:'2018-03-15T08:00:00',calorias:80},
+      {...treino,id:'44',tipo:'Workout',nome:'Treino geral'},
+      {...treino,id:'45',tipo:'Run',nome:'Corrida'}
+    ],em:Date.now()};
+  `);
+  const painel=run('EsportesAtividades.painel({modalidade:"musculacao"})');
+  await Promise.resolve();
+  const historico=painel.querySelector('[data-unidade=tudo]');
+  assert.ok(historico);
+  historico.click();
+  assert.equal(painel.querySelector('.eativ-kpis strong').textContent,'3 treinos');
+  assert.match(painel.querySelector('.eativ-kpis').textContent,/180 kcal/);
+  assert.deepEqual([...painel.querySelectorAll('.eativ-lista .eativ-nome')].map(b=>b.textContent),
+    ['Treino C','Treino B','Treino A']);
+});
+
+test('links diretos de corrida, MTB e musculação abrem todo o histórico com preferências independentes', () => {
   const {ctx,run,document}=setup();
   const selecionado=seletor=>document.querySelector(seletor)?.getAttribute('aria-pressed');
-  for(const [modalidade,periodo] of [['mtb','mes'],['corrida','ano']]){
+  for(const [modalidade,periodo] of [['mtb','mes'],['corrida','ano'],['musculacao','dia']]){
     ctx.location.search='?'+modalidade+'=historico';
     const abrir=()=>run('irTela('+JSON.stringify('esportes-'+modalidade)+')');
     abrir();

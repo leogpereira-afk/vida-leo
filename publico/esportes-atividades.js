@@ -3,7 +3,7 @@ const EsportesAtividades = (() => {
   const modalidades = { corrida: 'Corrida', mtb: 'Mountain Bike', hyrox: 'HYROX', musculacao: 'Musculação' };
   const todas = { ...modalidades, outros: 'Outras atividades' };
   const periodos = { dia: 'Dia', semana: 'Semana', mes: 'Mês', ano: 'Ano' };
-  const permiteTodoHistorico = modalidade => modalidade === 'corrida' || modalidade === 'mtb';
+  const permiteTodoHistorico = modalidade => ['corrida', 'mtb', 'musculacao'].includes(modalidade);
   const fmt = (n, casas = 0) => n.toLocaleString('pt-BR', { maximumFractionDigits: casas });
   const numero = v => v == null || typeof v === 'boolean' || String(v).trim() === '' || !Number.isFinite(+v) || +v < 0 ? null : +v;
   const duracao = s => {
