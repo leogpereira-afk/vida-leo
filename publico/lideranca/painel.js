@@ -188,7 +188,7 @@ export async function mountVirada(root, store, options = {}) {
         hint:'Descreva o que foi conferido ou cole o link do comprovante.'},
       {key:'result',label:'Resultado observado',type:'area',required:Boolean(owner?.mentorId),wide:true,
         hint:'O que mudou depois da entrega?'}
-    ],values=>store.validateTask(t.id,{...values,requestId,revision:t.revision}),'Missão validada na prévia. A simulação registrou +10 XP.',null,
+    ],values=>store.validateTask(t.id,{...values,requestId,revision:t.revision}),'Missão validada. O acompanhamento registrou +10 XP.',null,
       t.title+' · Responsável: '+labelForPerson(t.personId));
   }
   function reopen(t) {
@@ -196,7 +196,7 @@ export async function mountVirada(root, store, options = {}) {
     formDialog('Reabrir missão','Reabrir e estornar 10 XP',[
       {key:'reason',label:'Motivo da reabertura',type:'area',required:true,wide:true,
         hint:'A missão volta para Em andamento e os 10 XP da validação são estornados.'}
-    ],values=>store.reopenTask(t.id,{...values,requestId,revision:t.revision}),'Missão reaberta na prévia. A simulação registrou −10 XP.',null,t.title);
+    ],values=>store.reopenTask(t.id,{...values,requestId,revision:t.revision}),'Missão reaberta. O acompanhamento registrou −10 XP.',null,t.title);
   }
   function summary() {
     const columns = el('div','vd-columns'); body.append(columns);
@@ -286,7 +286,7 @@ export async function mountVirada(root, store, options = {}) {
     const value=current?.officialPoints;
     const hasLocalPoints = current?.missionPoints > 0;
     const officialLabel = value == null ? 'Sem saldo oficial' : Number(value).toLocaleString('pt-BR')+' XP · PDG';
-    const score=el('span','vd-score',hasLocalPoints ? signed(current.missionPoints)+' XP · missões locais' : officialLabel);
+    const score=el('span','vd-score',hasLocalPoints ? signed(current.missionPoints)+' XP · missões' : officialLabel);
     if (hasLocalPoints) main.append(meta(officialLabel));
     if (value==null && !hasLocalPoints) score.classList.add('vd-unscored');
     line.append(icon,main,score);
@@ -453,9 +453,9 @@ export async function mountVirada(root, store, options = {}) {
     const start=snap.cycle?.startDate || '';
     if(typeof store.setCycleStart==='function'){
       header.append(mini(start?'Ajustar início':'Definir início',()=>{
-        formDialog('Início do ciclo nesta prévia','Salvar data',[
+        formDialog('Início do ciclo','Salvar data',[
           {key:'date',label:'Data de início',type:'date',value:start,wide:true,
-            hint:'A data fica neste navegador. Deixe em branco para voltar a “Início a combinar”.'}
+            hint:'Deixe em branco para voltar a “Início a combinar”.'}
         ],v=>store.setCycleStart(v.date,snap.cycle?.revision),'Data do ciclo atualizada.');
       }));
     }

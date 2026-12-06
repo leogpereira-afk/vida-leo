@@ -65,3 +65,12 @@
  .lh .lh-nav button{grid-column:span 2;min-height:40px;padding:.55rem .2rem;}
  .lh .lh-nav button:nth-last-child(-n+2){grid-column:span 3;}
 }
+.lh .lh-account{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem 1rem;margin-top:.4rem;font-size:.86rem;color:#424d61}
+.lh .lh-account-state:before{display:inline-block;content:'';width:.55em;height:.55em;border-radius:50%;background:#7c8495;margin-right:.5em}
+.lh .lh-account[data-state="saved"] .lh-account-state:before{background:#13805d}
+.lh .lh-account:is([data-state="offline"],[data-state="pending"],[data-state="conflict"],[data-state="error"]) .lh-account-state:before{background:#ac6313}
+.lh .lh-account-actions{display:flex;flex-wrap:wrap;gap:.3rem .7rem}
+.lh .lh-account-button{background:transparent;border:0;color:#3738a7;font:inherit;text-decoration:underline;text-underline-offset:.18em;cursor:pointer;padding:.35rem .15rem}
+.lh .lh-account-button:disabled{opacity:.55;cursor:default}
+.lh .lh-account-button[hidden],.lh .lh-account-feedback:empty{display:none}
+@media(max-width:600px){.lh .lh-account{gap:.12rem .7rem}.lh .lh-account-button{min-height:36px}}

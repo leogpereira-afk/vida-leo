@@ -10,6 +10,7 @@ function ambiente() {
   const contas = new Map();
   const blocos = new Map();
   const banco = async dono => ({
+    async versao() { return contas.get(dono)?.versao || 0; },
     async ler() { return contas.get(dono); },
     async gravar(base,registro) {
       if ((contas.get(dono)?.versao || 0) !== base) return false;
@@ -79,4 +80,13 @@ test('adaptador de storage bloqueia bucket público e não transmite o conteúdo
   await assert.rejects(banco.gravarBloco('0'.repeat(64),new Uint8Array([1])),/privado/);
   await assert.rejects(banco.lerBloco('0'.repeat(64)),/privado/);
   assert.equal(operacoes,0);
+});
+
+test('consulta a mesma versão sem transferir retratos ou materiais novamente',async()=>{
+  const api=ambiente(),dados=snapshot();
+  assert.deepEqual(await api('liderancaLer',{desde:0}), {status:200,versao:0,inalterado:true});
+  await api('liderancaSalvar',{dados,base:0,operacao:randomUUID()});
+  assert.deepEqual(await api('liderancaLer',{desde:0}), {status:200,versao:1,dados});
+  assert.deepEqual(await api('liderancaLer',{desde:1}), {status:200,versao:1,inalterado:true});
+  assert.deepEqual(await api('liderancaLer'), {status:200,versao:1,dados});
 });

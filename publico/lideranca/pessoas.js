@@ -136,7 +136,7 @@ export async function mountPeople(root,store,{portraits={},personId='',initialTa
     const missions=(snap.tasks || []).filter(t=>t.personId===person.id && t.status!=='Cancelada');
     const nDone=missions.filter(t=>t.status==='Validada').length;
     line.append(node('span','',score?.officialPoints==null?'XP oficial a conferir':score.officialPoints+' XP no painel da Impresilk'));
-    if(score?.missionPoints)line.append(node('span','','+'+score.missionPoints+' XP em missões locais'));
+    if(score?.missionPoints)line.append(node('span','','+'+score.missionPoints+' XP em missões'));
     line.append(node('span','',nDone+' de '+count(missions.length,'missão validada','missões validadas')));
     if(person.pertenceVirada!==false){line.prepend(node('strong','','Participa de A Virada'));region.append(line);}
     region.append(conversationGuide(person),nav,content);setTab(tab);
@@ -264,7 +264,7 @@ export async function mountPeople(root,store,{portraits={},personId='',initialTa
       try{
         const person=await save(values);snap=await store.snapshot();
         if(closed)return;
-        d.close();after?.(person);render();notify('Alterações salvas neste navegador.');focusHeading();
+        d.close();after?.(person);render();notify('Ficha atualizada.');focusHeading();
       }catch(err){
         error.textContent=err?.message||'Não foi possível salvar as alterações.';
         submit.disabled=false;cancel.disabled=false;close.disabled=false;
@@ -331,5 +331,7 @@ export async function mountPeople(root,store,{portraits={},personId='',initialTa
   }
   render();
   if(createNew)editIdentity(null);
-  return ()=>{closed=true;modal?.close();view.remove();};
+  return Object.assign(()=>{closed=true;modal?.close();view.remove();},{
+    async refresh(){snap=await store.snapshot();render();}
+  });
 }

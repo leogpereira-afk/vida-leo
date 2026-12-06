@@ -1,8 +1,11 @@
+import { createLocalReplica, idbRequest as request } from './replica-local.js?v=b96d4d11a1e3';
+
 // Pass a stable namespace for this user and, optionally, their Drive adapters.
 export function createLeadershipStore({
   namespace = 'previa-local', listSuggestions, searchDrive, uploadFile,
 } = {}) {
   const dbName = 'central-leo.lideranca.' + String(namespace);
+  const collections = ['items', 'files', 'settings'];
   let opening;
 
   function db() {
@@ -10,7 +13,7 @@ export function createLeadershipStore({
       opening = new Promise((resolve, reject) => {
         const req = indexedDB.open(dbName, 1);
         req.onupgradeneeded = () => {
-          for (const name of ['items', 'files', 'settings']) {
+          for (const name of collections) {
             req.result.createObjectStore(name, { keyPath: 'id' });
           }
         };
@@ -25,32 +28,7 @@ export function createLeadershipStore({
     return opening;
   }
 
-  function request(req) {
-    return new Promise((resolve, reject) => {
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-  }
-
-  async function transaction(names, mode, work) {
-    const connection = await db();
-    const tx = connection.transaction(names, mode);
-    const committed = new Promise((resolve, reject) => {
-      tx.oncomplete = resolve;
-      tx.onabort = () => reject(tx.error || new Error('Não foi possível salvar a alteração.'));
-      tx.onerror = () => {}; // A failed request also aborts this transaction.
-    });
-    let value;
-    try {
-      value = await work(tx);
-    } catch (error) {
-      try { tx.abort(); } catch { /* The failed request already aborted the transaction. */ }
-      await committed.catch(() => {});
-      throw error;
-    }
-    await committed;
-    return value;
-  }
+  const {transaction, write, ...replica} = createLocalReplica(db, dbName, collections);
 
   const newId = () => crypto.randomUUID();
   const text = value => String(value ?? '').trim();
@@ -148,9 +126,9 @@ export function createLeadershipStore({
       if (type !== 'treinamento') {
         const settings = tx.objectStore('settings');
         const focus = await request(settings.get('focus'));
-        if (focus?.value === item.id) settings.delete('focus');
+        if (focus?.value === item.id) await write(settings.delete('focus'));
       }
-      await request(store.put(item));
+      await write(store.put(item));
       return item;
     });
   }
@@ -158,10 +136,10 @@ export function createLeadershipStore({
   async function setFocus(id) {
     return transaction(['items', 'settings'], 'readwrite', async tx => {
       const settings = tx.objectStore('settings');
-      if (!id) { await request(settings.delete('focus')); return; }
+      if (!id) { await write(settings.delete('focus')); return; }
       const item = await request(tx.objectStore('items').get(id));
       if (item?.type !== 'treinamento') throw new Error('Selecione um treinamento para a bússola.');
-      await request(settings.put({ id: 'focus', value: id }));
+      await write(settings.put({ id: 'focus', value: id }));
     });
   }
 
@@ -169,7 +147,7 @@ export function createLeadershipStore({
     if (!(file instanceof Blob) || !text(file.name)) throw new Error('Selecione um arquivo no computador.');
     if (uploadFile) return fileMetadata({ ...(await uploadFile(file)), kind: 'drive' });
     const id = newId();
-    await transaction(['files'], 'readwrite', tx => request(tx.objectStore('files').put({ id, blob: file })));
+    await transaction(['files'], 'readwrite', tx => write(tx.objectStore('files').put({ id, blob: file })));
     return fileMetadata({ id, title: file.name, kind: 'local', mimeType: file.type, size: file.size });
   }
 
@@ -216,5 +194,5 @@ export function createLeadershipStore({
     return save({ ...record, id: undefined, sourceKey: groupKey(record, files), files: selectedFiles, primaryId });
   }
 
-  return { list, save, setFocus, addLocal, url, suggestions, discover, importSuggestion };
+  return { ...replica, list, save, setFocus, addLocal, url, suggestions, discover, importSuggestion };
 }

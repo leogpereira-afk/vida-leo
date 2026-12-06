@@ -7,7 +7,6 @@ const digestFormat = /^[0-9a-f]{64}$/;
 const operationFormat = /^[a-zA-Z0-9_-]{1,120}$/;
 const programTables = ['people','meetings','tasks','stages','entries','activity','imports','commands','settings'];
 const libraryTables = ['items','files','settings'];
-export const acoesLideranca = ['liderancaLer','liderancaSalvar','liderancaBlobGravar','liderancaBlobLer'];
 
 export function contaLideranca(sessao, dono) {
   if (!sessao || sessao.uso !== '' || sessao.papel !== 'dono') return null;
@@ -142,8 +141,14 @@ export async function atenderLideranca(corpo, conta, abrirBanco, cors) {
     if (!conta) throw new ErroLideranca(401,'Entre na Central com a conta do proprietário.');
     const banco = await abrirBanco(conta);
     let dados;
-    if (corpo.acao === 'liderancaLer') dados = estadoPublico(await banco.ler());
-    else if (corpo.acao === 'liderancaSalvar') dados = await salvar(banco,corpo);
+    if (corpo.acao === 'liderancaLer') {
+      const {desde} = corpo;
+      if (desde !== undefined && (!Number.isSafeInteger(desde) || desde < 0)) {
+        throw new ErroLideranca(400,'Informe a versão conhecida neste aparelho.');
+      }
+      if (desde !== undefined && desde === await banco.versao()) dados = {versao:desde,inalterado:true};
+      else dados = estadoPublico(await banco.ler());
+    } else if (corpo.acao === 'liderancaSalvar') dados = await salvar(banco,corpo);
     else {
       const {hash} = corpo;
       if (typeof hash !== 'string' || !digestFormat.test(hash)) throw new ErroLideranca(400,'Identificador de anexo inválido.');
@@ -202,6 +207,11 @@ export async function bancoLideranca(sb, conta) {
   // One instance per request. For a manifest with many chunks, share the privacy check.
   const bucketPrivado = criar => verificacao ??= conferirBucket(criar);
   return {
+    async versao() {
+      const {data,error} = await sb.from('leo_config').select('revisao:valor->>versao').eq('chave',chave).maybeSingle();
+      if (error) throw error;
+      return data ? Number(data.revisao) : 0;
+    },
     async ler() {
       const {data,error} = await sb.from('leo_config').select('valor').eq('chave',chave).maybeSingle();
       if (error) throw error;

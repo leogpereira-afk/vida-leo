@@ -381,7 +381,7 @@ export async function mountLeadership(root, api, options = {}) {
           } catch(e){report(safeMessage(e));}
           finally{pending--;save.disabled=Boolean(pending);selectFile.disabled=false;selectFile.value='';}
         });
-        panel.append(selectFile, tag('small','lp-hint','Os arquivos do computador ficam salvos neste navegador.'));
+        panel.append(selectFile, tag('small','lp-hint',options.cloud ? 'Arquivos do computador também sincronizam com sua conta.' : 'Os arquivos do computador ficam salvos neste navegador.'));
       } else if(key==='link') {
         const title=input('text');title.placeholder='Nome do arquivo ou da página';title.setAttribute('aria-label','Nome do link');
         const url=input('url');url.placeholder='https://';url.setAttribute('aria-label','Endereço do material');
@@ -542,5 +542,5 @@ export async function mountLeadership(root, api, options = {}) {
     say(safeMessage(err));renderCompass();renderBrowse();
     actions.append(button('Tentar novamente',()=>refresh().then(()=>say('')).catch(e=>say(safeMessage(e))),'lp-link'));
   }
-  return ()=>{if(modal)modal.close();view.remove();revision++;};
+  return Object.assign(()=>{if(modal)modal.close();view.remove();revision++;},{refresh});
 }

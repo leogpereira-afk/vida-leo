@@ -1,9 +1,10 @@
+import { mountAccountStatus } from './conta-status.js?v=eb89b3590541';
 import { apresentarCiclo } from './apresentar.js';
-import { mountOfficialSnapshot } from './oficial.js';
-import { mountLeadership } from './ui.js';
-import { mountPeople } from './pessoas.js';
+import { mountOfficialSnapshot } from './oficial.js?v=6561a1109d3f';
+import { mountLeadership } from './ui.js?v=476ca12d8c60';
+import { mountPeople } from './pessoas.js?v=e1bc615f6cfb';
 import { mountJourney } from './jornada.js';
-import { mountVirada } from './painel.js';
+import { mountVirada } from './painel.js?v=fdc8fd4db9b6';
 
 const sections = [
   ['virada', 'A Virada'],
@@ -21,7 +22,7 @@ function node(tag, className, text) {
   return element;
 }
 
-export async function mountLeadershipHub(root, {library, program, art, observedOn, portraits={}, initialSection='virada', onImportPreview}) {
+export async function mountLeadershipHub(root, {library, program, art, observedOn, portraits={}, initialSection='virada', onImportPreview, cloud}) {
   const view = node('section','lh');
   root.replaceChildren(view);
   const header = node('header','lh-top');
@@ -31,16 +32,27 @@ export async function mountLeadershipHub(root, {library, program, art, observedO
   const body = node('div','lh-body');
   const message = node('p','lh-note');
   message.setAttribute('role','status');
+  const updateStatus = cloud ? mountAccountStatus(header,cloud) : null;
+  updateStatus?.();
   header.append(nav);
   view.append(header, body, message);
   let current = '', version = 0, dispose, closePresentation;
   const regionId='lh-area-'+crypto.randomUUID();
   body.id=regionId;
-  let refreshDashboard;
+  let refreshDashboard, refreshSection, refreshPending=false;
+  async function refresh() {
+    refreshPending=true;
+    if(view.querySelector('dialog[open]') || view.contains(document.activeElement) && document.activeElement?.matches('input,textarea,select')) return;
+    refreshPending=false;
+    await refreshSection?.();
+  }
+  function revisit() {if(refreshPending) queueMicrotask(()=>{if(view.isConnected)refresh().catch(()=>{});});}
+  view.addEventListener('close',revisit,true);
+  view.addEventListener('focusout',revisit);
   const importArea = onImportPreview ? createImportArea() : null;
   function createImportArea() {
     const area = node('div','lh-source');
-    const description = node('span','','Importe o HTML da prévia para trazer a equipe e os materiais para esta conta, neste navegador.');
+    const description = node('span','','Use o arquivo HTML apenas para recuperar uma prévia anterior.');
     description.id = regionId+'-importacao';
     const choose = node('button','btn ghost','Importar prévia');
     choose.type = 'button';
@@ -61,7 +73,7 @@ export async function mountLeadershipHub(root, {library, program, art, observedO
       try {
         await onImportPreview(file);
         await refreshDashboard?.();
-        status.textContent = 'Prévia importada. A equipe e os materiais estão disponíveis neste navegador.';
+        status.textContent = 'Prévia importada. A equipe e os materiais estão disponíveis no painel.';
       } catch (error) {
         status.textContent = error?.message || 'Não foi possível importar a prévia.';
       } finally {
@@ -112,7 +124,7 @@ export async function mountLeadershipHub(root, {library, program, art, observedO
   async function open(id, options = {}) {
     if (id===current) return;
     current=id; const ticket=++version;
-    refreshDashboard = null;
+    refreshDashboard = null; refreshSection = null;
     closePresentation?.();closePresentation=null;dispose?.(); dispose=null;
     for(const [key,control] of controls) control.setAttribute('aria-pressed',String(key===id));
     message.textContent='';
@@ -127,7 +139,7 @@ export async function mountLeadershipHub(root, {library, program, art, observedO
         const source=node('footer','lh-source');
         const link=node('a','','Consultar A Virada na Impresilk ↗');
         link.href=official;link.rel='noopener noreferrer';link.target='_blank';
-        source.append(node('span','',observedOn ? 'Fonte do saldo inicial: Painel da Impresilk, '+observedOn+'. Os registros desta prévia ficam neste navegador.' : 'Os registros de acompanhamento ficam neste navegador.'),link);
+        source.append(node('span','',observedOn ? 'Saldo inicial conferido no Painel da Impresilk em '+observedOn+'.' : (cloud ? 'O saldo do PDG mostra a última conferência registrada.' : 'Os registros de acompanhamento ficam neste navegador.')),link);
         section.append(hero,work,source);
         missions.disabled=people.disabled=true;
         const dashboard=await mountVirada(work,program,{
@@ -137,7 +149,7 @@ export async function mountLeadershipHub(root, {library, program, art, observedO
           onJourney:initialSection=>navigateTo('jornada',{initialSection}),
         });
         if(ticket!==version){dashboard?.destroy();return;}
-        refreshDashboard = dashboard.refresh;
+        refreshDashboard = refreshSection = dashboard.refresh;
         if (importArea) section.append(importArea);
         dispose=()=>dashboard.destroy();
         function go(tab){
@@ -153,7 +165,7 @@ export async function mountLeadershipHub(root, {library, program, art, observedO
           onJourney:personId=>navigateTo('jornada',{personId}),
         });
         if(ticket!==version){cleanup?.();return;}
-        dispose=cleanup;
+        dispose=cleanup; refreshSection=cleanup?.refresh;
       }else if(id==='jornada'){
         dispose=mountJourney(section,{
           art, initialSection:options.initialSection,
@@ -161,16 +173,16 @@ export async function mountLeadershipHub(root, {library, program, art, observedO
           onTasks:()=>navigateTo('virada',{dashboardTab:'tasks'}),
         });
       }else{
-        const cleanup=await mountLeadership(section,library,{type:id,cover,onTypeChange:next=>{
+        const cleanup=await mountLeadership(section,library,{type:id,cover,cloud:!!cloud,onTypeChange:next=>{
           if(ticket!==version || !controls.has(next))return;
           current=next;for(const [key,c] of controls)c.setAttribute('aria-pressed',String(key===next));
         }});
         if(ticket!==version){cleanup?.();return;}
-        dispose=cleanup;
+        dispose=cleanup; refreshSection=cleanup?.refresh;
       }
     }catch(e){if(ticket===version){current='';message.textContent=e?.message||'Não foi possível abrir esta área. Tente novamente.';}}
   }
   if (initialSection==='glossario') await open('jornada',{initialSection});
   else await open(controls.has(initialSection) ? initialSection : 'virada');
-  return ()=>{version++;refreshDashboard=null;closePresentation?.();dispose?.();view.remove();};
+  return Object.assign(()=>{version++;refreshDashboard=refreshSection=null;closePresentation?.();dispose?.();view.remove();},{refresh,updateStatus});
 }

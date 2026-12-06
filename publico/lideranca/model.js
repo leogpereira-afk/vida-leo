@@ -1,4 +1,6 @@
-// All data stays in the IndexedDB namespace supplied by the caller.
+import { createLocalReplica, idbRequest as request } from './replica-local.js?v=b96d4d11a1e3';
+
+// Each account has its own IndexedDB cache.
 const entityTypes = { people: 'person', meetings: 'meeting', tasks: 'task', stages: 'stage' };
 const collectionNames = [...Object.keys(entityTypes), 'entries', 'activity', 'imports', 'commands', 'settings'];
 const meetingStates = ['Planejada', 'Realizada', 'Cancelada'];
@@ -132,13 +134,6 @@ export function deriveVirada({people = [], meetings = [], tasks = [], stages = [
   return {people, meetings, tasks, stages, entries: orderedEntries, scores, activity: orderedActivity};
 }
 
-function request(req) {
-  return new Promise((resolve, reject) => {
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-}
-
 export function createViradaStore(namespace = 'previa-local') {
   const dbName = 'central-leo.virada.' + required(namespace, 'Informe a carteira de trabalho.');
   let opening;
@@ -170,25 +165,10 @@ export function createViradaStore(namespace = 'previa-local') {
     return opening;
   }
 
-  async function transaction(names, mode, work) {
-    const tx = (await db()).transaction(names, mode);
-    const done = new Promise((resolve, reject) => {
-      tx.oncomplete = resolve;
-      tx.onabort = () => reject(tx.error || new Error('A alteração não foi salva.'));
-    });
-    try {
-      const value = await work(tx);
-      await done;
-      return value;
-    } catch (error) {
-      try { tx.abort(); } catch { /* Transaction already completed/aborted. */ }
-      await done.catch(() => {});
-      throw error;
-    }
-  }
+  const {transaction, write, ...replica} = createLocalReplica(db, dbName, collectionNames);
 
   function audit(tx, type, entityId, personId, title, at, details = {}) {
-    return request(tx.objectStore('activity').add({
+    return write(tx.objectStore('activity').add({
       id:crypto.randomUUID(), type, entityId, personId, title, at, ...details
     }));
   }
@@ -281,7 +261,7 @@ export function createViradaStore(namespace = 'previa-local') {
         if (data.order != null) row.order = amount(data.order);
       }
     }
-    await request(store.put(row));
+    await write(store.put(row));
     await audit(tx, entityTypes[name], id, name === 'people' ? id : row.personId || '',
       row.name || row.title, at, {action:importing ? 'import' : current ? 'edit' : 'create', revision:row.revision});
     return row;
@@ -324,7 +304,7 @@ export function createViradaStore(namespace = 'previa-local') {
     if (requestId) row.requestId = requestId;
     if (input.source) row.source = clean(input.source);
     await assertTotal(tx, personId, points);
-    await request(store.add(row));
+    await write(store.add(row));
     await audit(tx, 'points', row.id, personId, reason, at,
       {points, meetingId, taskId, action:importing ? 'import' : 'create'});
     return row;
@@ -358,7 +338,7 @@ export function createViradaStore(namespace = 'previa-local') {
       category:current.category || 'manual', personId:current.personId, points:current.points === 0 ? 0 : -current.points,
       reason, date:today(), meetingId:current.meetingId, taskId:current.taskId, createdAt:at};
     await assertTotal(tx, row.personId, row.points, row.category);
-    await request(entries.add(row));
+    await write(entries.add(row));
     await audit(tx, 'reversal', row.id, row.personId, reason, at, {
       category:row.category, points:row.points, reversesId:current.id, meetingId:row.meetingId, taskId:row.taskId
     });
@@ -420,7 +400,7 @@ export function createViradaStore(namespace = 'previa-local') {
             reason:'Missão validada · ' + task.title, date:today(), meetingId:task.meetingId || '', taskId:id,
             ...details, createdAt:at};
           await assertTotal(tx, task.personId, entry.points, 'mission');
-          await request(tx.objectStore('entries').add(entry));
+          await write(tx.objectStore('entries').add(entry));
           await audit(tx, 'points', entry.id, task.personId, entry.reason, at, {
             category:'mission', points:10, taskId:id, meetingId:entry.meetingId, ...details
           });
@@ -444,10 +424,10 @@ export function createViradaStore(namespace = 'previa-local') {
       if (changed) {
         task.revision += 1;
         task.updatedAt = at;
-        await request(tx.objectStore('tasks').put(task));
+        await write(tx.objectStore('tasks').put(task));
         await audit(tx, 'task', id, task.personId, task.title, at, {action, revision:task.revision, ...details});
       }
-      if (commandId) await request(commands.add({id:commandId, signature, result:task}));
+      if (commandId) await write(commands.add({id:commandId, signature, result:task}));
       return task;
     });
   }
@@ -486,7 +466,7 @@ export function createViradaStore(namespace = 'previa-local') {
         if (!byPerson.has(id)) byPerson.set(id, image);
       }
       const result = Object.fromEntries(byPerson);
-      if (byPerson.size > previousSize) await request(settings.put({id:'portraits',byPerson:result}));
+      if (byPerson.size > previousSize) await write(settings.put({id:'portraits',byPerson:result}));
       return result;
     });
   }
@@ -500,8 +480,8 @@ export function createViradaStore(namespace = 'previa-local') {
       if (previous.startDate === startDate) return previous;
       if (revision != null && revision !== previous.revision) throw new Error('A data mudou em outra aba. Atualize antes de editar.');
       const row = {id:'cycle',startDate,revision:previous.revision+1};
-      await request(settings.put(row));
-      await audit(tx, 'cycle', 'cycle', '', startDate ? 'Início do ciclo definido na prévia' : 'Início do ciclo a combinar',
+      await write(settings.put(row));
+      await audit(tx, 'cycle', 'cycle', '', startDate ? 'Início do ciclo definido' : 'Início do ciclo a combinar',
         new Date().toISOString(), {action:'local-date',previousDate:previous.startDate,startDate});
       return row;
     });
@@ -521,7 +501,7 @@ export function createViradaStore(namespace = 'previa-local') {
         ids.add(id);
         const points = amount(score.points);
         if (points < 0) throw new Error('O saldo do placar deve ser zero ou positivo.');
-        const row = await cycleMember(tx, id, 'O participante precisa estar cadastrado na prévia.');
+        const row = await cycleMember(tx, id, 'O participante precisa estar cadastrado no ciclo.');
         if (row.officialAsOf && row.officialAsOf > date) throw new Error('Já existe uma conferência mais recente.');
         if (row.officialAsOf === date && row.officialPoints === points && row.source === origin) continue;
         if (score.revision != null && score.revision !== row.revision) {
@@ -541,7 +521,7 @@ export function createViradaStore(namespace = 'previa-local') {
         row.source = origin;
         row.revision += 1;
         row.updatedAt = new Date().toISOString();
-        await request(tx.objectStore('people').put(row));
+        await write(tx.objectStore('people').put(row));
         await audit(tx, 'observation', id, id, 'Conferência manual do placar', row.updatedAt,
           {action:'observe',previousPoints:oldPoints,previousDate:oldDate,previousSource:oldSource,
             officialPoints:points,officialAsOf:date,source:origin,revision:row.revision});
@@ -574,7 +554,7 @@ export function createViradaStore(namespace = 'previa-local') {
           if (changed) {
             person.updatedAt = new Date().toISOString();
             person.revision += 1;
-            await request(people.put(person));
+            await write(people.put(person));
             await audit(tx,'person',person.id,person.id, 'Vínculo de revisão importado',person.updatedAt,
               {action:'import-reviewer',revision:person.revision});
           }
@@ -596,7 +576,7 @@ export function createViradaStore(namespace = 'previa-local') {
         }
       }
       const result = {id, counts, at:new Date().toISOString()};
-      await request(imports.add(result));
+      await write(imports.add(result));
       return {...result, alreadyImported:false};
     });
   }
@@ -605,7 +585,7 @@ export function createViradaStore(namespace = 'previa-local') {
     name === 'tasks' ? ['tasks','people','meetings','entries','activity'] : [name,'activity'],
     'readwrite', tx => saveEntity(tx, name, data));
   return {
-    snapshot, importSeed, loadPortraits, savePortraits, reversePoints, setCycleStart, recordOfficialSnapshot,
+    ...replica, snapshot, importSeed, loadPortraits, savePortraits, reversePoints, setCycleStart, recordOfficialSnapshot,
     validateTask:(id, data) => updateMission('validate', id, data),
     reopenTask:(id, data) => updateMission('reopen', id, data),
     savePerson:data => save('people', data),

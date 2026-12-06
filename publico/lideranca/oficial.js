@@ -17,7 +17,7 @@ export function mountOfficialReadings(root, store, {onSave,showLink = true} = {}
   const panel = node('details','vd-block');
   const summary = node('summary','','Conferir saldo do PDG');
   panel.append(summary);
-  const description = node('p','vd-meta','Consulte o placar oficial e registre aqui a leitura de cada participante. A conferência fica neste navegador.');
+  const description = node('p','vd-meta','Consulte o placar oficial e registre aqui a leitura de cada participante.');
   panel.append(description);
   if (showLink) {
     const link = node('a','vd-btn vd-light','Consultar o PDG oficial');
@@ -77,7 +77,7 @@ export function mountOfficialReadings(root, store, {onSave,showLink = true} = {}
     try {
       const result = await store.recordOfficialSnapshot({asOf:asOf.value,source:'Placar oficial do PDG',
         scores:[{personId:person.id,points:balance.valueAsNumber,revision:person.revision}]});
-      feedback.textContent = result.updated ? 'Conferência salva neste navegador.' : 'Essa conferência já estava registrada.';
+      feedback.textContent = result.updated ? 'Conferência registrada.' : 'Essa conferência já estava registrada.';
       await refresh();
       if (onSave) await onSave();
     } catch (error) {
@@ -91,6 +91,6 @@ export function mountOfficialReadings(root, store, {onSave,showLink = true} = {}
 export function mountOfficialSnapshot(container, {store, refresh, notify} = {}) {
   return mountOfficialReadings(container, store, {onSave:async () => {
     if (refresh) await refresh();
-    if (notify) notify('Conferência do PDG guardada neste navegador.');
+    if (notify) notify('Conferência do PDG registrada.');
   }});
 }
