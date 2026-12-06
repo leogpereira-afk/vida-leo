@@ -33,6 +33,7 @@ import { tokenAcesso } from "./google.ts";
 import { atenderContaEstrategia, bancoContaEstrategia } from "./estrategia-conta.mjs";
 import { executarSyncEstrategia } from "./estrategia-sync.mjs";
 import { lerFontesEstrategia } from "./estrategia-fontes.mjs";
+import { lerFolhaMensal } from "./estrategia-folha.mjs";
 import { atenderLideranca, bancoLideranca, contaLideranca } from "./lideranca.mjs";
 import { googleAcao } from "./google.ts";
 // O calendário da empresa entra pela porta da PRÓPRIA Central (15/09/2026):
@@ -294,6 +295,9 @@ Deno.serve(async (req: Request) => {
         const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i,"") ?? "";
         const conta = contaLideranca(await crachaPayload(token), DONO);
         if (!conta) return privado({erro:"Não autorizado"},401);
+        if (acao === "estrategiaFolhaMensal") {
+          return privado(await lerFolhaMensal(sb, corpo.competencia));
+        }
         if (acao === "estrategiaContaLer" || acao === "estrategiaContaSalvar") {
           return await atenderContaEstrategia(corpo,conta,(titular:string)=>bancoContaEstrategia(sb,titular),CORS);
         }

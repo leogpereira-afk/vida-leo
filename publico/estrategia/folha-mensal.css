@@ -1,0 +1,52 @@
+.folha-acoes,.folha-aviso{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.folha-cabecalho{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.folha-cabecalho h2{margin:7px 0 4px}
+.folha-voltar{display:inline-flex;align-items:center;gap:6px;padding:0;color:var(--accent);font-weight:650;font-size:.86rem}
+.folha-cabecalho label{display:grid;gap:4px;font-size:.81rem;font-weight:650;color:var(--muted)}
+.folha-cabecalho select{min-height:40px;padding:5px 10px;border:1px solid var(--line);border-radius:7px;background:white;color:var(--ink)}
+.folha-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+.folha-stats .rec-stat{border-radius:12px}
+.folha-stats .rec-stat:first-child{background:#f1f4ff;border-color:#cdd5f1}
+.folha-stats .rec-stat strong{color:#263965}
+.folha-equipe .sub{margin:5px 0 10px}
+.folha-tabela{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:15px}
+.folha-tabela th,.folha-tabela td{font-size:.85rem;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);padding:11px 10px;overflow-wrap:anywhere}
+.folha-tabela th:first-child{padding-left:0}
+.folha-tabela thead th{font-size:.77rem;font-weight:650;color:var(--muted)}
+.folha-tabela thead th:nth-child(1){width:28%}
+.folha-tabela thead th:nth-child(2){width:20%}
+.folha-tabela thead th:nth-child(3){width:30%}
+.folha-tabela tbody tr:last-child>*{border-bottom:0}
+.folha-tabela small,.folha-nenhum{color:var(--muted);font-weight:400;font-size:.77rem;line-height:1.4}
+.folha-tabela small{display:block;margin-top:3px}
+.folha-tabela td,.folha-nota-pagos dd{font-variant-numeric:tabular-nums}
+.folha-rubricas,.folha-nota-pagos dl{margin:0;padding:0;list-style:none}
+.folha-rubricas li,.folha-pago-salario{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 7px}
+.folha-rubricas li+li{margin-top:3px}
+.folha-rubricas strong,.folha-pago-salario strong{font-weight:600}
+.folha-subtotal,.folha-pagamentos{border-top:1px solid var(--line);padding-top:4px}
+.folha-pagamentos{margin-top:9px}
+.folha-pagamentos>small:first-child{font-weight:650}
+.folha-nota-pagos{border-left:3px solid #8995c0;padding:5px 12px;margin:12px 0;font-size:.82rem}
+.folha-nota-pagos dl,.folha-nota-pagos dl>div{display:flex;flex-wrap:wrap;gap:2px 12px}
+.folha-nota-pagos dl{gap:6px 24px;margin:6px 0 4px}
+.folha-nota-pagos dd{font-weight:650;margin:0}
+.folha-nota-pagos p{color:var(--muted)}
+@media(max-width:740px){
+  .folha-tabela,.folha-tabela tbody{display:block}
+  .folha-tabela thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .folha-tabela tbody tr{display:block;border-top:1px solid var(--line);padding:10px 0}
+  .folha-tabela tbody th,.folha-tabela tbody td{display:block;border:0;padding:3px 0}
+  .folha-tabela tbody td{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.25fr);gap:2px 9px;align-items:baseline}
+  .folha-tabela td::before{content:attr(data-label);grid-column:1;grid-row:1;color:var(--muted);font-size:.76rem}
+  .folha-tabela td>*{grid-column:2}
+  .folha-tabela tbody th{padding:1px 0 5px;font-size:.94rem}
+  .folha-tabela td small{margin:0}
+  .folha-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .folha-stats .rec-stat:first-child{grid-column:1/-1}
+}
+@media(max-width:540px){
+  .rec-page .section-head:has(.folha-acoes){flex-wrap:wrap}
+  .folha-cabecalho{align-items:flex-start;flex-direction:column;gap:10px}
+  .folha-cabecalho label,.folha-cabecalho select{width:100%}
+}

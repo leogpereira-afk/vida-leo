@@ -1,6 +1,6 @@
 import { companies as allCompanies, today as demoToday, initialState } from './dados.js';
 import { criarContaEstrategia } from './conta.js';
-import { recursosConta } from './recursos-conta.js';
+import { recursosConta } from './recursos-conta.js?v=folha1';
 import { montarSincronizacao } from './sincronizacao.js';
 import { panorama, prazosDaSemana } from './panorama.js';
 import { fluxos } from './fluxos.js';
@@ -64,7 +64,7 @@ const ctx={state,prazosDaSemana,esc,name,inScope,inPeriod,go,setCompany,render,s
 const agendaUI=pauta(ctx);
 const {agendaItems,agendaContains,agendaRemove,canAgenda}=agendaUI;
 Object.assign(ctx,{agendaItems,agendaContains,agendaRemove,canAgenda});
-const resources=demo ? recursos(ctx) : recursosConta(ctx),flows=fluxos(ctx),overview=panorama(ctx);
+const resources=demo ? recursos(ctx) : recursosConta({...ctx,request}),flows=fluxos(ctx),overview=panorama(ctx);
 function navButton(cmd,id,label,art,active=false){return '<button class="rail-btn'+(active?' active':'')+'" data-cmd="'+cmd+'" data-id="'+id+'" '+(active?'aria-current="page"':'')+'>'+art+'<span>'+label+'</span></button>';}
 function sidebar(){
   const brand='<div class="rail-brand"><img src="../assets/logo-leonardo-goncalves.png" alt="Leonardo Gonçalves"></div>';
@@ -79,6 +79,7 @@ function render(){if(!ready || locked)return;sidebar();
   $('#heading').innerHTML='<div><span class="context-line">'+esc(bread)+'</span><h1>'+esc(label)+'</h1>'+(overviewTab?'<p class="subtitle">'+esc((demo || state.company!=='grupo' ? subtitles[state.company] : 'Dados disponíveis da Impresilk e acompanhamento da diretoria.'))+'</p>':'')+'</div><div class="head-actions">'+(showPeriod?periodSelector():'')+(action?'<button data-cmd="'+action[0]+'" class="btn primary">'+icon('mais')+action[1]+'</button>':'')+'</div>';
   if(showPeriod)$('#period').value=state.period;
   $('#tabs').innerHTML=Object.entries(tabs).map(([id,label])=>'<button data-cmd="tab" data-id="'+id+'" '+(state.tab===id?'aria-current="page" class="selected"':'')+'>'+icon(id)+label+'</button>').join('');
+  if(state.tab!=='pessoas')resources.fecharSalarios?.();
   const content=({resumo:()=>overview.resumo(),pessoas:()=>resources.pessoas(),financeiro:()=>resources.financeiro(),diario:()=>flows.diario(),acoes:()=>flows.acoes(),reuniao:()=>flows.reuniao(),acervo:()=>resources.acervo()})[state.tab];
   $('#conteudo').innerHTML=content();
   const nav=$('#tabs'), active=nav.querySelector('.selected');
@@ -117,6 +118,7 @@ function acesso(texto,repetir=false) {
   $('#access-retry').hidden=!repetir
 }
 function bloquear() {
+  resources.fecharSalarios?.();
   locked=true;ready=false;contaConfirmada=false;clearInterval(intervaloConta);
   conta?.stop();controle?.destruir();close();
   $('#conteudo').replaceChildren();$('#dialog-content').replaceChildren();$('#sync-diario').replaceChildren();

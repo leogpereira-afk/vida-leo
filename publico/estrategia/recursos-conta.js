@@ -1,8 +1,12 @@
+import { folhaMensal } from './folha-mensal.js'
+
 const moeda = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'})
 const quando = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'})
 
 export function recursosConta(ctx) {
   const {esc,modal,render} = ctx
+  const folha = folhaMensal(ctx)
+  const abrirFolha = '<button type="button" class="btn primary" id="abrir-folha" data-cmd="abrir-folha-mensal">Salários</button>'
   let fontes = null, erro = '', setor = '', mostrar = false
   const botao = (texto, cmd, id='') => '<button type="button" class="btn" data-cmd="'+cmd+'" data-id="'+esc(id)+'">'+esc(texto)+'</button>'
   const valor = v => Number.isFinite(v) ? esc(moeda.format(v)) : 'Não informado'
@@ -27,8 +31,9 @@ export function recursosConta(ctx) {
   }
   const kpi = (titulo,dado,explicacao) => '<div class="rec-stat"><small>'+titulo+'</small><strong>'+dado+'</strong><span>'+explicacao+'</span></div>'
   function pessoas() {
+    if (folha.aberta) return folha.html()
     const b=fontes?.people
-    if (!b || b.status==='unavailable') return indisponivel('Funcionários ativos',b)
+    if (!b || b.status==='unavailable') return '<div class="rec-page">'+indisponivel('Funcionários ativos',b)+'<div>'+abrirFolha+'</div></div>'
     const rows=b.rows || []
     const setores=[...new Set(rows.map(r=>r.sector).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'))
     const filtradas=rows.filter(row=>!setor||row.sector===setor).sort((a,b)=>a.person.localeCompare(b.person,'pt-BR'))
@@ -38,7 +43,7 @@ export function recursosConta(ctx) {
       kpi('Funcionários ativos',esc(b.count ?? '—'),'Impresilk')+
       kpi(falta ? 'Soma dos salários conhecidos' : 'Folha de salários-base', mostrar ? valor(falta ? b.knownSalaryTotal : b.salaryTotal) : '••••','Mensal · todos os setores')+
       kpi('Salários sem valor informado',esc(falta),'Entre os vínculos ativos')+'</div><section class="panel">'+
-      '<div class="section-head"><div><h2>Equipe da Impresilk</h2>'+origem(b)+'</div>'+botao(mostrar?'Ocultar salários':'Mostrar salários','real-salarios')+'</div>'+aviso(b)+
+      '<div class="section-head"><div><h2>Equipe da Impresilk</h2>'+origem(b)+'</div><div class="folha-acoes">'+botao(mostrar?'Ocultar salários-base':'Mostrar salários-base','real-salarios')+abrirFolha+'</div></div>'+aviso(b)+
       (b.unassignedCompanyCount>0 ? nota('O RH tem vínculos ativos sem empresa atribuída. Eles ficam fora da equipe e da folha da Impresilk até a identificação.') : '')+
       (falta ? nota('A folha está parcial. O total completo depende dos salários pendentes.') : '')+
       '<div class="rec-controls"><label>Setor <select id="real-setor"><option value="">Todos</option>'+setores.map(n=>'<option '+(setor===n?'selected ':'')+'value="'+esc(n)+'">'+esc(n)+'</option>').join('')+'</select></label></div>'+
@@ -61,6 +66,7 @@ export function recursosConta(ctx) {
     ].map(([t,d,id])=>'<button type="button" class="fx-item" data-cmd="tab" data-id="'+id+'"><span class="fx-main"><strong>'+t+'</strong><small>'+d+'</small></span>›</button>').join('')+'</div></section>'
   }
   function handle(action,id) {
+    if (folha.handle(action)) return true
     if (action==='real-salarios') { mostrar=!mostrar; render(); return true }
     if (action!=='real-banco') return false
     const row=fontes?.banks?.rows?.find(r=>r.id===id)
@@ -68,11 +74,16 @@ export function recursosConta(ctx) {
     return true
   }
   function atualizar(dados,mensagem='') {
+    const novaLeitura = dados && fontes && fontes.people?.asOf!==dados.people?.asOf
     if(dados) fontes=dados
     erro=mensagem
     if (setor && !fontes?.people?.rows?.some(p=>p.sector===setor)) setor=''
-    render()
+    if (novaLeitura && folha.aberta) folha.atualizar()
+    else render()
   }
-  document.addEventListener('change',ev=>{if(ev.target.id==='real-setor'){setor=ev.target.value;render()}})
-  return {pessoas,financeiro,acervo,handle,atualizar}
+  document.addEventListener('change',ev=>{
+    if(ev.target.id==='real-setor'){setor=ev.target.value;render()}
+    if(ev.target.id==='mes-folha') folha.trocar(ev.target.value)
+  })
+  return {pessoas,financeiro,acervo,handle,atualizar,fecharSalarios:folha.fechar}
 }
