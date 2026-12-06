@@ -224,6 +224,47 @@ async function planoDaCompetencia(sb, competencia, rows) {
     .in('registro->>codigo', codigos))).map(c => ({ code: c.codigo, name: c.nome }))
 }
 
+// O plano do RH é consolidado, sem CNPJ em cada conta. Só retornar contas
+// classificadas como custo de pessoal; aplicar os bloqueios nas duas numerações.
+async function custosDoPlano(sb, mes) {
+  const plano = await paginas(() => registros(sb, 'planoContas', ['codigo','nome','equivaleA','folha','valor','origem'])
+    .eq('registro->>competencia', mes))
+  if (!plano.length) return []
+  const [classes, config] = await Promise.all([
+    paginas(() => registros(sb, 'classificacaoCustos', ['codigo','classe'])),
+    sb.from('config_global').select('vinculos:config->vinculosSocioConta').eq('id', true).maybeSingle()
+  ])
+  if (config.error || !config.data) throw erroFonte()
+  const donos = config.data.vinculos ?? {}
+  const classe = new Map(classes.map(c => [c.codigo,c.classe]))
+  const filhos = new Map()
+  for (const c of plano) {
+    const pai = c.codigo.split('.').slice(0,-1).join('.')
+    if (!filhos.has(pai)) filhos.set(pai,[])
+    filhos.get(pai).push(centavos(c.valor))
+  }
+  const custos = []
+  for (const c of plano) {
+    const codigos = [c.equivaleA,c.codigo].filter(Boolean)
+    const grupo = classe.get(c.equivaleA) ?? classe.get(c.codigo)
+    if (!['individual','encargo','rateio'].includes(grupo) ||
+        codigos.some(k => /^2\.14\.(1|2)(?:\.|$)/.test(k) || classe.get(k)==='confidencial')) continue
+    const nome = String(c.nome ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
+    const dono = donos[c.codigo+'|'+nome] || (c.equivaleA && donos[c.equivaleA+'|'+nome]) || donos[c.codigo]
+    if (dono && dono!=='nenhum') continue
+    let valor = centavos(c.valor)
+    // No plano do contador, o pai pode também ter despesa própria.
+    if (!c.folha) {
+      const partes = filhos.get(c.codigo) ?? []
+      if (!partes.length || partes.some(v => v===null) || valor===null) continue
+      valor -= partes.reduce((a,b)=>a+b,0)
+      if (valor<=0) continue
+    }
+    custos.push({code:c.codigo, name:c.nome, group:grupo, amount:reais(valor), source:c.origem==='erp'?'ERP':'Plano do contador'})
+  }
+  return custos
+}
+
 function detalharTitulo(p) {
   return {
     type: p.tipo,
@@ -271,7 +312,10 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
   const quadro = await quadroNaCompetencia(sb, competencia, atual)
   const rows = [],
     titulosVistos = new Map()
-  const hoje = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(agora)
+  const diaSP = new Intl.DateTimeFormat('sv-SE', {timeZone:'America/Sao_Paulo'})
+  const hoje = diaSP.format(agora)
+  const inicioMes = competencia+'-01'
+  const mesSeguinte = new Date(Date.UTC(Number(competencia.slice(0,4)),Number(competencia.slice(5)),1)).toISOString().slice(0,10)
   for (let inicio = 0; inicio < quadro.elegiveis.length; inicio += 50) {
     const grupo = quadro.elegiveis.slice(inicio, inicio + 50)
     const ids = grupo.map((f) => f.id)
@@ -296,12 +340,27 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
               .eq('registro->>competencia', competencia)
           )
         : []
-    const [lancamentos, fechamentos, pagamentos, espelhos] = await Promise.all([
+    const [lancamentos, fechamentos, pagamentos, espelhos, viagens, ferias] = await Promise.all([
       mes('lancamentos', ['tipo', 'valor', 'data']),
       mes('fechamentos', ['aprovado']),
       mes('pagamentos', ['tipo', 'valor', 'statusErp', 'idMubi', 'dataPagamento', 'pagoEm', 'casadoPor', 'descricao']),
-      mes('pontos', ['extrasMin'])
+      mes('pontos', ['extrasMin']),
+      idsFinanceiros.length ? paginas(() => registros(sb,'viagens',['colaboradorId','dataInicio','dias','valorTotal','status'])
+        .in('registro->>colaboradorId',idsFinanceiros)
+        .gte('registro->>dataInicio',competencia+'-01').lt('registro->>dataInicio',new Date(Date.UTC(Number(competencia.slice(0,4)),Number(competencia.slice(5)),2)).toISOString().slice(0,10))) : [],
+      idsFinanceiros.length ? paginas(() => registros(sb,'ferias',['colaboradorId','dataInicio','dataRetorno','status','abonoDias'])
+        .in('registro->>colaboradorId',idsFinanceiros).lt('registro->>dataInicio',mesSeguinte)) : []
     ])
+    const periodos = porPessoa(ferias.filter(f => normalizar(f.status)!=='CANCELADA').map(f => ({
+      ...f, inicio:f.dataInicio?.slice(0,10), retorno:f.dataRetorno?.slice(0,10)
+    })).filter(f => dataValida(f.inicio) && (f.inicio>=inicioMes || (dataValida(f.retorno) && f.retorno>inicioMes))))
+    const viagensPorPessoa = porPessoa(viagens.map(v => {
+      const inicio = v.dataInicio
+      // O formulário grava dia civil. Importações também podem trazer hora e fuso.
+      const instante = typeof inicio==='string' && /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:?\d{2})$/.test(inicio) ? new Date(inicio) : null
+      const dia = instante && Number.isFinite(instante.getTime()) ? diaSP.format(instante) : inicio
+      return {...v,dataInicio:dia}
+    }).filter(v => dataValida(v.dataInicio) && v.dataInicio.slice(0,7)===competencia && normalizar(v.status)!=='CANCELADA'))
     const lan = porPessoa(lancamentos)
     const fec = porPessoa(fechamentos)
     const titulos = titulosUnicos(pagamentos, titulosVistos)
@@ -387,6 +446,18 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
         rosterStatus,
         ...apurarPonto(aposSaida ? [] : pontos.get(id) || []),
         paidRubrics: rubricasPagas(baixas),
+        vacations: (periodos.get(id) || []).filter(f => pertence(f.inicio) && f.inicio<=(ficha.dataDesligamento || mesSeguinte)).map(f => {
+          const valido = dataValida(f.retorno) && f.retorno>f.inicio
+          const inicio = f.inicio>inicioMes ? f.inicio : inicioMes
+          const fim = valido && f.retorno<mesSeguinte ? f.retorno : mesSeguinte
+          return {start:f.inicio,back:valido?f.retorno:null,status:f.status,
+            daysInMonth:valido?(Date.parse(fim)-Date.parse(inicio))/86400000:null,
+            soldDays:Number.isSafeInteger(f.abonoDias) && f.abonoDias>=0 ? f.abonoDias : null}
+        }),
+        trips: (viagensPorPessoa.get(id) || []).filter(v => pertence(v.dataInicio) && v.dataInicio<=ate).map(v => ({
+          start:v.dataInicio, days:Number.isFinite(v.dias) && v.dias>=0 ? v.dias : null,
+          amount:reais(centavos(v.valorTotal)), status:v.status
+        })),
         payments: baixas.map(detalharTitulo),
         pendingPayments: emAberto.map(detalharTitulo),
         provisions: provisoes(baixas),
@@ -419,6 +490,7 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
   return {
     competencia,
     consultadoEm: agora.toISOString(),
+    costAccounts: await custosDoPlano(sb, competencia),
     chart: await planoDaCompetencia(sb, competencia, rows),
     rows,
     totals,

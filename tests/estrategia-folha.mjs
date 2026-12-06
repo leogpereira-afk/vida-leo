@@ -30,6 +30,7 @@ function banco(fichas, outros = [], falha = '') {
   const sb = {
     leituras,
     from(tabela) {
+      if (tabela==='config_global') return {select(){return this},eq(){return this},maybeSingle(){return {data:{vinculos:{'8.88':'socio'}}}}}
       assert.equal(tabela, 'registros')
       let data = registros.slice(),
         campos = '',
@@ -42,6 +43,14 @@ function banco(fichas, outros = [], falha = '') {
         eq(chave, valor) {
           if (chave === 'colecao') colecao = valor
           data = data.filter((row) => campo(row, chave) === valor)
+          return q
+        },
+        gte(chave, valor) {
+          data = data.filter(row => campo(row,chave) >= valor)
+          return q
+        },
+        lt(chave, valor) {
+          data = data.filter(row => campo(row,chave) < valor)
           return q
         },
         in(chave, valores) {
@@ -418,4 +427,41 @@ test('preserva a conta original da baixa e confere só o código e nome da mesma
   assert.deepEqual(f.chart, [{code:'8.5', name:'Outro nome no catálogo'}])
   assert.equal(f.rows[0].paidRubrics[0].amount, 19)
   assert.doesNotMatch(JSON.stringify(f), /observação privada|Anterior|9000/)
+})
+
+test('concilia viagens, incentivos e custos coletivos sem repetir os pagamentos nem o saldo do pai', async () => {
+  const conta = (codigo,nome,valor,folha=true,extra={}) => ['planoContas',codigo,{codigo,nome,valor,folha,competencia:mes,...extra}]
+  const classe = (codigo,grupo) => ['classificacaoCustos',codigo,{codigo,classe:grupo}]
+  const viagem = (id,status,extra={}) => ['viagens',id,{dataInicio:mes+'-02',colaboradorId:'p1',dias:2,valorTotal:70,status,...extra}]
+  const f = await lerFolhaMensal(banco([['p1',{}],['p2',{empresa:'Outra'}]],[
+    conta('8','Grupo fictício',90,false),conta('8.1','Encargo fictício',70),conta('8.88','Privada',10),
+    conta('9','Custo renumerado',6,true,{equivaleA:'8.1'}), classe('8','encargo'),classe('8.1','encargo'),classe('8.88','rateio'),
+    viagem('v1','Concluída',{dataInicio:mes+'-02T12:00:00.000Z'}),viagem('v2','Cancelada'),viagem('v3','Planejada',{colaboradorId:'p2'}),
+    viagem('v4','Concluída',{dataInicio:'2026-01-02'}),pagamento('d','Diária',70),pagamento('i','Incentivo de Viagens',12),
+    pagamento('g','FGTS',4),pagamento('pend','Diária',7,{statusErp:'PENDENTE'})
+  ]),mes,agora)
+  assert.equal(f.rows[0].trips.length,1)
+  assert.equal(f.rows[0].trips[0].amount,70)
+  assert.equal(f.totals.paidDaily,70)
+  assert.deepEqual(f.costAccounts.map(c=>[c.code,c.amount]),[['8',10],['8.1',70],['9',6]])
+  const { viagensDaFolha,custosContabeis } = await import('../publico/estrategia/verbas-por-tipo.js')
+  const h = viagensDaFolha(f,String)
+  for(const trecho of ['Diária','Incentivo de Viagens','Pendente','7,00','Concluída']) assert.ok(h.includes(trecho))
+  assert.doesNotMatch(h,/Cancelada|FGTS/)
+  assert.match(custosContabeis(f,String),/86,00/)
+})
+
+test('férias atravessam a competência, excluem o dia de retorno e preservam a competência da baixa', async () => {
+  const periodo = (id,inicio,retorno,status='Agendada') => ['ferias',id,{colaboradorId:'p1',dataInicio:inicio,dataRetorno:retorno,status}]
+  const bancoRH = banco([['p1',{}]],[
+    periodo('f','2026-11-29','2026-12-03'),periodo('anterior','2026-11-20','2026-12-01'),
+    periodo('cancelada','2026-12-12','2026-12-20','Cancelada'),periodo('sem-data',null,null,'Em aberto'),
+    pagamento('v','Férias',77,{competencia:'2026-11'}),pagamento('p','Férias',45,{statusErp:'PENDENTE'})
+  ])
+  const f = await lerFolhaMensal(bancoRH,mes,agora)
+  assert.deepEqual(f.rows[0].vacations.map(v=>[v.start,v.daysInMonth]),[['2026-11-29',2]])
+  assert.deepEqual(f.rows[0].paidRubrics,[])
+  const {consultaRubricas} = await import('../publico/estrategia/folha-rubricas.js')
+  const html = consultaRubricas('ferias',f,String)
+  for(const trecho of ['Férias por funcionário','03/12/2026','2 dia(s)','45,00','Sem base']) assert.ok(html.includes(trecho))
 })

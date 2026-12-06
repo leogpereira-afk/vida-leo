@@ -1,4 +1,4 @@
-import { dinheiro } from './folha-rubricas.js?v=planoRH2'
+import { dinheiro } from './folha-rubricas.js?v=custosRH3'
 
 // Nomes do lançamento variável e do pagamento que representam a mesma verba.
 const nomesRH = new Map([
@@ -20,17 +20,20 @@ function detalheBaixa(item) {
   return '<li>'+quando+' · '+dinheiro(item.amount)+(item.matchedByText?' · Vínculo por nome ou descrição no RH':'')+'</li>'
 }
 
-export function verbasPorTipo(dados, esc) {
+export function verbasPorTipo(dados, esc, viagem = false) {
   const grupos = new Map()
   for (const pessoa of dados.rows) {
     const lancados = pessoa.additions || []
     const pagos = pessoa.paidRubrics || []
-    const tipos = new Set([...lancados,...pagos].map(i=>rotulo(i.type)))
+    const pendentes = pessoa.pendingPayments || []
+    const tipos = new Set([...lancados,...pagos,...pendentes].map(i=>rotulo(i.type)))
     for (const tipo of tipos) {
+      if (viagem && !['Diária','Incentivo de Viagens'].includes(tipo)) continue
       if (!grupos.has(tipo)) grupos.set(tipo,[])
       grupos.get(tipo).push({
         nome:pessoa.person, lancados:lancados.filter(i=>rotulo(i.type)===tipo),
         pagos:pagos.filter(i=>rotulo(i.type)===tipo),
+        pendentes:pendentes.filter(i=>rotulo(i.type)===tipo),
         baixas:(pessoa.payments || []).filter(i=>rotulo(i.type)===tipo)
       })
     }
@@ -41,15 +44,22 @@ export function verbasPorTipo(dados, esc) {
     const pessoas = grupos.get(tipo)
     const pagos = pessoas.flatMap(p=>p.pagos)
     const lancados = pessoas.flatMap(p=>p.lancados)
+    const pendentes = pessoas.flatMap(p=>p.pendentes)
     const resumo = '<span><strong>'+esc(tipo)+'</strong><small>'+pessoas.length+(pessoas.length===1?' pessoa':' pessoas')+'</small></span>'+
-      '<span>Lançado <b>'+total(lancados)+'</b></span><span>Pago <b>'+total(pagos)+'</b></span>'
+      '<span>Lançado <b>'+total(lancados)+'</b></span><span>Pago <b>'+total(pagos)+'</b>'+(pendentes.length?'<small>Pendente · '+total(pendentes)+'</small>':'')+'</span>'
     const linhas = pessoas.map(p=>'<li><strong>'+esc(p.nome)+'</strong><div>Lançado · '+total(p.lancados)+'<br>Pago · '+total(p.pagos)+'</div>'+
-      (p.baixas.length?'<ul>'+p.baixas.map(detalheBaixa).join('')+'</ul>':'')+'</li>').join('')
+      (p.baixas.length?'<ul>'+p.baixas.map(detalheBaixa).join('')+'</ul>':'')+
+      (p.pendentes.length?'<small>Pendente · '+total(p.pendentes)+'</small><ul>'+p.pendentes.map(detalheBaixa).join('')+'</ul>':'')+'</li>').join('')
     return '<details class="verba-tipo"><summary>'+resumo+'</summary><ul>'+linhas+'</ul></details>'
   })
-  return '<section class="panel folha-equipe"><h3>Verbas por tipo</h3>'+
+  const pagosMes = dados.rows.flatMap(p=>p.paidRubrics || [])
+  const pendentesMes = dados.rows.flatMap(p=>p.pendingPayments || [])
+  const resumo = viagem ? '' : '<dl class="folha-nota-pagos"><dt>Pagamentos da folha vinculados a pessoas, incluindo encargos</dt><dd>'+total(pagosMes)+
+    '</dd><dt>Títulos pendentes</dt><dd>'+total(pendentesMes)+'</dd></dl>'
+  const titulo = viagem ? 'Diárias e adicionais de viagem' : 'Verbas por tipo'
+  return '<section class="panel folha-equipe"><h3>'+titulo+'</h3>'+resumo+
     (blocos.length?'<p class="rec-note">Abra uma verba para ver quem recebeu. Lançado vem da folha variável. Pago vem do financeiro. O mesmo valor pode aparecer nas duas etapas.</p>'+blocos.join(''):
-     '<p class="rec-note">O RH ainda não tem verbas lançadas ou pagas para a Impresilk nesta competência. Escolha outro mês para consultar o histórico.</p>')+'</section>'
+     '<p class="rec-note">Sem '+(viagem?'diária ou adicional de viagem':'verba')+' na folha variável ou nos pagamentos deste mês.</p>')+'</section>'
 }
 
 export function planoDeContas(dados, esc) {
@@ -77,4 +87,26 @@ export function planoDeContas(dados, esc) {
   })
   return '<section class="panel folha-equipe"><h3>Plano de contas dos pagamentos</h3><p class="rec-note">'+
     (blocos.length?'Cada título entra uma vez, na conta gravada em Pagamentos do RH. Abra a conta para conferir rubrica, pessoa, valor e data.':'Sem pagamentos individuais nesta competência. Selecione outro mês para consultar o histórico.')+'</p>'+blocos.join('')+'</section>'
+}
+
+export function viagensDaFolha(dados, esc) {
+  const viagens = dados.rows.flatMap(p => (p.trips || []).map(v => ({...v,person:p.person})))
+  const linhas = viagens.map(v => '<li><span>'+esc(v.person)+' · '+esc(v.start.split('-').reverse().join('/'))+
+    ' · '+esc(v.status || 'Status não informado')+(v.days===null?'':' · '+v.days+' dia(s)')+'</span><strong>'+dinheiro(v.amount)+'</strong></li>').join('')
+  return verbasPorTipo(dados,esc,true)+'<section class="panel folha-equipe"><h3>Viagens cadastradas no RH</h3>'+
+    (linhas ? '<p class="rec-note">Viagens pelo mês de início. O valor cadastrado pode aparecer também em Pagamentos.</p><ul class="folha-rubricas">'+linhas+'</ul>' :
+      '<p class="rec-note">Nenhuma viagem cadastrada com início neste mês para as fichas consultadas.</p>')+'</section>'
+}
+
+export function custosContabeis(dados,esc) {
+  const titulos = {encargo:'Encargos',rateio:'Custos coletivos',individual:'Custos individuais'}
+  const contas = dados.costAccounts
+  const blocos = Object.entries(titulos).map(([grupo,titulo]) => {
+    const lista = (contas || []).filter(c => c.group===grupo).sort((a,b)=>a.code.localeCompare(b.code,'pt-BR',{numeric:true}))
+    if (!lista.length) return ''
+    const itens = lista.map(c=>'<li>'+esc(c.code)+' · '+esc(c.name)+' · '+esc(c.source)+'<strong>'+dinheiro(c.amount)+'</strong></li>').join('')
+    return '<details class="verba-tipo"><summary><span><strong>'+titulo+'</strong></span><span>'+lista.length+' conta(s)</span><b>'+total(lista)+'</b></summary><ul class="folha-rubricas">'+itens+'</ul></details>'
+  }).join('')
+  return '<section class="panel folha-equipe"><h3>Custos do plano do RH</h3><p class="rec-note">Valores consolidados da competência. O plano não identifica a empresa em cada conta. Os valores ficam separados dos pagamentos por pessoa.</p>'+
+    (blocos || '<p class="rec-note">'+(contas?'Sem contas de pessoal classificadas neste mês.':'Plano consolidado indisponível nesta consulta.')+'</p>')+'</section>'
 }

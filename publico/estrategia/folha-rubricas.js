@@ -111,11 +111,32 @@ function provisoes(valores,esc) {
   ],undefined,esc)
 }
 
+function quadroFerias(dados, esc) {
+  const {rows, totals} = dados
+  const quitadas = r => (r.paidRubrics || []).filter(v=>v.type==='Férias')
+  const pendentes = r => (r.pendingPayments || []).filter(v=>v.type==='Férias')
+  const data = d => d.split('-').reverse().join('/')
+  const resumo = indicador('Férias pagas',valorGrupo(rows.flatMap(quitadas)),'Pagamentos do mês no RH')+
+    indicador('Férias pendentes',valorGrupo(rows.flatMap(pendentes)),'Títulos em aberto')+
+    indicador('Provisão de férias + ⅓',totals.provisions?dinheiro(totals.provisions.ferias):'Sem base','Estimativa do mês')
+  const linhas = rows.map(p => {
+    const descansos = (p.vacations || []).map(v => '<div><strong>'+esc(data(v.start))+'</strong> · '+esc(v.status || 'Sem status')+
+      '<small>'+(v.back?'Retorno em '+esc(data(v.back))+' · '+v.daysInMonth+' dia(s) neste mês':'Retorno a conferir no RH')+
+      (v.soldDays>0?' · '+v.soldDays+' dia(s) vendidos neste período':'')+'</small></div>').join('')
+    return [pessoaLinha(p,esc),descansos || 'Sem período datado',valorGrupo(quitadas(p)),valorGrupo(pendentes(p)),
+      p.provisions?dinheiro(p.provisions.ferias):'Sem base']
+  })
+  return painel(resumo,'Férias por funcionário','O descanso aparece nos meses em que ocorre. O pagamento segue a competência do título. O dia de retorno já é dia de trabalho.',
+    rows,['Funcionário','Período de férias','Pago','Pendente','Provisão com ⅓'],linhas)
+}
+
 function quadroEncargos(dados, esc) {
   const {rows,totals} = dados
   const encargos = (totals.paidRubrics || []).filter(r=>r.group==='encargo')
   const provisao = totals.provisions
-  const resumo = indicador('Encargos registrados',valorGrupo(encargos),'Valores vinculados a pessoas pelo RH')+
+  const resumo = indicador('FGTS registrado',valorGrupo(encargos.filter(r=>r.type==='FGTS')),'Títulos individuais no RH')+
+    indicador('INSS registrado',valorGrupo(encargos.filter(r=>r.type==='INSS')),'Títulos individuais no RH')+
+    indicador('FGTS estimado',provisao?dinheiro(provisao.fgts):'Sem base','Provisão do RH no mês')+
     indicador('Base das provisões',provisao?dinheiro(provisao.base):'Sem base','Salários e adiantamentos registrados')+
     indicador('Provisões estimadas',provisao?valorGrupo([{amount:provisao.fgts},{amount:provisao.decimoTerceiro},{amount:provisao.ferias}]):'Sem base','FGTS, 13º e férias')
   const linhas = rows.map(p=>{
@@ -125,7 +146,7 @@ function quadroEncargos(dados, esc) {
     return [pessoaLinha(p,esc),pago,base,provisoes(p.provisions,esc)]
   })
   return painel(resumo,'Impostos e encargos por funcionário',
-    'FGTS e INSS registrados nesta consulta são encargos da empresa. Para mostrar descontos de INSS e IRRF por pessoa, é preciso que o holerite informe as retenções. As guias sem empresa identificada ficam no plano de contas do RH. <a href="https://leogpereira-afk.github.io/impresilkrh/custos" target="_blank" rel="noopener noreferrer">Consultar custos no RH ↗</a>',
+    'FGTS e INSS registrados nesta consulta são encargos da empresa. Para mostrar descontos de INSS e IRRF por pessoa, é preciso que o holerite informe as retenções. O consolidado do plano aparece abaixo da lista. <a href="https://leogpereira-afk.github.io/impresilkrh/custos" target="_blank" rel="noopener noreferrer">Consultar custos no RH ↗</a>',
     rows,['Funcionário','Encargos registrados','Base das provisões','Provisões estimadas'],linhas)
 }
 
@@ -142,5 +163,6 @@ export function consultaRubricas(vista,dados,esc) {
   if (!Array.isArray(dados.totals.paidRubrics)) {
     return '<p class="panel">O detalhamento de rubricas desta competência está indisponível.</p>'
   }
+  if (vista==='ferias') return quadroFerias(dados,esc)
   return vista==='horas' ? quadroHoras(dados,esc) : quadroEncargos(dados,esc)
 }
