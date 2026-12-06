@@ -96,6 +96,17 @@
   max-width: 100%;
   min-width: 0;
 }
+.ecl-esportes .ec-icone[data-modalidade] {
+  display: flex;
+  width: 26px;
+  height: auto;
+  aspect-ratio: 1;
+}
+.ecl-esportes .ec-icone[data-modalidade] svg {
+  width: calc(100% - 2px);
+  height: auto;
+  stroke-width: 2;
+}
 .ecl-legenda-esportes {
   display: flex;
   flex-wrap: wrap;
@@ -118,10 +129,15 @@
   font-weight: 700;
 }
 @container calendario-treinos (max-width: 640px) {
-  .ecl-esportes { flex-basis: 100% }
+  .ecl-esportes { flex-basis: 100%; gap: 1px }
+  .eativ-painel .ecl-grade button[data-data] { gap: 1px 2px; padding: 2px 0 }
+  /* Duas modalidades dividem a linha. Uma modalidade usa o tamanho cheio. */
+  .ecl-esportes .ec-icone[data-modalidade]:not(:only-child) {
+    width: min(26px, calc((100% - 1px) / 2));
+  }
 }
 @container calendario-treinos (max-width: 400px) {
-  .ecl-esportes { gap: 1px }
-  .ecl-esportes .ec-icone[data-modalidade] { width: 16px; height: 16px; border-radius: 4px }
-  .ecl-esportes .ec-icone[data-modalidade] svg { width: 15px; height: 15px }
+  .eativ-painel .ecl-grade:not(.ecl-meses) { margin-inline: -6px }
+  .ecl-esportes .ec-icone[data-modalidade] { border-radius: 5px }
+  .ecl-esportes .ec-icone[data-modalidade] svg { width: 100% }
 }
