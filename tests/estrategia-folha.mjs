@@ -465,3 +465,19 @@ test('férias atravessam a competência, excluem o dia de retorno e preservam a 
   const html = consultaRubricas('ferias',f,String)
   for(const trecho of ['Férias por funcionário','03/12/2026','2 dia(s)','45,00','Sem base']) assert.ok(html.includes(trecho))
 })
+
+test('total mensal reúne todos os pagamentos uma vez e mantém provisão e pendência identificadas', async () => {
+  const base=banco([['p1',{}],['p2',{}]],[
+    pagamento('s','Salário',300),pagamento('d','Diária',15.34),pagamento('g','FGTS',30),
+    pagamento('f','Férias',82.21,{colaboradorId:'p2'}),pagamento('p','Diária',10,{statusErp:'PENDENTE'}),
+    movimento('lancamentos','ld','diaria',15.34)
+  ])
+  const f=await lerFolhaMensal(base,mes,agora)
+  const {totalDaFolha}=await import('../publico/estrategia/folha-rubricas.js')
+  const html=totalDaFolha(f,String)
+  for(const trecho of ['2.015,34','427,55','437,55','345,34','315,34','82,21','10,00','Composição do total pago'])
+    assert.ok(html.includes(trecho),trecho)
+  assert.doesNotMatch(html,/1\.000,00/)
+  f.rows[0].paidRubrics[0].amount=null
+  assert.match(totalDaFolha(f,String),/Total pago<\/small><strong>Não informado/)
+})

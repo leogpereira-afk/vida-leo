@@ -102,6 +102,32 @@ function valorGrupo(itens) {
   return dinheiro(itens.reduce((s,r)=>s+Math.round(r.amount*100),0)/100)
 }
 
+export function totalDaFolha(dados, esc) {
+  const {rows, totals} = dados
+  if (!Array.isArray(totals.paidRubrics) || rows.some(p=>!Array.isArray(p.pendingPayments) || !Array.isArray(p.paidRubrics))) {
+    return '<p class="panel">Detalhamento incompleto. Atualize a consulta da folha.</p>'
+  }
+  const pagos = rows.flatMap(p=>p.paidRubrics)
+  const pendentes = rows.flatMap(p=>p.pendingPayments)
+  const resumo = indicador('Total pago',valorGrupo(pagos),'Pagamentos e encargos vinculados à equipe')+
+    indicador('Pendente',valorGrupo(pendentes),'Títulos individuais em aberto')+
+    indicador('Pago + pendente',valorGrupo([...pagos,...pendentes]),'Total dos títulos identificados no mês')
+  const composicao = totals.paidRubrics.map(r=>
+    '<li><span>'+esc(r.type)+'</span><strong>'+dinheiro(r.amount)+'</strong></li>').join('')
+  const adicionais = rows.flatMap(p=>p.additions || [])
+  const baseMaisAdicionais = Number.isFinite(totals.base) ? valorGrupo([{amount:totals.base},...adicionais]) : 'Base incompleta'
+  const porPessoa = rows.map(p=>[pessoaLinha(p,esc),valorGrupo(p.paidRubrics.filter(r=>r.group!=='encargo')),
+    valorGrupo(p.paidRubrics.filter(r=>r.group==='encargo')),valorGrupo(p.paidRubrics),valorGrupo(p.pendingPayments)])
+  const prov = totals.provisions
+  const estimativa = prov ? valorGrupo([prov.fgts,prov.ferias,prov.decimoTerceiro].map(amount=>({amount}))) : 'Sem base'
+  return painel(resumo,'Totais por funcionário','Em cada linha, as verbas e os encargos formam o total pago. Salário-base, viagens cadastradas e provisões são referências e ficam fora da soma dos títulos.',
+    rows,['Funcionário','Verbas pagas','Encargos pagos','Total pago','Pendente'],porPessoa,
+      '<details class="verba-tipo"><summary><strong>Composição do total pago</strong></summary>'+
+      (composicao?'<ul class="folha-rubricas">'+composicao+'</ul>':'<p class="rec-note">Sem pagamentos registrados.</p>')+
+      '</details><dl class="folha-nota-pagos"><dt>Salário-base + adicionais lançados</dt><dd>'+baseMaisAdicionais+
+      '</dd><dt>Provisões estimadas de FGTS, férias com um terço e 13º</dt><dd>'+estimativa+'</dd></dl>')
+}
+
 function provisoes(valores,esc) {
   if (!valores) return '<span class="folha-nenhum">Sem base de cálculo</span>'
   return rubricas([
@@ -150,11 +176,11 @@ function quadroEncargos(dados, esc) {
     rows,['Funcionário','Encargos registrados','Base das provisões','Provisões estimadas'],linhas)
 }
 
-function painel(resumo,titulo,nota,rows,colunas,linhas) {
+function painel(resumo,titulo,nota,rows,colunas,linhas,antesDaTabela='') {
   const cabecalho = colunas.map(t=>'<th scope="col">'+t+'</th>').join('')
   const corpo = linhas.map(([pessoa,...valores])=>'<tr>'+pessoa+valores.map((v,i)=>'<td data-label="'+colunas[i+1]+'"><div>'+v+'</div></td>').join('')+'</tr>').join('')
   return '<div class="rec-stats folha-stats">'+resumo+'</div><section class="panel folha-equipe"><h3>'+titulo+'</h3>'+quadroPessoas(rows)+
-    '<p class="rec-note">'+nota+'</p><table class="folha-tabela folha-tabela-verbas" aria-label="'+titulo+'"><thead><tr>'+
+    '<p class="rec-note">'+nota+'</p>'+antesDaTabela+'<table class="folha-tabela folha-tabela-verbas" aria-label="'+titulo+'"><thead><tr>'+
     cabecalho+'</tr></thead><tbody>'+corpo+'</tbody></table></section>'
 }
 

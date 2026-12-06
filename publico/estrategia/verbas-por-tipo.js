@@ -1,4 +1,4 @@
-import { dinheiro } from './folha-rubricas.js?v=custosRH3'
+import { dinheiro } from './folha-rubricas.js?v=totalFolha1'
 
 // Nomes do lançamento variável e do pagamento que representam a mesma verba.
 const nomesRH = new Map([
@@ -108,5 +108,5 @@ export function custosContabeis(dados,esc) {
     return '<details class="verba-tipo"><summary><span><strong>'+titulo+'</strong></span><span>'+lista.length+' conta(s)</span><b>'+total(lista)+'</b></summary><ul class="folha-rubricas">'+itens+'</ul></details>'
   }).join('')
   return '<section class="panel folha-equipe"><h3>Custos do plano do RH</h3><p class="rec-note">Valores consolidados da competência. O plano não identifica a empresa em cada conta. Os valores ficam separados dos pagamentos por pessoa.</p>'+
-    (blocos || '<p class="rec-note">'+(contas?'Sem contas de pessoal classificadas neste mês.':'Plano consolidado indisponível nesta consulta.')+'</p>')+'</section>'
+    (blocos ? '<p><strong>Total das contas de pessoal no plano · '+total(contas)+'</strong></p>'+blocos : '<p class="rec-note">'+(contas?'Sem contas de pessoal classificadas neste mês.':'Plano consolidado indisponível nesta consulta.')+'</p>')+'</section>'
 }
