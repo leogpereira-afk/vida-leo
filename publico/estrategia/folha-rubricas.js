@@ -28,7 +28,7 @@ export function rubricas(itens, total, esc) {
 export function pessoaLinha(p, esc) {
   const local = [p.role,p.sector,p.rosterStatus==='desligado'?'Vínculo encerrado':null].filter(Boolean).map(esc).join(' · ')
   const aviso = p.rosterStatus==='verificar_datas' ? 'Datas do vínculo a conferir no RH' :
-    p.rosterStatus==='pagamento_apos_saida' ? 'Pagamento após o desligamento' : ''
+    p.rosterStatus==='pagamento_apos_saida' ? 'Título após o desligamento' : ''
   return '<th scope="row"><strong>'+esc(p.person)+'</strong><small>'+local+'</small>'+
     (aviso?'<small class="folha-datas">'+aviso+'</small>':'')+'</th>'
 }
@@ -43,7 +43,7 @@ export function quadroPessoas(rows) {
   }
   const avisos = []
   if(pendentes) avisos.push(pendentes+(pendentes===1?' ficha':' fichas')+' com lançamentos · conferir datas')
-  if(aposSaida) avisos.push(aposSaida+(aposSaida===1?' pessoa com pagamento':' pessoas com pagamentos')+' após o desligamento')
+  if(aposSaida) avisos.push(aposSaida+(aposSaida===1?' pessoa com título':' pessoas com títulos')+' após o desligamento')
   return '<p class="folha-vinculos">'+total+(total===1?' pessoa':' pessoas')+' · '+confirmados+
     (confirmados===1?' vínculo confirmado':' vínculos confirmados')+'<br>'+avisos.join(' · ')+'</p>'
 }

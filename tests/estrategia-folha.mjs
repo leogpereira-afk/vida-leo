@@ -383,7 +383,10 @@ test('pagamento individual do acerto depois da saída não reativa contrato ou a
     movimento('lancamentos', 'l', 'hora_extra', 15)
   ])
   const f = await lerFolhaMensal(sb, mes, agora)
-  assert.deepEqual(f.rows.map((p) => p.id), ['p1', 'p2', 'p3'])
+  assert.deepEqual(f.rows.map((p) => p.id), ['p1', 'p2', 'p3', 'p4'])
+  assert.equal(f.rows[3].pendingPayments[0].amount, 23)
+  assert.deepEqual(f.rows[3].payments, [])
+  assert.equal(f.rows[3].salary, null)
   const p = f.rows[0]
   assert.equal(p.rosterStatus, 'pagamento_apos_saida')
   assert.equal(p.salary, null)
@@ -404,11 +407,14 @@ test('preserva a conta original da baixa e confere só o código e nome da mesma
   const sb = banco([['p1', {}]], [
     pagamento('a', 'Outros', 17, { descricao: 'observação privada · 8.5-Verba de exemplo' }),
     pagamento('b', 'Outros', 2, { descricao: 'sem conta' }),
+    pagamento('c', 'Bônus', 8, { statusErp: 'PENDENTE', descricao: '8.5-Verba de exemplo' }),
+    pagamento('d', 'Bônus', 12, { statusErp: 'ESTORNADO' }),
     ['planoContas', 'c', { competencia: mes, codigo: '8.5', nome: 'Outro nome no catálogo', valor: 9000 }],
     ['planoContas', 'd', { competencia: '2026-10', codigo: '8.5', nome: 'Anterior' }]
   ])
   const f = await lerFolhaMensal(sb, mes, agora)
   assert.deepEqual(f.rows[0].payments.map(p => p.account), [{code:'8.5', name:'Verba de exemplo'}, null])
+  assert.deepEqual(f.rows[0].pendingPayments.map(p => p.amount), [8])
   assert.deepEqual(f.chart, [{code:'8.5', name:'Outro nome no catálogo'}])
   assert.equal(f.rows[0].paidRubrics[0].amount, 19)
   assert.doesNotMatch(JSON.stringify(f), /observação privada|Anterior|9000/)

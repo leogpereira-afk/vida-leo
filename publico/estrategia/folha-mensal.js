@@ -1,5 +1,5 @@
-import { planoDeContas, verbasPorTipo } from './verbas-por-tipo.js?v=planoRH1'
-import { consultaRubricas, dinheiro, indicador, pagamentosPorGrupo, pessoaLinha, quadroPessoas, resumoPagamentos, rubricas } from './folha-rubricas.js?v=planoRH1'
+import { planoDeContas, verbasPorTipo } from './verbas-por-tipo.js?v=planoRH2'
+import { consultaRubricas, dinheiro, indicador, pagamentosPorGrupo, pessoaLinha, quadroPessoas, resumoPagamentos, rubricas } from './folha-rubricas.js?v=planoRH2'
 
 const vistas = {salarios:'Salários e pagamentos',verbas:'Empreitas e outras verbas',plano:'Plano de contas',horas:'Horas extras',encargos:'Impostos e encargos'}
 const fuso = 'America/Sao_Paulo'

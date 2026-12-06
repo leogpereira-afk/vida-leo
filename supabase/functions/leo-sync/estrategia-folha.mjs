@@ -217,14 +217,28 @@ function contaDoTitulo(descricao) {
 }
 
 async function planoDaCompetencia(sb, competencia, rows) {
-  const codigos = [...new Set(rows.flatMap(r => r.payments.map(p => p.account?.code)).filter(Boolean))]
+  const codigos = [...new Set(rows.flatMap(r => [...r.payments, ...r.pendingPayments].map(p => p.account?.code)).filter(Boolean))]
   if (!codigos.length) return []
   return (await paginas(() => registros(sb, 'planoContas', ['codigo', 'nome'])
     .eq('registro->>competencia', competencia)
     .in('registro->>codigo', codigos))).map(c => ({ code: c.codigo, name: c.nome }))
 }
 
-function pagosUnicos(pagamentos, map) {
+function detalharTitulo(p) {
+  return {
+    type: p.tipo,
+    account: contaDoTitulo(p.descricao),
+    matchedByText: ['nome', 'descricao'].includes(p.casadoPor),
+    amount: reais(centavos(p.valor)),
+    paidOn: dataValida(p.pagoEm) ? p.pagoEm : null,
+    dueOn: dataValida(p.dataPagamento) ? p.dataPagamento : null
+  }
+}
+function situacaoTitulo(status) {
+  if (tituloPago(status)) return 'pago'
+  return ['PENDENTE', 'EM ABERTO', 'ABERTO', 'A PAGAR', 'VENCIDO'].includes(normalizar(status)) ? 'pendente' : 'outro'
+}
+function titulosUnicos(pagamentos, map) {
   const novos = []
   for (const p of pagamentos) {
     if (!gruposPagos.has(p.tipo)) continue
@@ -235,12 +249,12 @@ function pagosUnicos(pagamentos, map) {
       (anterior.tipo !== p.tipo ||
         anterior.valor !== p.valor ||
         anterior.colaboradorId !== p.colaboradorId ||
-        tituloPago(anterior.statusErp) !== tituloPago(p.statusErp))
+        situacaoTitulo(anterior.statusErp) !== situacaoTitulo(p.statusErp))
     )
       throw erroFonte()
     if (!anterior) {
       map.set(key, p)
-      if (tituloPago(p.statusErp)) novos.push(p)
+      novos.push(p)
     }
   }
   return novos
@@ -290,7 +304,9 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
     ])
     const lan = porPessoa(lancamentos)
     const fec = porPessoa(fechamentos)
-    const pag = porPessoa(pagosUnicos(pagamentos, titulosVistos))
+    const titulos = titulosUnicos(pagamentos, titulosVistos)
+    const pag = porPessoa(titulos.filter(p => situacaoTitulo(p.statusErp) === 'pago'))
+    const pendentes = porPessoa(titulos.filter(p => situacaoTitulo(p.statusErp) === 'pendente'))
     const pontos = porPessoa(espelhos)
     // Não atribuir um período fictício a um contrato inconsistente. Lançamentos
     // nominais da competência sustentam somente a presença nessa competência.
@@ -299,7 +315,7 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
     const confirmados = elegiveis.filter((id) => {
       if (comPeriodo(id)) return true
       const aposSaida = situacoes.get(id) === 'pagamento_apos_saida'
-      const pagamentosPessoa = pag.get(id) || []
+      const pagamentosPessoa = [...(pag.get(id) || []), ...(aposSaida ? pendentes.get(id) || [] : [])]
       return (
         pagamentosPessoa.some((p) => centavos(p.valor) !== null) ||
         (!aposSaida && (lan.get(id) || []).some((l) => categoriasRH.has(l.tipo) && centavos(l.valor) !== null))
@@ -353,7 +369,8 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
       const lanc = aposSaida ? [] : (lan.get(id) || []).filter((l) => pertence(l.data))
       const adicionais = resumoPorRubrica(lanc, (l) => categoriasRH.get(l.tipo))
       const baixas = (pag.get(id) || []).filter((p) => pertence(p.dataPagamento))
-      if (aposSaida && !baixas.length) continue
+      const emAberto = (pendentes.get(id) || []).filter(p => pertence(p.dataPagamento))
+      if (aposSaida && !baixas.length && !emAberto.length) continue
       const pagos = resumoPorRubrica(baixas, (p) => (categoriasPagas.has(p.tipo) ? p.tipo : null))
       const paidSalary = reais(soma(baixas.filter((p) => p.tipo === 'Salário').map((p) => centavos(p.valor))))
       const diarias = baixas.filter((p) => p.tipo === 'Diária')
@@ -370,14 +387,8 @@ export async function lerFolhaMensal(sb, competencia, agora = new Date()) {
         rosterStatus,
         ...apurarPonto(aposSaida ? [] : pontos.get(id) || []),
         paidRubrics: rubricasPagas(baixas),
-        payments: baixas.map((p) => ({
-          type: p.tipo,
-          account: contaDoTitulo(p.descricao),
-          matchedByText: ['nome', 'descricao'].includes(p.casadoPor),
-          amount: reais(centavos(p.valor)),
-          paidOn: dataValida(p.pagoEm) ? p.pagoEm : null,
-          dueOn: dataValida(p.dataPagamento) ? p.dataPagamento : null
-        })),
+        payments: baixas.map(detalharTitulo),
+        pendingPayments: emAberto.map(detalharTitulo),
         provisions: provisoes(baixas),
         paidDaily,
         hasPaidDaily: diarias.length > 0,

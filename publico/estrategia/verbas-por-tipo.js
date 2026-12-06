@@ -1,4 +1,4 @@
-import { dinheiro } from './folha-rubricas.js?v=planoRH1'
+import { dinheiro } from './folha-rubricas.js?v=planoRH2'
 
 // Nomes do lançamento variável e do pagamento que representam a mesma verba.
 const nomesRH = new Map([
@@ -57,7 +57,7 @@ export function planoDeContas(dados, esc) {
   const catalogo = new Map(dados.chart.map(c=>[c.code,c.name]))
   const contas = new Map()
   for (const pessoa of dados.rows) {
-    for (const item of pessoa.payments) {
+    for (const item of [...pessoa.payments,...(pessoa.pendingPayments || []).map(p=>({...p,pendente:true}))]) {
       const conta = item.account
       const nome = conta ? conta.code+' · '+conta.name : 'Sem conta informada no título'
       if (!contas.has(nome)) contas.set(nome,{conta, itens:[], pessoas:new Set()})
@@ -70,8 +70,10 @@ export function planoDeContas(dados, esc) {
     const cad = catalogo.get(g.conta?.code)
     const nota = !g.conta ? 'O RH registrou o pagamento sem código contábil.' : !cad ? 'Código ausente do plano desta competência.' :
       cad.toLocaleLowerCase('pt-BR')===g.conta.name.toLocaleLowerCase('pt-BR') ? 'Conta conferida no plano desta competência.' : 'Nome no plano desta competência: '+esc(cad)+'.'
-    const itens = g.itens.map(i=>'<li><strong>'+esc(i.pessoa)+'</strong> · '+esc(i.type)+'<ul>'+detalheBaixa(i)+'</ul></li>').join('')
-    return '<details class="verba-tipo"><summary><span><strong>'+esc(nome)+'</strong><small>'+g.pessoas.size+' pessoa(s)</small></span><span>Títulos <b>'+g.itens.length+'</b></span><span>Pago <b>'+total(g.itens)+'</b></span></summary><p class="rec-note">'+nota+'</p><ul>'+itens+'</ul></details>'
+    const pendentes = g.itens.filter(i=>i.pendente)
+    const pagos = g.itens.filter(i=>!i.pendente)
+    const itens = g.itens.map(i=>'<li><strong>'+esc(i.pessoa)+'</strong> · '+esc(i.type)+(i.pendente?' · Pendente':'')+'<ul>'+detalheBaixa(i)+'</ul></li>').join('')
+    return '<details class="verba-tipo"><summary><span><strong>'+esc(nome)+'</strong><small>'+g.pessoas.size+(g.pessoas.size===1?' pessoa':' pessoas')+'</small></span><span>Títulos <b>'+g.itens.length+'</b></span><span>Pago <b>'+total(pagos)+'</b>'+(pendentes.length?'<small>Pendente · '+total(pendentes)+'</small>':'')+'</span></summary><p class="rec-note">'+nota+'</p><ul>'+itens+'</ul></details>'
   })
   return '<section class="panel folha-equipe"><h3>Plano de contas dos pagamentos</h3><p class="rec-note">'+
     (blocos.length?'Cada título entra uma vez, na conta gravada em Pagamentos do RH. Abra a conta para conferir rubrica, pessoa, valor e data.':'Sem pagamentos individuais nesta competência. Selecione outro mês para consultar o histórico.')+'</p>'+blocos.join('')+'</section>'

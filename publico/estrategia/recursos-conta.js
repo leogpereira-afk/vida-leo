@@ -1,4 +1,4 @@
-import { folhaMensal } from './folha-mensal.js?v=planoRH1'
+import { folhaMensal } from './folha-mensal.js?v=planoRH2'
 
 const moeda = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'})
 const quando = new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'})
