@@ -14,3 +14,55 @@ test('compra paga usa data informada; quantidade desconhecida continua desconhec
 test('lista separa pendentes e comprados com totais e filtros',()=>{const {run}=ambiente();run(`E.tratamentos.push({id:'b',oque:'Outro exemplo',tipo:'Suplemento',status:'Em andamento',unidade:'unidade'});salvarCompraListaSaude(tCompra,'compra-demo',dadosCompra,true);var quadroCompra=quadroComprasSaude(E.tratamentos)`);assert.equal(run(`quadroCompra.querySelectorAll('.compra-saude-linha').length`),2);assert.match(run('quadroCompra.textContent'),/Pendentes · 1/);run(`[...quadroCompra.querySelectorAll('button')].find(b=>b.textContent==='Pendentes · 1').click()`);assert.equal(run(`quadroCompra.querySelectorAll('.compra-saude-linha').length`),1);assert.match(run(`quadroCompra.querySelector('.compra-saude-linha').textContent`),/Outro exemplo/);run(`[...quadroCompra.querySelectorAll('button')].find(b=>b.textContent==='Comprados · 1').click()`);assert.match(run(`quadroCompra.querySelector('.compra-saude-linha').textContent`),/Item fictício/);});
 test('pendências ficam restritas aos itens do plano, sem presumir reposição já comprada',()=>{const {run}=ambiente();assert.equal(run(`linhasComprasSaude([tCompra]).length`),1);run(`salvarCompraListaSaude(tCompra,'compra-demo',dadosCompra,true)`);assert.equal(run(`linhasComprasSaude([tCompra]).filter(l=>!l.comprado).length`),0);run(`tCompra.pedidoCompra={id:'reposicao',valor:50}`);assert.equal(run(`linhasComprasSaude([tCompra]).length`),2);assert.equal(run(`linhasComprasSaude([]).length`),0);});
 test('correção no histórico preserva a origem do gasto criado pela lista',()=>{const {run}=ambiente();run(`salvarCompraListaSaude(tCompra,'compra-demo',dadosCompra,true);SaudeTratamentos.registrarCompra(tCompra,{...dadosCompra,quantidade:12},'compra-demo');desfazerCompraListaSaude(tCompra,'compra-demo')`);assert.equal(run('E.gastos.length'),0);assert.equal(run('tCompra.pedidoCompra.quantidade'),12);assert.equal(run('tCompra.pedidoCompra.gastoRetirado.id'),'gasto-compra-demo');});
+
+test('compra por data e valor sem unidade preserva a falta de quantidade e a situação do remédio',()=>{
+  const a=ambiente();
+  a.run("delete tCompra.unidade; delete tCompra.estoqueInicial; tCompra.status='A confirmar'; comprarTratamento(tCompra)");
+  const form=a.document.querySelector('.trat-form');
+  form.querySelector('[name=valor]').value='1.234,50';
+  form.querySelector('[name=local]').value='Farmácia de exemplo';
+  form.onsubmit({preventDefault(){}});
+  form.onsubmit({preventDefault(){}});
+  const gravado=JSON.parse(a.run('JSON.stringify(tCompra)'));
+  assert.equal(gravado.compras.length,1);
+  assert.equal(gravado.compras[0].data,a.run('hoje()'));
+  assert.equal(gravado.compras[0].valor,1234.5);
+  assert.equal(gravado.compras[0].quantidade,null);
+  assert.equal(gravado.compras[0].local,'Farmácia de exemplo');
+  assert.equal(gravado.status,'A confirmar');
+  assert.equal(a.run('E.gastos.length'),0);
+});
+
+test('completar a quantidade de uma compra sem unidade reaproveita a compra e não redefine uma unidade com movimentos',()=>{
+  const a=ambiente();
+  a.run("delete tCompra.unidade; delete tCompra.estoqueInicial; tCompra.compras=[{id:'recebido',data:hoje(),valor:20,quantidade:null}]; comprarTratamento(tCompra,tCompra.compras[0]);");
+  const form=a.document.querySelector('.trat-form');
+  form.querySelector('[name=quantidade]').value='10';
+  form.onsubmit({preventDefault(){}});
+  assert.match(form.querySelector('[role=alert]').textContent,/unidade/i);
+  assert.equal(a.run('tCompra.compras[0].quantidade'),null);
+  form.querySelector('[name=unidade]').value='comprimidos';
+  form.onsubmit({preventDefault(){}});
+  assert.equal(a.run('tCompra.compras.length'),1);
+  assert.equal(a.run('tCompra.unidade'),'comprimidos');
+  assert.equal(a.run('SaudeTratamentos.saldo(tCompra)'),10);
+  assert.equal(a.run('SaudeTratamentos.podeDefinirUnidade(tCompra)'),false);
+});
+
+test('corrigir a segunda compra antiga sem ID preserva a primeira e a quantidade de movimentos',()=>{
+  const a=ambiente();
+  a.run("tCompra.compras=[{data:hoje(),valor:25},{data:hoje(),valor:45}]; comprarTratamento(tCompra,tCompra.compras[1])");
+  assert.equal(a.run("tCompra.compras.some(c=>c.id)"),false);
+  const form=a.document.querySelector('.trat-form');
+  form.querySelector('[name=quantidade]').value='-5';
+  form.onsubmit({preventDefault(){}});
+  assert.match(form.querySelector('[role=alert]').textContent,/positiva/);
+  form.querySelector('[name=quantidade]').value='';
+  form.querySelector('[name=valor]').value='48,80';
+  form.onsubmit({preventDefault(){}});
+  assert.equal(a.run('tCompra.compras.length'),2);
+  assert.equal(a.run('tCompra.compras[0].valor'),25);
+  assert.equal(a.run('tCompra.compras[0].id'),undefined);
+  assert.ok(a.run('tCompra.compras[1].id'));
+  assert.equal(a.run('tCompra.compras[1].valor'),48.8);
+});

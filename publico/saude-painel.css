@@ -302,3 +302,93 @@
 @media(max-width:600px){.trat-programar{gap:12px}.trat-programar fieldset,.trat-previa{padding:12px}.trat-programar-grade{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.trat-programar label{font-size:13px}.trat-programar input,.trat-programar textarea{font-size:16px}.trat-dias-semana{gap:5px}.trat-dia-chip span{min-width:40px;min-height:44px}.trat-previa-doses{grid-template-columns:1fr}.trat-chip{padding:10px 12px}.trat-programar .rotina-form-acoes{padding-bottom:env(safe-area-inset-bottom,0px)}}
 .trat-programar .trat-programar-grade>label,.trat-programar .trat-dias-semana label.trat-dia-chip{grid-column:auto}
 @media(min-width:370px) and (max-width:600px){.trat-programar .trat-dias-semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.trat-programar .trat-dia-chip span{min-width:0}.trat-programar .trat-hora-chip input{width:100px;padding-left:10px;padding-right:4px}.trat-programar .trat-hora-chip button{min-width:40px}}
+
+/* Medicamentos mantém a mesma hierarquia de Hoje e a tabela de compras
+   pode ser consultada tanto no computador como no detalhe em uma coluna. */
+.sui-meds {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  --med-acento: var(--sui-verde, #286453);
+  --med-tinta: var(--sui-suave, #4b625a);
+}
+.sui-meds h2, .sui-meds h3, .sui-meds p { margin: 0 }
+.sui-meds h2 { font: inherit; font-size: clamp(21px, 2.6vw, 29px); font-weight: 720; line-height: 1.18; letter-spacing: -.035em }
+.sui-meds h3 { font-size: 17px; line-height: 1.35 }
+.sui-meds-topo, .sui-meds-acoes, .sui-meds-categorias {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sui-meds-topo { justify-content: space-between; gap: 12px }
+.sui-meds :where(button,select) { font-family: inherit }
+.sui-meds :is(button,select,summary):focus-visible { outline: 3px solid var(--med-acento); outline-offset: 3px }
+.sui-meds-categorias button[aria-pressed=true] {
+  color: #fff;
+  background: #235e50;
+  border-color: #235e50;
+}
+.sui-meds .sui-meds-situacao { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--med-tinta) }
+.sui-meds select { max-width: 100%; background: var(--card); color: var(--txt); border: 1px solid var(--linha); border-radius: 8px; min-height: 38px; padding: 5px 9px }
+.sui-meds-lista { display: grid; gap: 8px; min-width: 0 }
+.sui-meds .sui-meds-item {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,145px),1fr));
+  align-items: center;
+  gap: 6px 16px;
+  width: 100%;
+  min-height: 60px;
+  padding: 13px 16px;
+  background: var(--card);
+  color: inherit;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.sui-meds .sui-meds-item:hover { border-color: var(--med-acento) }
+.sui-meds-item strong { font-size: 16px }
+.sui-meds-item small, .sui-meds-dados dt { font-size: 12px; color: var(--med-tinta) }
+.sui-meds-detalhe { display: grid; gap: 14px; min-width: 0 }
+.sui-meds-dados {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,150px),1fr));
+  gap: 12px 18px;
+  margin: 0;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--linha);
+  background: var(--card);
+}
+.sui-meds-dados dd { margin: 3px 0 0; font-weight: 630; overflow-wrap: anywhere }
+.sui-meds-historico { min-width: 0; padding: 0 16px; background: var(--card); border: 1px solid var(--linha); border-radius: 12px }
+.sui-meds-historico summary { padding: 13px 0; font-size: 15px; font-weight: 650; cursor: pointer }
+.sui-meds-movimento { padding-block: 10px; border-top: 1px solid var(--linha); overflow-wrap: anywhere }
+.sui-meds-movimento small, .sui-meds-movimento p { color: var(--med-tinta); line-height: 1.5 }
+@media(max-width:650px){
+  .sui-meds { gap: 12px }
+  .sui-meds :is(.btn,select,.sui-meds-historico summary) { min-height: 44px }
+  .sui-meds .sui-meds-item { grid-template-columns: 1fr; padding: 12px 14px }
+  .sui-meds-dados { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px }
+}
+.sui-meds-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+}
+.sui-meds-item > span { color: var(--med-tinta) }
+.sui-meds-detalhe > header small { display: block; color: var(--med-tinta); margin-bottom: 3px }
+.sui-meds-dados > div:last-child { grid-column: 1/-1 }
+.sui-meds-dados dd { color: var(--txt,inherit) }
+.sui-meds-movimento { display: flex; gap: 4px 10px; align-items: center; flex-wrap: wrap }
+.sui-meds-movimento > strong { min-width: min(150px, 100%); font-size: 14px }
+.sui-meds-movimento > p { flex: 1 1 230px }
+@media(max-width:650px){
+  .sui-meds-filtros { align-items: start; flex-direction: column }
+  .sui-meds-movimento > strong { flex-basis: 100% }
+}

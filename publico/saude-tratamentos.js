@@ -52,23 +52,36 @@ const SaudeTratamentos = (() => {
     if(!(numero(t.consumoPorCiclo)>0)||!controlaEstoque(t))throw Error('Informe a quantidade diária e a unidade em Editar antes de marcar o uso.');
     registrarUso(t,{data:hoje(),hora:new Date().toTimeString().slice(0,5),quantidade:numero(t.consumoPorCiclo),tipoRegistro:'check-diario'});
   }
-  function registrarCompra(t,d,compraId){
+  function podeDefinirUnidade(t){
+    return !controlaEstoque(t) && !(numero(t.estoqueInicial)>0)
+      && !(t.usos||[]).length && (t.compras||[]).every(c=>numero(c.quantidade)===null);
+  }
+  function registrarCompra(t,d,compraId,legada=null){
     if(!dataISOValida(d.data)||d.data>hoje())throw Error('Informe a data em que a compra foi recebida.');
-    validarValorSaude(d.valor);const anterior=(t.compras||[]).find(c=>c.id===compraId);if(anterior&&gastoSaude('saude:compra:'+compraId)&&SaudeTratamentos.numero(d.valor)!==valorSaude('saude:compra:'+compraId,anterior))throw Error('Altere o valor no gasto vinculado.');
-    if(!controlaEstoque(t))throw Error('Defina a unidade no tratamento primeiro.');
-    if((d.quantidade!==''&&d.quantidade!=null&&!(numero(d.quantidade)>0))||!String(d.marca||'').trim())throw Error('Informe a marca e uma quantidade positiva, se conhecida.');
-    const item={...(anterior||{}),...d,quantidade:numero(d.quantidade),id:compraId||uid(),atualizadoEm:new Date().toISOString()};
-    const compras=(t.compras||[]).map(x=>({...x})),i=compras.findIndex(x=>x.id===compraId);
-    if(compraId&&i<0)throw Error('Compra não encontrada. Reabra o histórico.');
-    if(i>=0)compras[i]=item;else compras.push(item);
+    validarValorSaude(d.valor);
+    const compras=[...(t.compras||[])];
+    const pos=compraId?compras.findIndex(c=>c.id===compraId):legada?compras.indexOf(legada):-1;
+    if((compraId||legada)&&pos<0)throw Error('Compra não encontrada. Reabra o histórico.');
+    const anterior=compras[pos];
+    if(compraId&&gastoSaude('saude:compra:'+compraId)&&SaudeTratamentos.numero(d.valor)!==valorSaude('saude:compra:'+compraId,anterior))throw Error('Altere o valor no gasto vinculado.');
+    const {unidade, ...dadosCompra}=d;
+    const novaUnidade=String(unidade||'').trim();
+    if(novaUnidade && novaUnidade!==t.unidade && !podeDefinirUnidade(t))throw Error('A unidade precisa corresponder à dos movimentos já registrados.');
+    if(d.quantidade!==''&&d.quantidade!=null){
+      if(!(numero(d.quantidade)>0))throw Error('Informe uma quantidade positiva, se conhecida.');
+      if(!controlaEstoque(t)&&!novaUnidade)throw Error('Informe a unidade para registrar a quantidade recebida.');
+    }
+    const item={...(anterior||{}),...dadosCompra,quantidade:numero(d.quantidade),id:compraId||uid(),atualizadoEm:new Date().toISOString()};
+    if(pos>=0)compras[pos]=item;else compras.push(item);
     const n=saldo({...t,compras});if(n!==null&&n<0)throw Error('A quantidade não pode ficar abaixo do consumo já registrado. Confira os movimentos.');
+    if(novaUnidade)t.unidade=novaUnidade;
     t.compras=compras;
   }
   function lembrete(t){
     if(!ativo(t)||!dataISOValida(t.proximaData)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(t.horario||''))return null;
     return {id:'tratamento-'+t.id+'-'+t.proximaData+'-'+t.horario.replace(':',''),titulo:'Lembrete de cuidado',data:t.proximaData,hora:t.horario,local:'',obs:'Confira seu tratamento na Central do Léo.'};
   }
-  return {ativo,controlaEstoque,numero,formatarNumero,numeroCampo,unidadeExibida,saldo,estoque,registrarCompra,registrarUso,registrarUsoDiario,diario,usoHoje,alertaReposicao,lembrete};
+  return {ativo,controlaEstoque,podeDefinirUnidade,numero,formatarNumero,numeroCampo,unidadeExibida,saldo,estoque,registrarCompra,registrarUso,registrarUsoDiario,diario,usoHoje,alertaReposicao,lembrete};
 })();
 let tratamentoSelecionado='',tratamentoFiltro='ativos';
 function tratamentoCommit(t,fn){
@@ -81,23 +94,68 @@ function tratamentoForm(titulo,campos,base,aoSalvar,{principais=null,obrigatorio
     const grade=form.querySelector('.rotina-form-campos');
     const extras=principais?el('<details class="trat-form-extras"><summary>Mais detalhes</summary><div class="rotina-form-campos"></div></details>'):null;
     if(extras)grade.after(extras);
-    campos.forEach(([k,label,tipo='text',opcoes])=>{const l=el('<label><span>'+esc(label)+'</span></label>');const inp=tipo==='textarea'?el('<textarea rows="3"></textarea>'):opcoes?el('<select>'+opcoesSelect(opcoes,base[k]||'',false)+'</select>'):el('<input type="'+tipo+'">');inp.name=k;if(tipo==='checkbox'){inp.checked=base[k]===true;l.classList.add('trat-campo-check')}else if(opcoes){const escolhido=[...inp.options].find(o=>o.value===String(base[k]??''));if(escolhido)escolhido.selected=true}else inp.value=base[k]??'';if(tipo==='number'){inp.step='any';inp.min='0';inp.inputMode='decimal'}inp.required=obrigatorios.includes(k)||/\*\s*$/.test(label);if(tipo==='textarea')l.classList.add('trat-campo-longo');l.append(inp);(extras&&!principais.includes(k)&&!inp.required?extras.querySelector('.rotina-form-campos'):grade).append(l)});
+    campos.forEach(([k,label,tipo='text',opcoes])=>{const l=el('<label><span>'+esc(label)+'</span></label>');const inp=tipo==='textarea'?el('<textarea rows="3"></textarea>'):opcoes?el('<select>'+opcoesSelect(opcoes,base[k]||'',false)+'</select>'):el('<input type="'+tipo+'">');inp.name=k;if(tipo==='checkbox'){inp.checked=base[k]===true;l.classList.add('trat-campo-check')}else if(opcoes){const escolhido=[...inp.options].find(o=>o.value===String(base[k]??''));if(escolhido)escolhido.selected=true}else inp.value=base[k]??'';if(tipo==='number'){inp.step='any';inp.min='0';inp.inputMode='decimal'}if(k==='valor'&&tipo==='text')inp.inputMode='decimal';inp.required=obrigatorios.includes(k)||/\*\s*$/.test(label);if(tipo==='textarea')l.classList.add('trat-campo-longo');l.append(inp);(extras&&!principais.includes(k)&&!inp.required?extras.querySelector('.rotina-form-campos'):grade).append(l)});
     if(extras){const contar=()=>{const camposExtras=[...extras.querySelectorAll('input,select,textarea')],preenchidos=camposExtras.filter(i=>i.type==='checkbox'?i.checked:String(i.value??'').trim()!=='').length;extras.querySelector('summary').textContent='Mais detalhes · '+camposExtras.length+' campos'+(preenchidos?' · '+preenchidos+(preenchidos===1?' preenchido':' preenchidos'):'')};form.addEventListener('input',contar);form.addEventListener('change',contar);form.addEventListener('invalid',e=>{if(extras.contains(e.target))extras.open=true},true);contar()}
     form.querySelector('[data-cancelar]').onclick=fechar;
-    form.onsubmit=e=>{e.preventDefault();try{const dados={};campos.forEach(([k])=>{const input=form.querySelector('[name="'+k+'"]');dados[k]=input.type==='checkbox'?input.checked:String(input.value??'').trim()});aoSalvar(dados);fechar()}catch(err){if(extras)extras.open=true;form.querySelector('[role=alert]').textContent=err.message}};
+    let enviado=false;
+    form.onsubmit=e=>{
+      e.preventDefault();
+      if(enviado)return;
+      enviado=true;
+      try{
+        const dados={};
+        for(const [k] of campos){
+          const input=form.querySelector('[name="'+k+'"]');
+          dados[k]=input.type==='checkbox'?input.checked:String(input.value??'').trim();
+        }
+        aoSalvar(dados);
+      }catch(err){
+        enviado=false;
+        if(extras)extras.open=true;
+        form.querySelector('[role=alert]').textContent=err.message;
+        return;
+      }
+      fechar();
+    };
     c.append(form);
   });
 }
-function editarTratamento(t,grupo){
-  const novo=!t;t=t||{id:uid(),status:'A confirmar',tipo:'Medicamento',...(grupo?{origemTratamentoId:grupo.id,medico:grupo.medico||''}:{})};
-  tratamentoForm(novo?'Novo medicamento ou cuidado':'Editar medicamento ou cuidado',[
-    ['oque','Nome do medicamento ou cuidado *'],['tipo','Tipo','select',['Medicamento','Suplemento','Procedimento','Fisioterapia','Acompanhamento','Outro']],
-    ['status','Situação','select',['A confirmar','Em andamento','Contínuo','Pausado','Encerrado']],['motivo','Objetivo informado'],
+function tratamentoMudarSituacao(t,para,tipoDestino=t.tipo){
+  const de=t.status||'';
+  if(de===para)return;
+  if(['Medicamento','Suplemento'].some(tipo=>tipo===t.tipo||tipo===tipoDestino)){
+    if(t.historicoSituacao!=null&&!Array.isArray(t.historicoSituacao))throw Error('Confira o formato do histórico de situação antes de alterá-lo.');
+    t.historicoSituacao=[...(t.historicoSituacao||[]),{em:new Date().toISOString(),de,para}];
+  }
+  t.status=para;
+}
+function planosParaItemTratamento(t){
+  return gruposTratamento()
+    .filter(({principal,plano})=>principal&&plano.id&&!plano.origemTratamentoId&&plano.id!==t.id&&!['Medicamento','Suplemento'].includes(plano.tipo))
+    .map(g=>g.plano);
+}
+function editarTratamento(t,grupo,{catalogo=false,tipo='Medicamento',aoSalvar}={}){
+  const novo=!t;
+  t=t||{id:uid(),status:'A confirmar',tipo:catalogo&&tipo==='Suplemento'?'Suplemento':'Medicamento',...(grupo?{origemTratamentoId:grupo.id,medico:grupo.medico||''}:{})};
+  const categorias=catalogo?['Medicamento','Suplemento']:['Medicamento','Suplemento','Procedimento','Fisioterapia','Acompanhamento','Outro'];
+  const situacoes=['A confirmar','Em andamento','Contínuo','Pausado','Encerrado'];
+  const tipos=[...categorias];
+  if(!novo&&!categorias.includes(t.tipo))tipos.unshift({v:t.tipo||'',t:t.tipo?'Categoria atual · '+t.tipo:'Categoria a confirmar'});
+  if(!novo&&!situacoes.includes(t.status))situacoes.unshift({v:t.status||'',t:t.status||'Situação não informada'});
+  const origemInicial=t.origemTratamentoId||'',planos=planosParaItemTratamento(t);
+  const opcoesPlano=[{v:'',t:'Sem vínculo com plano'},...planos.map(p=>({v:p.id,t:p.oque||'Plano sem nome'}))];
+  if(origemInicial&&!planos.some(p=>p.id===origemInicial))opcoesPlano.push({v:origemInicial,t:'Plano de origem a conferir · '+origemInicial});
+  const campoPlano=catalogo||opcoesPlano.length>1?[['origemTratamentoId','Plano de tratamento','select',opcoesPlano]]:[];
+  const nomeItem=catalogo?'medicamento ou suplemento':'medicamento ou cuidado';
+  tratamentoForm((novo?'Novo ':'Editar ')+nomeItem,[
+    ['oque','Nome do '+nomeItem+' *'],['tipo','Tipo','select',tipos],...campoPlano,
+    ['status','Situação','select',situacoes],['motivo','Objetivo informado'],
     ['frequencia','Orientação / dose conforme a receita','textarea'],['usoDiario','Uso diário, conforme a orientação cadastrada','checkbox'],['horariosUsoTexto','Horários confirmados por tomada (ex.: 08:00, 20:00); vazio mantém total diário'],['inicio','Início confirmado','date'],['fim','Término previsto','date'],
     ['medico','Médico / profissional'],['especialidade','Especialidade informada'],['contatoMedico','Telefone do consultório','tel'],['enderecoMedico','Endereço do consultório'],
     ['unidade','Unidade do estoque (cápsula, ampola, g…)'],['estoqueInicial','Estoque inicial disponível','number'],['alertaEstoque','Avisar quando restarem (unidades)','number'],
     ['consumoPorCiclo','Quantidade por tomada configurada ou total diário, sem horários individuais (unidades do estoque)','number'],['intervaloConsumoDias','Intervalo confirmado entre ciclos (dias inteiros)','number'],['proximaData','Próximo cuidado confirmado','date'],['horario','Horário escolhido','time'],['obs','Pendências / orientações adicionais','textarea']
   ],{...t,usoDiario:SaudeTratamentos.diario(t),horariosUsoTexto:(t.horariosUso||[]).join(', ')},d=>{
+    if(!novo&&!E.tratamentos.includes(t))throw Error('Este item foi atualizado em outro acesso. Reabra o cadastro para editar.');
     const horarios=String(d.horariosUsoTexto||'').split(/[,;\s]+/).filter(Boolean);if(horarios.some(h=>!/^([01]\d|2[0-3]):[0-5]\d$/.test(h)))throw Error('Informe horários como 08:00 e 20:00, separados por vírgula.');d.horariosUso=[...new Set(horarios)].sort();delete d.horariosUsoTexto;
     if(d.usoDiario)d.intervaloConsumoDias=1;
     if(t.programacaoTipo){d.programacaoTipo=d.usoDiario?'diario':t.programacaoTipo==='diario'?'intervalo':t.programacaoTipo;if(!d.horariosUso.length)throw Error('Mantenha ao menos um horário ou ajuste em Dias e horários.');}
@@ -107,14 +165,60 @@ function editarTratamento(t,grupo){
     for(const k of ['estoqueInicial','alertaEstoque'])if(d[k]!==''&&!(Number(d[k])>=0))throw Error('Estoque e limite devem ser positivos ou zero.');
     for(const k of ['consumoPorCiclo','intervaloConsumoDias'])if(d[k]!=null&&d[k]!==''&&!(Number.isFinite(Number(d[k]))&&Number(d[k])>0))throw Error('Informe um consumo e intervalo positivos ou deixe em branco.');
     if(d.intervaloConsumoDias!=null&&d.intervaloConsumoDias!==''&&!Number.isInteger(Number(d.intervaloConsumoDias)))throw Error('O intervalo deve ser informado em dias inteiros. Para uso diário, informe o total por dia.');
-    if((t.compras||[]).length||(t.usos||[]).length){if(d.unidade!==t.unidade||String(d.estoqueInicial)!==String(t.estoqueInicial??''))throw Error('Há movimentos registrados: preserve a unidade e o estoque inicial; registre novas compras.');}
-    if(novo){E.tratamentos.push({...t,...d});try{salvar()}catch(e){E.tratamentos.pop();throw e}}else tratamentoCommit(t,()=>Object.assign(t,d));
-    tratamentoSelecionado=t.id;tratamentoGrupoSelecionado=t.origemTratamentoId||t.id;tratamentoVisao='itens';abaSaude='tratamentos';
-  },{principais:['oque','tipo','status','frequencia'],obrigatorios:['oque']});
+    if((t.compras||[]).length||(t.usos||[]).length){
+      const mudouUnidade=d.unidade!==(t.unidade||'');
+      if((mudouUnidade&&!SaudeTratamentos.podeDefinirUnidade(t))||String(d.estoqueInicial)!==String(t.estoqueInicial??''))throw Error('Há movimentos registrados: preserve a unidade e o estoque inicial; registre novas compras.');
+    }
+    if(!categorias.includes(d.tipo)&&(novo||d.tipo!==(t.tipo||'')))throw Error('Escolha uma das categorias disponíveis.');
+    if(!situacoes.some(s=>(typeof s==='string'?s:s.v)===d.status))throw Error('Escolha uma situação válida.');
+    const origem=d.origemTratamentoId??origemInicial;
+    if(origem){
+      const mantemOrfa=!novo&&origem===origemInicial&&origem===t.origemTratamentoId&&!E.tratamentos.some(p=>p.id===origem);
+      const paiValido=planosParaItemTratamento(t).some(p=>p.id===origem);
+      if(!mantemOrfa&&(!paiValido||E.tratamentos.some(p=>p.origemTratamentoId===t.id)))throw Error('Escolha um plano de tratamento principal válido.');
+    }
+    if(origem||t.origemTratamentoId)d.origemTratamentoId=origem;
+    else delete d.origemTratamentoId;
+    if(!d.tipo&&!t.tipo)delete d.tipo;
+    const situacao=d.status;
+    delete d.status;
+    let salvo=t;
+    if(novo){
+      salvo={...t,...d,status:situacao};
+      if(E.tratamentos.some(item=>item.id===salvo.id))throw Error('Este item já foi salvo. Reabra o cadastro.');
+      const mt=Object.getOwnPropertyDescriptor(E,'_mt');
+      E.tratamentos.push(salvo);
+      try{salvar()}catch(e){E.tratamentos.pop();if(mt)Object.defineProperty(E,'_mt',mt);else delete E._mt;throw e}
+    }else{
+      tratamentoCommit(t,()=>{tratamentoMudarSituacao(t,situacao,d.tipo);Object.assign(t,d)});
+    }
+    if(!catalogo){
+      tratamentoSelecionado=salvo.id;tratamentoGrupoSelecionado=salvo.origemTratamentoId||salvo.id;tratamentoVisao='itens';abaSaude='tratamentos';
+    }
+    aoSalvar?.(salvo);
+  },{principais:['oque','tipo','origemTratamentoId','status','frequencia'],obrigatorios:['oque']});
 }
-function comprarTratamento(t,compra){tratamentoForm('Registrar compra',[
-  ['data','Data da compra','date'],['marca','Marca / laboratório comprado'],['quantidade','Quantidade recebida ('+(SaudeTratamentos.unidadeExibida(t.unidade)||'defina a unidade')+')','number'],['local','Farmácia / fornecedor'],['valor','Valor total da compra (R$)','number'],['obs','Observação']
-],compra?{...compra,valor:valorSaude('saude:compra:'+compra.id,compra)??''}:{data:hoje()},d=>tratamentoCommit(t,()=>SaudeTratamentos.registrarCompra(t,d,compra?.id)))}
+function comprarTratamento(t,compra){
+  const valor=compra?.id?valorSaude('saude:compra:'+compra.id,compra):SaudeTratamentos.numero(compra?.valor);
+  const base=compra?{...compra,valor:valor===null?'':valor.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}:{data:hoje()};
+  const unidade=SaudeTratamentos.unidadeExibida(t.unidade);
+  tratamentoForm('Registrar compra',[
+    ['data','Data da compra *','date'],['valor','Valor total da compra (R$)'],['local','Farmácia / fornecedor'],
+    ['quantidade',unidade?'Quantidade recebida ('+unidade+')':'Quantidade recebida','number'],
+    ...(SaudeTratamentos.podeDefinirUnidade(t)?[['unidade','Unidade da quantidade (ex.: comprimidos)']]:[]),
+    ['marca','Marca / laboratório'],['obs','Observação']
+  ],base,d=>{
+    if(d.valor!=='')d.valor=financeiroNumero(d.valor);
+    const posLegada=compra&&!compra.id?(t.compras||[]).indexOf(compra):-1;
+    try{
+      tratamentoCommit(t,()=>SaudeTratamentos.registrarCompra(t,d,compra?.id,compra?.id?null:compra));
+    }catch(erro){
+      // Um rollback restaura os objetos da compra a partir de uma cópia.
+      if(posLegada>=0)compra=t.compras[posLegada];
+      throw erro;
+    }
+  });
+}
 function usarTratamento(t){
   if(['Pausado','Encerrado'].includes(t.status)){alert('Este medicamento está '+t.status.toLowerCase()+'. Confira a situação em Editar antes de registrar um novo uso.');return}
   const confirmar=!SaudeTratamentos.ativo(t);
@@ -127,7 +231,7 @@ function registrarUsoTratamento(t,d){
   return tratamentoCommit(t,()=>{
     if(!SaudeTratamentos.ativo(t)){
       if(['Pausado','Encerrado'].includes(t.status)||!d.confirmarEmUso)throw Error('Marque a confirmação de que o medicamento está em uso para continuar.');
-      t.status='Em andamento';t.usoConfirmadoEm=new Date().toISOString();
+      tratamentoMudarSituacao(t,'Em andamento');t.usoConfirmadoEm=new Date().toISOString();
     }
     const {confirmarEmUso,...uso}=d;if(d.ocorrenciaId&&typeof SaudePainelModelo!=='undefined')SaudePainelModelo.registrarOcorrencia(t,{...uso,quantidade:+d.quantidade,estado:'Registrado'},u=>SaudeTratamentos.registrarUso(t,u));else SaudeTratamentos.registrarUso(t,{...uso,quantidade:+d.quantidade});
   });
@@ -196,7 +300,7 @@ function configurarProgramacaoTratamento(t,d){
   if(((t.usos||[]).length||(t.compras||[]).length)&&unidade!==t.unidade)throw Error('Preserve a unidade dos movimentos já registrados.');
   if(!SaudeTratamentos.ativo(t)&&!d.confirmarEmUso)throw Error('Confirme que este medicamento está em uso para ativar a programação.');
   Object.assign(t,{programacaoTipo:d.programacaoTipo,diasUso:d.programacaoTipo==='semanal'?dias:[],horariosUso:horarios,inicio:d.inicio,fim:d.fim||'',consumoPorCiclo:q,unidade,frequencia:String(d.frequencia||'').trim(),usoDiario:d.programacaoTipo==='diario',intervaloConsumoDias:d.programacaoTipo==='diario'?1:d.programacaoTipo==='intervalo'?intervalo:'',proximaData:d.inicio});
-  if(!SaudeTratamentos.ativo(t)){t.status='Em andamento';t.usoConfirmadoEm=new Date().toISOString()}
+  if(!SaudeTratamentos.ativo(t)){tratamentoMudarSituacao(t,'Em andamento');t.usoConfirmadoEm=new Date().toISOString()}
 }
 // Prévia sem gravação: valida uma cópia e reutiliza o gerador da tabela de doses.
 function preverProgramacaoTratamento(t,d,referencia=hoje()){
@@ -334,7 +438,8 @@ function quadroItensTratamento(itens,grupo,{selecionarPrimeiro=true}={}){
     d.append(el('<header><small>'+esc(t.tipo||'Tratamento')+'</small><h3>'+esc(t.oque||'Tratamento')+'</h3><p>'+esc(t.status||'A confirmar')+(t.inicio?' · início '+fmtDataAno(t.inicio):' · início não confirmado')+'</p></header>'));
     const mostrarUso=id=>{pintar();const linha=[...d.querySelectorAll('[data-uso-id]')].find(r=>r.dataset.usoId===id);if(linha?.closest('details'))linha.closest('details').open=true;const alvo=linha||d.querySelector('.trat-usos-recentes');alvo?.focus({preventScroll:true});alvo?.scrollIntoView({block:'nearest'})};
     const usoDireto=SaudeTratamentos.controlaEstoque(t)||['Medicamento','Suplemento'].includes(t.tipo)?quadroUsoDireto(t,mostrarUso):null;
-    const a=el('<div class="trat-actions"></div>');a.append(acao('✏️ Editar',()=>editarTratamento(t),'ghost mini'));if(SaudeTratamentos.controlaEstoque(t))a.append(acao('🛒 Compra',()=>comprarTratamento(t),'ghost mini'));a.append(acao('📈 Evolução',()=>evolucaoTratamento(t),'ghost mini'),acao('📅 Lembrete',()=>agendaTratamento(t),'ghost mini'));d.append(a);
+    const a=el('<div class="trat-actions"></div>');a.append(acao('✏️ Editar',()=>editarTratamento(t),'ghost mini'));if(SaudeTratamentos.controlaEstoque(t)||['Medicamento','Suplemento'].includes(t.tipo))a.append(acao('🛒 Compra',()=>comprarTratamento(t),'ghost mini'));a.append(acao('📈 Evolução',()=>evolucaoTratamento(t),'ghost mini'),acao('📅 Lembrete',()=>agendaTratamento(t),'ghost mini'));d.append(a);
+    if(['Medicamento','Suplemento'].includes(t.tipo)&&typeof saudeAbrirMedicamento==='function')a.append(acao('Ver em Medicamentos',()=>saudeAbrirMedicamento(t.id),'ghost mini'));
     d.append(el('<section class="trat-info trat-como-tomar"><h4>Como tomar</h4><p class="trat-texto">'+esc(t.frequencia||'Cadastre a orientação da sua receita em Dias e horários.')+'</p></section>'));
     if(typeof SaudePainelModelo!=='undefined')d.append(quadroProgramacaoTratamento(t,pintar));
     if(usoDireto){if(t.programacaoTipo){const manual=el('<details class="trat-info"><summary>Registrar outro uso ou corrigir data e horário</summary></details>');manual.append(usoDireto);d.append(manual)}else d.append(usoDireto);}
@@ -363,8 +468,8 @@ function quadroItensTratamento(itens,grupo,{selecionarPrimeiro=true}={}){
     d.append(el('<details class="trat-info"><summary>🩺 Médico e consultório</summary><p>'+esc(t.medico||'Profissional a informar')+'</p><p>'+esc(t.especialidade||'')+'</p><p>'+esc(t.contatoMedico||'Telefone a informar')+'</p><p>'+esc(t.enderecoMedico||'Endereço a informar')+'</p></details>'));
     const arquivos=el('<details class="trat-info"><summary>📎 Receitas e documentos</summary></details>');arquivos.append(areaArquivos('tratamento:'+t.id,'Adicionar foto ou PDF do tratamento'));if(t.origemTratamentoId&&E.tratamentos.some(x=>x.id===t.origemTratamentoId)){arquivos.append(el('<p>Documentos do plano de origem:</p>'));arquivos.append(areaArquivos('tratamento:'+t.origemTratamentoId,'',true))}d.append(arquivos);
     const hist=el('<details class="trat-info"><summary>🕒 Histórico · '+(compras.length+usos.length+evolucao.length+(t.ocorrencias||[]).filter(o=>!o.desfeitoEm&&o.estado!=='Registrado').length)+' registros</summary></details>');
-    const eventos=[...(t.ocorrencias||[]).filter(o=>!o.desfeitoEm&&o.estado!=='Registrado').map(o=>({...o,ocorrencia:true,texto:o.estado+(o.horaPrevista&&o.horaPrevista!=='dia'?' · planejado '+o.horaPrevista:'')+(o.adiadoPara?' · novo horário '+o.adiadoPara:'')})),...compras.map(x=>({...x,compra:true,texto:'Compra: '+(x.quantidade==null?'quantidade a informar':SaudeTratamentos.formatarNumero(x.quantidade)+' '+SaudeTratamentos.unidadeExibida(t.unidade))+' · '+x.marca})),...usos.map(x=>({...x,texto:'Uso às '+x.hora+': '+SaudeTratamentos.formatarNumero(x.quantidade)+' '+SaudeTratamentos.unidadeExibida(t.unidade),uso:true})),...evolucao.map(x=>({...x,texto:'Evolução: '+x.descricao+(x.efeitos?' · Sintomas: '+x.efeitos:'')+(x.proximo?' · Próximo passo: '+x.proximo:'')}))].sort((a,b)=>b.data.localeCompare(a.data));
-    eventos.forEach(x=>{const row=el('<div class="trat-historico"><b>'+fmtDataAno(x.data)+'</b><p>'+esc(x.texto)+'</p><small>'+esc(x.obs||'')+'</small></div>');if(x.compra){const c=t.compras.find(c=>c.id===x.id),ref='saude:compra:'+c.id,v=valorSaude(ref,c);row.append(el('<p>'+esc(c.local||'Local a informar')+' · '+esc(v===null?'Valor a informar':brl(v))+'</p>'),acao('Corrigir compra',()=>comprarTratamento(t,c),'ghost mini'),acao(gastoSaude(ref)?'💸 Ver gasto vinculado':'💸 Vincular a Gastos',()=>vincularGastoSaude(ref,c),'ghost mini'));}if(x.uso)row.append(acao('Desfazer registro',()=>desfazerUsoTratamento(t,x.id,pintar),'ghost mini'));if(x.ocorrencia)row.append(acao('Desfazer situação',()=>{try{tratamentoCommit(t,()=>t.ocorrencias.find(o=>o.id===x.id).desfeitoEm=new Date().toISOString());pintar()}catch(e){alert(e.message)}},'ghost mini'));hist.append(row)});d.append(hist);
+    const eventos=[...(t.ocorrencias||[]).filter(o=>!o.desfeitoEm&&o.estado!=='Registrado').map(o=>({...o,ocorrencia:true,texto:o.estado+(o.horaPrevista&&o.horaPrevista!=='dia'?' · planejado '+o.horaPrevista:'')+(o.adiadoPara?' · novo horário '+o.adiadoPara:'')})),...compras.map(x=>({...x,compra:x,texto:'Compra: '+(x.quantidade==null?'quantidade a informar':SaudeTratamentos.formatarNumero(x.quantidade)+' '+SaudeTratamentos.unidadeExibida(t.unidade))+(x.marca?' · '+x.marca:'')})),...usos.map(x=>({...x,texto:'Uso às '+x.hora+': '+SaudeTratamentos.formatarNumero(x.quantidade)+' '+SaudeTratamentos.unidadeExibida(t.unidade),uso:true})),...evolucao.map(x=>({...x,texto:'Evolução: '+x.descricao+(x.efeitos?' · Sintomas: '+x.efeitos:'')+(x.proximo?' · Próximo passo: '+x.proximo:'')}))].sort((a,b)=>String(b.data||'').localeCompare(String(a.data||'')));
+    eventos.forEach(x=>{const row=el('<div class="trat-historico"><b>'+fmtDataAno(x.data)+'</b><p>'+esc(x.texto)+'</p><small>'+esc(x.obs||'')+'</small></div>');if(x.compra){const c=x.compra,ref=c.id?'saude:compra:'+c.id:'',v=ref?valorSaude(ref,c):SaudeTratamentos.numero(c.valor);row.append(el('<p>'+esc(c.local||'Local a informar')+' · '+esc(v===null?'Valor a informar':brl(v))+'</p>'),acao('Corrigir compra',()=>comprarTratamento(t,c),'ghost mini'));if(ref)row.append(acao(gastoSaude(ref)?'💸 Ver gasto vinculado':'💸 Vincular a Gastos',()=>vincularGastoSaude(ref,c),'ghost mini'));}if(x.uso)row.append(acao('Desfazer registro',()=>desfazerUsoTratamento(t,x.id,pintar),'ghost mini'));if(x.ocorrencia)row.append(acao('Desfazer situação',()=>{try{tratamentoCommit(t,()=>t.ocorrencias.find(o=>o.id===x.id).desfeitoEm=new Date().toISOString());pintar()}catch(e){alert(e.message)}},'ghost mini'));hist.append(row)});d.append(hist);
   }
   pintar();return sec;
 }
