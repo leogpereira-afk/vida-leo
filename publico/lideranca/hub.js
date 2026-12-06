@@ -2,10 +2,10 @@ import { mountAccountStatus } from './conta-status.js?v=eb89b3590541';
 import { apresentarCiclo } from './apresentar.js';
 import { mountOfficialSnapshot } from './oficial.js?v=6674a4fc1237';
 import { mountLeadership } from './ui.js?v=476ca12d8c60';
-import { mountPeople } from './pessoas.js?v=e5a05f595042';
+import { mountPeople } from './pessoas.js?v=56681c98c4e8';
 import { mountJourney } from './jornada.js';
 import { mountManifesto } from './manifesto.js?v=2b9bb8b57920';
-import { mountVirada } from './painel.js?v=f446ef93cfd0';
+import { mountVirada } from './painel.js?v=50ee4cdd424d';
 
 const sections = [
   ['virada', 'A Virada'],

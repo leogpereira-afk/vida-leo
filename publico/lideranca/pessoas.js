@@ -1,4 +1,5 @@
 import { officialScoreText } from './oficial.js?v=6674a4fc1237';
+import { resumoCombinados } from './combinados.js?v=1f8592927d41';
 
 const levels = ['Com apoio', 'Com autonomia', 'Orienta outras pessoas'];
 const actionStates = ['Combinada', 'Em andamento', 'Concluída'];
@@ -204,19 +205,14 @@ export async function mountPeople(root,store,{portraits={},personId='',initialTa
     });
   }
   function manifestoAssessments(person,section) {
-    const rules=snap.manifestoRules || [];
-    const assessments=new Map((snap.manifestoAssessments || []).filter(a=>a.personId===person.id).map(a=>[a.ruleId,a]));
+    const {items,counts}=resumoCombinados(snap.manifestoRules,snap.manifestoAssessments,person.id);
     section.append(node('h3','','Combinados do manifesto'));
-    if(!rules.length) {
+    if(!items.length) {
       section.append(node('p','person-empty','O manifesto ainda não tem regras ativas.'));
       return;
     }
-    const totals={meets:0,improve:0,pending:0};
     const list=node('div','person-rule-list');
-    for(const rule of rules) {
-      const assessment=assessments.get(rule.id);
-      const status=assessment?.status || 'pending';
-      totals[status]++;
+    for(const {rule,assessment,status,needsReview} of items) {
       const card=node('article','person-record');
       const head=node('div','person-record-head');
       const label=assessment?'Editar avaliação':'Avaliar';
@@ -227,7 +223,7 @@ export async function mountPeople(root,store,{portraits={},personId='',initialTa
       chip.dataset.status=status;
       const statuses=node('div','person-assessment-tags');
       statuses.append(chip);
-      if(assessment && assessment.ruleRevision < rule.revision) {
+      if(needsReview) {
         statuses.append(node('span','person-rule-changed','Regra editada desde a avaliação'));
       }
       card.append(head,statuses,node('p','person-rule-description',rule.description));
@@ -239,7 +235,7 @@ export async function mountPeople(root,store,{portraits={},personId='',initialTa
       list.append(card);
     }
     const summary=node('dl','person-assessment-counts');
-    for(const [status,total] of Object.entries(totals)) {
+    for(const [status,total] of Object.entries(counts)) {
       const pair=node('div');
       pair.dataset.status=status;
       pair.append(node('dt','',assessmentLabels[status]),node('dd','',total));summary.append(pair);

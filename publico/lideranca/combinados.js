@@ -49,6 +49,21 @@ export function manifestoSnapshot(settings) {
   return {manifestoRules:[...rules.values()].map(rule => ({...rule})).concat(custom.map(publicRule)), manifestoAssessments};
 }
 
+export function resumoCombinados(rules = [], assessments = [], personId) {
+  const byRule = new Map();
+  for (const assessment of assessments) {
+    if (assessment.personId === personId) byRule.set(assessment.ruleId, assessment);
+  }
+  const counts = {meets:0, improve:0, pending:0};
+  const items = rules.map(rule => {
+    const assessment = byRule.get(rule.id);
+    const status = Object.hasOwn(counts, assessment?.status) ? assessment.status : 'pending';
+    counts[status]++;
+    return {rule, assessment, status, needsReview: Boolean(assessment && assessment.ruleRevision < rule.revision)};
+  });
+  return {items, counts};
+}
+
 function field(value, label, maxLength, optional = false) {
   const text = typeof value === 'string' ? value.trim() : '';
   if (!text && !optional) throw new Error('Preencha ' + label + '.');

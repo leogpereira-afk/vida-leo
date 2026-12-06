@@ -1,5 +1,5 @@
 import { createLocalReplica, idbRequest as request } from './replica-local.js?v=b96d4d11a1e3';
-import { manifestoActions, manifestoSnapshot } from './combinados.js?v=be40d13356a9';
+import { manifestoActions, manifestoSnapshot } from './combinados.js?v=1f8592927d41';
 
 // Each account has its own IndexedDB cache.
 const entityTypes = { people: 'person', meetings: 'meeting', tasks: 'task', stages: 'stage' };

@@ -1,4 +1,5 @@
 import { officialScoreText } from './oficial.js?v=6674a4fc1237';
+import { resumoCombinados } from './combinados.js?v=1f8592927d41';
 
 const meetingStates = ['Planejada', 'Realizada', 'Cancelada'];
 const taskStates = ['A fazer', 'Em andamento', 'Concluída', 'Cancelada'];
@@ -87,7 +88,7 @@ export async function mountVirada(root, store, options = {}) {
   let active = Object.hasOwn(tabNames, options.initialTab || '') ? options.initialTab : 'summary';
   let ticket = 0, currentDialog = null;
   let taskStage = '', taskPerson = '', meetingStage = '', ledgerPerson = '', peopleQuery = '';
-  let people, meetings, tasks, scores;
+  let people, meetings, tasks, scores, agreements;
   const tabButtons = new Map();
 
   function switchTab(tab) {
@@ -108,6 +109,8 @@ export async function mountVirada(root, store, options = {}) {
     meetings = new Map(snap.meetings.map(item => [item.id, item]));
     tasks = new Map(snap.tasks.map(item => [item.id, item]));
     scores = new Map(snap.scores.map(item => [item.personId, item]));
+    agreements = new Map(cyclePeople.map(person=>[person.id,
+      resumoCombinados(snap.manifestoRules,snap.manifestoAssessments,person.id)]));
     draw();
   }
   function notify(text, error = false) {
@@ -138,7 +141,7 @@ export async function mountVirada(root, store, options = {}) {
     kpi('Encontros previstos', planned.length, counter(snap.meetings.filter(m => m.status === 'Realizada').length, 'realizado', 'realizados'), 'meetings');
     kpi('Missões abertas', open.length, overdue.length ? counter(overdue.length, 'vencida', 'vencidas') : 'Nenhuma vencida', 'tasks');
     kpi('Equipe', snap.people.length, counter(validated, 'missão validada', 'missões validadas'), 'people', true);
-    if (active === 'summary') { renderStages(); summary(); }
+    if (active === 'summary') { teamSummary(); renderStages(); summary(); }
     else if (active === 'meetings') meetingPage();
     else if (active === 'tasks') taskPage();
     else if (active === 'people') teamPage();
@@ -229,12 +232,6 @@ export async function mountVirada(root, store, options = {}) {
         }
       }
     }
-    const board = sections(body,'XP por participante');
-    board.head.append(mini('Consultar equipe',()=>switchTab('people')));
-    const top = orderedPeople();
-    for (const person of top.slice(0,3)) scoreRow(board.list,person,false);
-    if (!top.length) { empty(board.list,'Cadastre as pessoas que participam de A Virada para acompanhar as missões e o XP.'); board.list.append(button('Cadastrar pessoa',()=>editPerson(),'vd-light vd-mini')); }
-
   }
   function labeledFilter(name, control, onchange) {
     control.setAttribute('aria-label',name); control.addEventListener('change',onchange); return control;
@@ -269,8 +266,58 @@ export async function mountVirada(root, store, options = {}) {
   function orderedPeople() {
     return [...snap.people].sort((a,b)=>collate(a.name,b.name));
   }
+  function teamBoard(title) {
+    const board = sections(body,title);
+    if (snap.people.length) {
+      const ruleCount = snap.manifestoRules?.length || 0;
+      const context = [counter(snap.people.length,'líder','líderes'),counter(ruleCount,'combinado ativo','combinados ativos')];
+      if (ruleCount && Array.from(agreements.values()).every(({counts})=>counts.pending===ruleCount)) {
+        context.push('Todas as avaliações estão pendentes');
+      }
+      board.section.insertBefore(el('p','vd-roster-context',context.join(' · ')),board.list);
+    }
+    return board;
+  }
+  function teamSummary() {
+    const board = teamBoard('Líderes e combinados');
+    board.head.append(mini('Consultar equipe',()=>{peopleQuery='';switchTab('people');}));
+    for (const person of orderedPeople()) scoreRow(board.list,person,false);
+    if (!snap.people.length) {
+      empty(board.list,'Cadastre os participantes para acompanhar os combinados e o XP.');
+      board.list.append(button('Cadastrar pessoa',()=>editPerson(),'vd-light vd-mini'));
+    }
+  }
+  function agreementsFor(person) {
+    const {items,counts} = agreements.get(person.id);
+    const area = el('div','vd-agreements');
+    const metrics = el('dl','vd-agreement-counts');
+    for (const [status,label] of [['meets','Cumpre'],['pending','A avaliar'],['improve','Precisa melhorar']]) {
+      const metric = el('div','vd-agreement-count');
+      const value = el('dd','',counts[status]);
+      value.dataset.count = status;
+      if (!counts[status]) value.dataset.zero = '';
+      metric.append(el('dt','',label),value);
+      metrics.append(metric);
+    }
+    area.append(metrics);
+    const improvements = items.filter(item=>item.status==='improve');
+    if (improvements.length) {
+      const list = el('ul','vd-improvement-list');
+      list.setAttribute('aria-label','Combinados que precisa melhorar');
+      for (const item of improvements) {
+        const entry = el('li','',item.rule.title);
+        if (item.needsReview) entry.append(el('span','vd-rule-revision',' · Revisar avaliação'));
+        list.append(entry);
+      }
+      area.append(list);
+    }
+    const otherReviews = items.filter(item=>item.needsReview && item.status!=='improve').length;
+    if (otherReviews) area.append(meta(counter(otherReviews,'avaliação a rever','avaliações a rever')+' entre os demais combinados.'));
+    return area;
+  }
   function scoreRow(list,person,editable) {
     const line = el('article','vd-score-card');
+    line.dataset.personId = person.id;
     const initials = person.name.split(/\s+/).filter(Boolean).slice(0,2).map(s=>s[0]).join('').toLocaleUpperCase('pt-BR');
     const icon=el('span','vd-avatar',initials);icon.setAttribute('aria-hidden','true');
     const photo=localPortrait(options.portraits?.[person.id]);
@@ -283,14 +330,17 @@ export async function mountVirada(root, store, options = {}) {
     const occupation = [person.role, person.company].filter(Boolean).join(' · ');
     if (occupation) main.append(meta(occupation));
     const assigned=snap.tasks.filter(t=>t.personId===person.id&&t.status!=='Cancelada');
-    main.append(meta(assigned.filter(t=>t.status==='Validada').length+' de '+counter(assigned.length,'missão validada','missões validadas')));
+    if (editable || assigned.length) main.append(meta(assigned.filter(t=>t.status==='Validada').length+' de '+counter(assigned.length,'missão validada','missões validadas')));
     const current=scores.get(person.id);
     const managed=!!store.placarPdg;
     let score;
     if (managed) {
       const official=officialScoreText(person);
       score=el('span','vd-score',official.label);
-      if (official.detail) main.append(meta(official.detail));
+      if (official.detail) {
+        score.title=official.detail;
+        if (editable) main.append(meta(official.detail));
+      }
       if (person.officialPoints==null || person.pdgStatus!=='live') score.classList.add('vd-unscored');
       if (current?.missionPoints) main.append(meta(signed(current.missionPoints)+' XP em missões da Central'));
     } else {
@@ -301,15 +351,17 @@ export async function mountVirada(root, store, options = {}) {
       if (hasLocalPoints) main.append(meta(officialLabel));
       if (value==null && !hasLocalPoints) score.classList.add('vd-unscored');
     }
-    line.append(icon,main,score);
+    const identity = el('div','vd-person-info');
+    identity.append(icon,main);
+    line.append(identity,score,agreementsFor(person));
     if (editable) {
       const actions=el('div','vd-actions'); actions.append(mini('Extrato',()=>{ledgerPerson=person.id;switchTab('log');}),
-        options.onProfile ? mini('Abrir ficha',()=>options.onProfile(person.id)) : mini('Editar',()=>editPerson(person))); line.append(actions);
+        options.onProfile ? mini('Abrir ficha',()=>options.onProfile(person.id)) : mini('Editar',()=>editPerson(person))); main.append(actions);
     }
     list.append(line);
   }
   function teamPage() {
-    const board = sections(body,'Equipe e XP');
+    const board = teamBoard('Equipe e XP');
     const actions=el('div','vd-actions');
     actions.append(button('Cadastrar pessoa',()=>editPerson(),'vd-primary'));
     board.head.append(actions);
