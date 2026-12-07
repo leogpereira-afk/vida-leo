@@ -181,3 +181,9 @@
 .aviao-sim-grade input{min-width:0;width:100%;min-height:40px;padding:8px;border:1px solid var(--linha);border-radius:8px;color:var(--tinta);background:var(--papel);font:inherit}
 .aviao-sim-total{margin-top:16px;padding:15px;border:1px solid var(--linha);border-radius:10px}
 .aviao-sim-total strong{color:var(--av-azul);font-size:clamp(18px,3vw,25px);font-variant-numeric:tabular-nums}
+.aviao-simulador.aviao-sim-venda{max-width:none;border:0;border-top:1px solid var(--linha);border-radius:0;padding:clamp(12px,2.5vw,20px)}
+.aviao-sim-venda .aviao-sim-grade{margin-top:12px}
+.aviao-sim-venda-nota{color:var(--suave);font-size:12px;margin:9px 0 0}
+.aviao-sim-venda .aviao-sim-total{margin-top:12px}
+.aviao-sim-venda h4{margin:0 0 5px;font-size:14px}
+.aviao-sim-venda .aviao-sim-prejuizo{color:var(--vermelho)}

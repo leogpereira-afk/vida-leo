@@ -31,8 +31,10 @@ test('Avião gera um gasto por aporte, mensalidade e despesa, corrige o mesmo id
   const dados=registro(tipo);await gravar(a,tipo,dados);await gravar(a,tipo,dados);
   const antes=a.estado(),g=antes.gastos.find(g=>g.aviaoTipo===tipo);
   assert.equal(g.valor,125.23);assert.equal(g.pagoEm,'2026-11-01');assert.equal(g.mes,'2026-11');
+  assert.equal(g.classe,tipo==='aportes'?'Outros':'Avião');
   const base=antes.aviao[tipo][0];await gravar(a,tipo,{...base,[tipo==='aportes'?'valor':'minhaCota']:150.45},base);
   assert.equal(a.estado().gastos.find(g=>g.aviaoTipo===tipo).id,g.id);assert.equal(a.estado().gastos.find(g=>g.aviaoTipo===tipo).valor,150.45);
+  assert.equal(a.estado().gastos.find(g=>g.aviaoTipo===tipo).classe,g.classe);
  }
  assert.equal(a.estado().gastos.length,3);assert.equal(new Set(a.estado().gastos.map(g=>g.id)).size,3);
  a.run('E=carregar();validarBackup(E)');assert.equal(a.estado().gastos.length,3);
