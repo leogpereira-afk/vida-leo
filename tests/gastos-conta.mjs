@@ -167,3 +167,84 @@ test('vínculos, obra, rateio e identificação de fatura incompleta continuam p
   }
   assert.deepEqual(E.gastos,protegido);
 });
+
+test('detalhes da fatura Itaú sobrevivem a outra sessão, edição e reclassificação de crédito',async()=>{
+  const inicial=fixture({gastos:[]});
+  const {version,db}=await inicial.api.ler(catalogo);
+  db.accounts.push({id:'cartao',name:'Cartão de teste',owner:'pessoal',type:'cartao'});
+  const comum={owner:'pessoal',account:'cartao',date:'2030-01-08',statementMonth:'2030-01',
+    statementType:'itau-card',cardLast4:'0420',cat:'A classificar',sub:'',cycle:'Avulsa'};
+  db.rows.push({...comum,id:'compra',desc:'Loja Exemplo',amount:1290,kind:'compra',purchaseDate:'2029-12-15',
+    installment:'01/02',cardCategory:'VESTUÁRIO'},
+    {...comum,id:'iof',desc:'IOF',amount:14,kind:'compra',cardCategory:'IOF',statementCharge:'iof'},
+    {...comum,id:'credito',desc:'Crédito de teste',amount:-35,kind:'revisar',statementCharge:'fee'});
+  await inicial.api.salvar(version,db);
+  const outra=fixture(structuredClone(inicial.E));
+  const atual=await outra.api.ler(catalogo);
+  const porId=(rows,id)=>rows.find(r=>r.id===id);
+  const compra=porId(atual.db.rows,'compra'),credito=porId(atual.db.rows,'credito');
+  assert.deepEqual([compra.statementType,compra.cardLast4,compra.cardCategory,compra.statementMonth,compra.purchaseDate,compra.installment],
+    ['itau-card','0420','VESTUÁRIO','2030-01','2029-12-15','01/02']);
+  assert.equal(porId(atual.db.rows,'iof').statementCharge,'iof');
+  compra.cat='Casa';credito.kind='estorno';
+  const novo=await outra.api.salvar(atual.version,atual.db);
+  assert.equal(porId(novo.db.rows,'compra').cardCategory,'VESTUÁRIO');
+  const estorno=porId(novo.db.rows,'credito');
+  assert.deepEqual([estorno.kind,estorno.statementType,estorno.cardLast4,estorno.statementCharge],['estorno','itau-card','0420','fee']);
+  assert.equal(outra.E.gastosPainel.movimentos.length,0);
+});
+
+test('reenvio do PDF pela mesma fonte após salvar conserva identidades e não seleciona compras repetidas',async()=>{
+  const {preparar,setContas}=await import('../publico/gastos/modelo.mjs');
+  const account={id:'fatura:conferida:itau',name:'Cartão Itaú',type:'cartao',owner:'sem-titular'};
+  const legado=exemplo({id:'anterior',importacaoFatura:{banco:'Itaú'},idImportacaoFatura:'hist',mes:'2030-10'});
+  const {api,E}=fixture({gastos:[legado]});
+  const {db,version}=await api.ler(catalogo);setContas(db.accounts,db);
+  const doc={id:'pdf',from:'2030-11-08',to:'2030-11-08',account:account.id,owner:'pessoal',hash:'pdf-exemplo'};
+  const original={desc:'Loja-exemplo',date:doc.to,statementType:'itau-card',statementMonth:'2030-11',purchaseDate:'2030-10-01',amount:1990,cardLast4:'0111',kind:'compra'};
+  const itens=[original,{...original},{...original,cardLast4:'0222'}];
+  const preparadas=preparar(db,doc,itens);
+  assert.ok(preparadas.every(r=>!r.dup&&!r.similar&&r.owner==='pessoal'));
+  db.docs.push(doc);
+  db.rows.push(...preparadas.map(({cat,dup,similar,proposta,...r})=>({...r,cat:'Casa'})));
+  await api.salvar(version,db);
+  const outra=fixture(structuredClone(E));
+  const recarregada=(await outra.api.ler(catalogo)).db;setContas(recarregada.accounts,recarregada);
+  const deNovo=preparar(recarregada,doc,itens);
+  assert.ok(deNovo.every(r=>r.dup));
+  assert.equal(new Set(deNovo.map(r=>r.key)).size,3);
+});
+
+test('a confirmação do recorrente valida valor e competência uma vez e preserva a ligação inferida após remarcação do preço',async()=>{
+  const conta={id:'cartao-teste',type:'cartao',name:'Cartão',owner:'pessoal'};
+  const p={id:'plano-teste',desc:'Compromisso',amount:1234,cat:'Casa',cycle:'Mensal',account:'sem-fonte',owner:'pessoal'};
+  const {api,E}=fixture({gastos:[],gastosPainel:{plans:[p],accounts:[conta]}});
+  let {db,version}=await api.ler(catalogo);
+  const r={id:'realizado',date:'2030-11-09',statementMonth:'2030-11',desc:'Loja',kind:'compra',owner:'pessoal',account:conta.id,
+    amount:1234,cat:'Casa',recorrenteId:p.id,recorrenteCompetencia:'2030-11'};
+  for(const mudanca of [{amount:1233},{kind:'revisar'},{owner:'empresa:x'},{recorrenteCompetencia:'2030-10'},{recorrenteId:'inexistente'}]){
+    const invalido=structuredClone(db);invalido.rows.push({...r,...mudanca});
+    await assert.rejects(api.salvar(version,invalido),/recorrente|cobrança/);
+  }
+  const duplicado=structuredClone(db);duplicado.rows.push(r,{...r,id:'segundo'});
+  await assert.rejects(api.salvar(version,duplicado),/já está vinculado/);
+  const invalido=structuredClone(db);invalido.rows.push(r);invalido.plans[0].startMonth='2030-12';
+  await assert.rejects(api.salvar(version,invalido),/recorrente|cobrança/);
+  db.rows.push(r);
+  ({db,version}=await api.salvar(version,db));
+  assert.equal(db.rows[0].recorrenteId,p.id);
+  db.plans[0].amount=1500;
+  ({db,version}=await api.salvar(version,db));
+  db.rows[0].cat='Alimentação';
+  await api.salvar(version,db);
+  const relido=fixture(structuredClone(E)),atual=await relido.api.ler(catalogo),linha=atual.db.rows[0];
+  assert.deepEqual([linha.recorrenteId,linha.recorrenteCompetencia,linha.cat],[p.id,'2030-11','Alimentação']);
+  const {resumoComRecorrentes}=await import('../publico/gastos/modelo.mjs');
+  assert.equal(resumoComRecorrentes(atual.db,['2030-11']).previsto,0);
+  delete linha.recorrenteId;delete linha.recorrenteCompetencia;
+  const desfeito=await relido.api.salvar(atual.version,atual.db);
+  assert.equal(desfeito.db.rows[0].recorrenteId,undefined);
+  assert.equal(desfeito.db.rows[0].recorrenteCompetencia,undefined);
+  assert.equal(resumoComRecorrentes(desfeito.db,['2030-11']).previsto,1500);
+  assert.equal(desfeito.db.rows[0].amount,1234);
+});

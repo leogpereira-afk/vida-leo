@@ -124,3 +124,33 @@ test('cobranças conciliadas e itens de outro período não viram detalhes previ
   const r=calcular([p],[pago,compra({date:'2029-04-01'}),compra({kind:'transferencia'})]);
   assert.deepEqual(r.grupos.flatMap(g=>g.itens).map(i=>[i.tipo,i.registro]),[['lancado',pago]]);
 });
+
+test('vínculos explícitos respeitam comprador, fonte e mês, e precedem o encontro por nome',()=>{
+  const planos=[1000,2000,3000,4000].map((amount,i)=>plano({id:'p'+i,amount,desc:'Plano '+i,account:'sem-fonte'}));
+  const linhas=planos.map((p,i)=>compra({id:'l'+i,amount:p.amount,desc:'Comerciante '+i,recorrenteId:p.id,recorrenteCompetencia:mes}));
+  const [primeiro]=linhas;
+  assert.deepEqual([calcular(planos,linhas).previsto,calcular(planos,linhas).conciliados],[0,4]);
+  assert.equal(calcular(planos,linhas,['2030-05']).previsto,10000);
+  assert.equal(calcular(planos,linhas,['2030-03']).previsto,10000);
+  assert.equal(calcular(planos,linhas.map(({recorrenteId,recorrenteCompetencia,...r})=>r)).previsto,10000);
+  const maisCaro=[{...planos[0],amount:1850},...planos.slice(1)];
+  assert.equal(calcular(maisCaro,linhas).previsto,0);
+  for(const mudanca of [{owner:'empresa:x'},{kind:'revisar'},{recorrenteCompetencia:'2030-05'}]){
+    assert.equal(calcular(planos,[{...primeiro,...mudanca},...linhas.slice(1)]).previsto,1000);
+  }
+  assert.equal(calcular([{...planos[0],account:'outro-banco'}],linhas).previsto,1000);
+  assert.equal(calcular([{...planos[0],startMonth:'2030-06'}],linhas).conciliados,0);
+  const dois=[plano({id:'a',desc:'Exemplo A'}),plano({id:'b',desc:'Exemplo B'})];
+  const pagamento=compra({amount:900,desc:'Exemplo B',recorrenteId:'a',recorrenteCompetencia:mes});
+  assert.equal(calcular(dois,[pagamento]).previsto,900);
+  assert.equal(calcular(dois,[compra({desc:'Exemplo A',amount:900}),pagamento]).previsto,900);
+});
+
+test('vínculo de anuidade estimada só substitui a competência confirmada',()=>{
+  const p=plano({cycle:'Anual',amount:12000});
+  const r=compra({amount:1000,recorrenteId:p.id,recorrenteCompetencia:mes});
+  assert.equal(calcular([p],[r]).previsto,0);
+  assert.equal(calcular([p],[r],['2030-05']).previsto,1000);
+  assert.equal(calcular([p],[r],['2031-04']).previsto,1000);
+  assert.equal(calcular([{...p,renewalMonth:'2030-05'}],[r]).conciliados,0);
+});

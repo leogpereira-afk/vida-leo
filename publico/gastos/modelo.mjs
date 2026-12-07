@@ -215,12 +215,30 @@ function previsaoNoMes(plano, competencia) {
   return Math.round(plano.amount * numero / 12) - Math.round(plano.amount * (numero - 1) / 12);
 }
 
+export function aceitaVinculoRecorrente(plano, linha, competencia, conferirValor=true) {
+  if(!plano || !['mensal','anual'].includes(norm(plano.cycle)) || !Number.isSafeInteger(plano.amount) || plano.amount<=0 ||
+    linha.kind!=='compra' || !Number.isSafeInteger(linha.amount) || linha.amount<=0 ||
+    !competencia || competencia!==mes(linha.date) || (linha.statementMonth && linha.statementMonth!==competencia) ||
+    plano.owner!==linha.owner || (sourceId(plano.account)!==FONTE_DESCONHECIDA && sourceId(plano.account)!==sourceId(linha.account)))return false;
+  const previsto=previsaoNoMes(plano,competencia);
+  return previsto!==null && (!conferirValor || previsto===linha.amount);
+}
+
 function periodoDaCobranca(plano, competencia) {
   return recorrenciaAnual(plano) ? competencia.slice(0,4) : competencia;
 }
 
 function identificarCobrancas(planos, lancamentos, anosSelecionados) {
   const periodosPagos = new Map(planos.map(plano => [plano, new Set()]));
+  const porId = new Map(planos.map(p=>[p.id,p]));
+  // Um vínculo confirmado vale somente para a competência escolhida, inclusive
+  // quando outra compra de mesmo nome aparece antes dela na ordenação.
+  for(const linha of lancamentos){
+    const plano=porId.get(linha.recorrenteId),quando=linha.recorrenteCompetencia;
+    if(typeof quando==='string' && anosSelecionados.has(quando.slice(0,4)) && aceitaVinculoRecorrente(plano,linha,quando,false)){
+      periodosPagos.get(plano).add(quando);
+    }
+  }
   const porNome = new Map();
   for (const plano of planos) {
     const nome = norm(plano.desc);
@@ -228,7 +246,7 @@ function identificarCobrancas(planos, lancamentos, anosSelecionados) {
     porNome.get(nome).push(plano);
   }
   for (const linha of lancamentos) {
-    if (linha.kind !== 'compra' || linha.amount <= 0) continue;
+    if (linha.recorrenteId || linha.kind !== 'compra' || linha.amount <= 0) continue;
     const quando = mes(linha.date);
     if (!quando || !anosSelecionados.has(quando.slice(0,4))) continue;
     const nome = norm(linha.desc).replace(/^compra no debito autorizada /,'');
@@ -237,7 +255,8 @@ function identificarCobrancas(planos, lancamentos, anosSelecionados) {
       const inicio = mes(plano.startMonth) || mes(plano.date);
       if (inicio && quando < inicio || plano.owner !== linha.owner) return false;
       if (sourceId(plano.account) !== FONTE_DESCONHECIDA && sourceId(plano.account) !== sourceId(linha.account)) return false;
-      if (periodosPagos.get(plano).has(periodoDaCobranca(plano,quando))) return false;
+      const pagos=periodosPagos.get(plano);
+      if (pagos.has(quando) || pagos.has(periodoDaCobranca(plano,quando))) return false;
       // Valor igual ou frequência explícita, junto de nome e titular. Só a
       // categoria, o valor ou um Pix para revisar não identificam um contrato.
       return frequencia === 'mensal' || frequencia === 'anual'
@@ -288,8 +307,8 @@ export function resumoComRecorrentes(db, months, owner='', account='') {
       if (previsto === null) continue;
       temPrevisao = true;
       const periodo = periodoDaCobranca(plano,mm);
-      if (cobrancas.get(plano).has(periodo)) {
-        pagosNoRecorte.add(periodo);
+      if (cobrancas.get(plano).has(mm) || cobrancas.get(plano).has(periodo)) {
+        pagosNoRecorte.add(cobrancas.get(plano).has(mm)?mm:periodo);
         continue;
       }
       anualRateado = recorrenciaAnual(plano) && !mes(plano.renewalMonth) && !mes(plano.date);
@@ -315,10 +334,128 @@ const sugestoes = [
   [/restaurante/,'Alimentação','Restaurante','Avulsa',false]
 ];
 
-export function sugestao(db, row) {
+const fonteItauConferida = 'fatura:conferida:itau';
+
+// O CSV conferido pode guardar a parcela no fim do estabelecimento, inclusive
+// sem espaço. O PDF nativo a informa em campo próprio.
+function estabelecimentoItau(row) {
+  const descricao = String(row.desc || '').trim();
+  const sufixo = /(?:\s*[-·]?\s*(?:parcela\s*)?\(?)(?<!\d)(\d{1,3})\s*\/\s*(\d{1,3})\)?\s*$/i.exec(descricao);
+  const parcela = sufixo && +sufixo[1] > 0 && +sufixo[1] <= +sufixo[2] ? sufixo : null;
+  const numero = String(row.installment || (parcela ? parcela[1]+'/'+parcela[2] : ''));
+  return {
+    nome:norm(parcela ? descricao.slice(0,parcela.index) : descricao),
+    parcela:numero.replace(/^0*(\d+)\/0*(\d+)$/,'$1/$2')
+  };
+}
+
+function mesmoCartaoItau(anterior, row) {
+  if (anterior.account !== row.account && anterior.account !== fonteItauConferida) return false;
+  if (anterior.cardLast4 && row.cardLast4 && anterior.cardLast4 !== row.cardLast4) return false;
+  if (anterior.owner === row.owner) return true;
+  // Na fonte antiga sem titular, pessoa/obra indicam a finalidade do gasto.
+  return row.account === fonteItauConferida && anterior.account === row.account &&
+    row.owner === 'sem-titular' && (anterior.owner === 'pessoal' || String(anterior.owner).startsWith('obra:'));
+}
+
+function historicoItau(db, contaSelecionada) {
+  const index = new Map();
+  function incluir(linhas, arquivado) {
+    for (const r of linhas || []) {
+      if (r.account !== contaSelecionada && r.account !== fonteItauConferida) continue;
+      if (r.statementType ? r.statementType !== 'itau-card' : r.account !== fonteItauConferida) continue;
+      const {nome,parcela} = estabelecimentoItau(r);
+      if (!nome) continue;
+      if (!index.has(nome)) index.set(nome,[]);
+      index.get(nome).push({r,parcela,arquivado});
+    }
+  }
+  incluir(db.rows,false);
+  incluir(db.arquivados,true);
+  return index;
+}
+
+const dataOriginalItau = r => dataISO(r.purchaseDate) || r.purchaseDayMonth || '';
+function mesmaDataDeCompra(a,b) {
+  if (!a || !b || a === b) return true;
+  if (a.length === b.length) return false;
+  const diaMes = data => data.length === 10 ? data.slice(8)+'/'+data.slice(5,7) : data;
+  return diaMes(a) === diaMes(b);
+}
+
+function possivelDuplicadoItau(row, {nome,parcela}, dados, usados) {
+  const data = dataOriginalItau(row);
+  const candidato = (dados.get(nome) || []).find(item => {
+    const r = item.r;
+    // A compra do mesmo cartão físico pode ter sido atribuída manualmente a
+    // uma obra. Uma reemissão do PDF deve oferecê-la para conferência.
+    const compraDoCartao = r.statementType==='itau-card' && r.account===row.account &&
+      (r.owner==='sem-titular' || String(r.owner).startsWith('obra:')) &&
+      (row.owner==='pessoal' || row.owner==='sem-titular') && row.cardLast4 && r.cardLast4===row.cardLast4 &&
+      data && dataOriginalItau(r) && item.parcela===parcela;
+    return !usados.has(r) && (mesmoCartaoItau(r,row) || compraDoCartao) && r.amount === row.amount &&
+      (mes(r.statementMonth) || mes(r.date)) === row.statementMonth &&
+      (!parcela || !item.parcela || parcela === item.parcela) &&
+      mesmaDataDeCompra(data,dataOriginalItau(r));
+  });
+  if (candidato) usados.add(candidato.r);
+  return Boolean(candidato);
+}
+
+const ramosItau = {
+  alimentacao:'Alimentação', moradia:'Casa e moradia', saude:'Saúde e bem-estar',
+  veiculos:'Transporte e veículos', transporte:'Transporte e veículos',
+  educacao:'Educação e desenvolvimento', vestuario:'Compras e uso pessoal'
+};
+
+function propostaItau(db, row, dados) {
+  if (!consumo(row)) return null;
+  const encargo = row.statementCharge || (norm(row.cardCategory)==='iof' ? 'iof' : '');
+  if (encargo) {
+    const categoria = ['Tarifas e tributos','Impostos e despesas financeiras'].find(cat=>Object.hasOwn(db.cats || {},cat));
+    if (categoria) {
+      const sub = encargo === 'iof' ? 'Tributos' : (/anuidade/.test(norm(row.desc)) ? 'Anuidade' : 'Tarifas');
+      return {cat:categoria,sub:db.cats[categoria].includes(sub) ? sub : '',confianca:'alta',motivo:'Encargo identificado na fatura do Itaú.'};
+    }
+  }
+  const {nome} = estabelecimentoItau(row);
+  const comerciante = row.kind === 'estorno'
+    ? nome.replace(/^(?:cupom(?: de desconto)?|desconto|estorno|cancelamento|devolucao|refund)(?: (?:de|da|do|em))? /,'')
+    : nome;
+  const relevantes = (dados.get(comerciante) || []).filter(({r,arquivado}) =>
+    !arquivado && mesmoCartaoItau(r,row) && consumo(r) && r.cat !== PEND && Object.hasOwn(db.cats || {},r.cat));
+  const cats = new Set(relevantes.flatMap(({r})=>parcelas(r).map(p=>p.cat || PEND)));
+  if (cats.size === 1 && !cats.has(PEND)) {
+    const [cat] = cats;
+    const subs = new Set(relevantes.flatMap(({r})=>parcelas(r).map(p=>p.sub || '')));
+    return {cat,sub:subs.size === 1 ? [...subs][0] : '',confianca:'alta',motivo:'Categoria usada para este estabelecimento no histórico das faturas Itaú.'};
+  }
+  if (cats.size > 1) return {cat:PEND,confianca:'baixa',alternativas:[...cats].filter(cat=>cat!==PEND),
+    motivo:'Este estabelecimento recebeu categorias diferentes nas faturas Itaú. Confira a finalidade.'};
+  const ramo = norm(row.cardCategory);
+  const cat = ramo === 'turismo e entretenim' ? 'Viagens e eventos' : ramosItau[ramo];
+  return cat && Object.hasOwn(db.cats || {},cat) ? {cat,confianca:'media',motivo:'Ramo do estabelecimento informado pelo Itaú. Confira a finalidade.'} : null;
+}
+
+function confrontarRecorrenteItau(db,row) {
+  if (row.kind !== 'compra' || row.amount <= 0 || row.statementCharge) return;
+  const {nome} = estabelecimentoItau(row);
+  if (!nome) return;
+  const candidatos = (db.plans || []).filter(p => aceitaVinculoRecorrente(p,row,row.statementMonth));
+  const mesmoNome=candidatos.filter(p=>norm(p.desc)===nome);
+  const elegiveis=mesmoNome.length ? mesmoNome : candidatos;
+  if (elegiveis.length === 1) return {id:elegiveis[0].id,desc:elegiveis[0].desc};
+}
+
+export function sugestao(db, row, historico) {
   const desc = norm(row.desc);
   const rule = (db.rules || []).find(x => x.key === desc && x.owner === row.owner && x.account === row.account);
-  if (rule && db.cats?.[rule.cat]) return {cat:rule.cat,sub:rule.sub,cycle:rule.cycle,subscription:rule.subscription};
+  if (rule && db.cats?.[rule.cat] && (row.statementType !== 'itau-card' || consumo(row))) return {cat:rule.cat,sub:rule.sub,cycle:rule.cycle,subscription:rule.subscription};
+  if (row.statementType === 'itau-card') {
+    const proposta = propostaItau(db,row,historico || historicoItau(db,row.account));
+    if (proposta) return {cat:proposta.confianca === 'alta' ? proposta.cat : PEND,
+      sub:proposta.confianca === 'alta' ? proposta.sub || '' : '',cycle:'Avulsa',proposta};
+  }
   const match = sugestoes.find(([regex,cat]) => regex.test(desc) && db.cats?.[cat]);
   if (match && row.kind==='compra')return {cat:match[1],sub:match[2],cycle:match[3],subscription:match[4]};
   if (row.bankType && row.kind === 'compra' && row.bankCategory) {
@@ -377,19 +514,38 @@ export function preparar(db, doc, input) {
       matches.get(purchaseFp).add('');
     }
   }
+  const itau = input.some(r=>r.statementType === 'itau-card') ? historicoItau(db,account.id) : null;
+  const itauUsados = new Set();
+  if(itau){
+    // Um documento parcialmente salvo identifica exatamente as ocorrências
+    // marcadas. Elas não devem também ocultar uma segunda compra idêntica.
+    const inicioChave=JSON.stringify([account.id,'doc',doc.hash]).slice(0,-1)+',';
+    for(const lista of itau.values())for(const {r} of lista){
+      if(typeof r.key==='string'&&r.key.startsWith(inicioChave))itauUsados.add(r);
+    }
+  }
+  const titularItau=account.id===fonteItauConferida && account.owner==='sem-titular' &&
+    (db.owners || []).some(o=>o.id===doc.owner) ? doc.owner : account.owner;
   return input.map((x,index) => {
     const date = dataISO(x.date);
     if (!date || !Number.isSafeInteger(x.amount) || !String(x.desc ?? '').trim()) {
       throw Error('Confira data, descrição e valor do movimento ' + (index+1) + '.');
     }
     const row = {...x, date, ref:String(x.ref ?? '').trim(), id:uuid(), doc:doc.id, account:account.id, owner:account.owner};
-    const fp = fingerprint(row);
+    const nativoItau = row.statementType === 'itau-card';
+    if(nativoItau)row.owner=titularItau;
+    const estabelecimento = nativoItau ? estabelecimentoItau(row) : null;
+    const fp = nativoItau ? JSON.stringify([account.owner,row.statementMonth,row.cardLast4 || '',dataOriginalItau(row),
+      row.amount,estabelecimento.nome,estabelecimento.parcela]) : fingerprint(row);
     const count = (counts.get(fp) || 0) + 1;
     counts.set(fp,count);
-    const priorRefs = refs.get(row.ref) || [];
+    const todasRefs = refs.get(row.ref) || [];
+    const priorRefs = nativoItau ? todasRefs.filter(r => mesmoCartaoItau(r,row) &&
+      (mes(r.statementMonth) || mes(r.date)) === row.statementMonth) : todasRefs;
     // A corrected amount with the same bank identifier needs review.
     const sameRef = row.ref && priorRefs.some(v => dataISO(v.date) === row.date && v.amount === row.amount);
-    const key = JSON.stringify(row.ref ? [account.id,'ref',row.ref,row.date,row.amount] : [account.id,'doc',doc.hash,fp,count]);
+    const chaveRef = nativoItau ? [account.id,'ref',row.ref,fp] : [account.id,'ref',row.ref,row.date,row.amount];
+    const key = JSON.stringify(row.ref ? chaveRef : [account.id,'doc',doc.hash,fp,count]);
     // O leitor XLS informa a transação sem os prefixos descritivos de importações anteriores.
     const mesmoArquivado = row.bankType && arquivados.some(anterior =>
       anterior.account === row.account && anterior.date === date && anterior.amount === row.amount &&
@@ -398,14 +554,18 @@ export function preparar(db, doc, input) {
     const dup = Boolean(sameRef || keys.has(key));
     const compraOriginal = row.purchaseDate ? fingerprint({...row,date:row.purchaseDate}) : fp;
     const refsAtFingerprint = matches.get(fp) || matches.get(compraOriginal);
-    const similar = !dup && Boolean(mesmoArquivado || (row.statementMonth && faturasConferidasBtg.has(compraOriginal)) || priorRefs.length || naoVinculados.has(fp) || naoVinculados.has(compraOriginal) || naoVinculadosPorMes.has(monthFingerprint(row)) ||
-      (refsAtFingerprint && (!row.ref || refsAtFingerprint.has('') || refsAtFingerprint.has(row.ref))));
+    const similar = !dup && (nativoItau
+      ? possivelDuplicadoItau(row,estabelecimento,itau,itauUsados)
+      : Boolean(mesmoArquivado || (row.statementMonth && faturasConferidasBtg.has(compraOriginal)) ||
+        priorRefs.length || naoVinculados.has(fp) || naoVinculados.has(compraOriginal) || naoVinculadosPorMes.has(monthFingerprint(row)) ||
+        (refsAtFingerprint && (!row.ref || refsAtFingerprint.has('') || refsAtFingerprint.has(row.ref)))));
     keys.add(key);
     // Identical lines without IDs may be separate purchases in this file.
     if (row.ref) {
       if (!refs.has(row.ref)) refs.set(row.ref,[]);
       refs.get(row.ref).push(row);
     }
-    return {...row, ...sugestao(db,row), key, dup, similar};
+    const recorrentePossivel = nativoItau && confrontarRecorrenteItau(db,row);
+    return {...row, ...sugestao(db,row,itau), key, dup, similar,...(recorrentePossivel ? {recorrentePossivel} : {})};
   });
 }

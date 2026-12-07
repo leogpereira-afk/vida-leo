@@ -187,11 +187,29 @@ async function lerPDF(bytes,tipo) {
   try {
     const doc=await task.promise;
     if(doc.numPages>MAX_PAGES) throw Error('Use um PDF de até 100 páginas.');
-    const linhas=[],paginasBTG=[];
-    let moduloBTG=null, capa=null;
+    const linhas=[],paginasBTG=[],paginasItau=[];
+    let moduloBTG=null,moduloItau=null,capa=null,tokensItau=0;
     for(let n=1;n<=doc.numPages;n++) {
       const page=await doc.getPage(n);
       const {items}=await page.getTextContent();
+      if(n===1&&items.some(i=>i.str&&/banco ita[uú] s\.a\./i.test(i.str))){
+        const leitor=await import('./itau-fatura.mjs?v=ffa4b04ee3c8');
+        if(leitor.faturaItau(items.map(i=>i.str||''))){
+          if(tipo!=='cartao')throw Error('Esta é uma fatura de cartão Itaú. Selecione um cartão de crédito.');
+          moduloItau=leitor;
+        }
+      }
+      if(moduloItau){
+        const tokens=items.filter(i=>i.str?.trim()).map(i=>({
+          s:i.str.trim(),x:i.transform[4],y:i.transform[5],
+          rotacionado:Math.abs(i.transform[1])>.1||Math.abs(i.transform[2])>.1
+        }));
+        tokensItau+=tokens.length;
+        if(tokensItau>120000)throw Error('Fatura Itaú muito extensa. Selecione um PDF mensal.');
+        paginasItau.push({width:page.view[2]-page.view[0],items:tokens});
+        page.cleanup();
+        continue;
+      }
       const pagina=organizarLinhas(items);
       if(!pagina.length) throw Error('PDF com página sem texto. Use um CSV ou OFX.');
       if(n===1 && /btg pactual/i.test(pagina.join(' '))){
@@ -210,6 +228,7 @@ async function lerPDF(bytes,tipo) {
       if(linhas.length>60000) throw Error('PDF muito extenso. Use um CSV ou OFX.');
       page.cleanup();
     }
+    if(moduloItau)return moduloItau.lerFaturaItau(paginasItau);
     if(moduloBTG)return moduloBTG.lerFaturaBTG(capa,paginasBTG);
     const periodo=periodoPDF(linhas);
     const rows=[];

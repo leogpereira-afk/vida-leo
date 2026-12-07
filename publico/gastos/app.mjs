@@ -1,5 +1,5 @@
-import {PEND,naturezas,money,pct,dataISO,mes,shift,ultimo,nomeMes,norm,soma,consumo,assinatura,parcelas,contas,conta,uuid,meses,mesesHistorico,coverage,filterRows,categorias,resumoComRecorrentes,preparar,setContas,catalogo} from './modelo.mjs?v=e0171480766e';
-import {lerArquivo} from './leitor.mjs?v=98d43b3184a8';
+import {PEND,naturezas,money,pct,dataISO,mes,shift,ultimo,nomeMes,norm,soma,consumo,assinatura,parcelas,contas,conta,uuid,meses,mesesHistorico,coverage,filterRows,categorias,resumoComRecorrentes,preparar,setContas,catalogo} from './modelo.mjs?v=4c20b3a84ea1';
+import {lerArquivo} from './leitor.mjs?v=366b9790453d';
 const $=s=>document.querySelector(s);
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opt=(v,t,selected)=>'<option value="'+e(v)+'" '+(v===selected?'selected':'')+'>'+e(t)+'</option>';
@@ -663,14 +663,17 @@ function editor(id){
  }
  if(!existing&&!fontePadrao()){novaFonte(()=>editor(''));return}
  const r=db.rows.find(x=>x.id===id)||{id:'',account:fontePadrao()?.id,owner:'pessoal',desc:'',date:m===mes(now)?now:m+'-01',kind:'compra',cycle:'Avulsa',cat:PEND,sub:''};
+ const planoVinculado=r.recorrenteId&&db.plans.find(plano=>plano.id===r.recorrenteId);
+ const desfazerVinculo=r.recorrenteId?'<label class="pick"><input type="checkbox" name="removerVinculo">Remover vínculo com o recorrente'+(planoVinculado?' · '+e(planoVinculado.desc):'')+(r.recorrenteCompetencia?' · '+e(nomeMes(r.recorrenteCompetencia)):'')+'</label>':'';
  const vinculoOpcional='<details class="dash-disclosure"><summary>Vínculo do lançamento'
    +(r.owner&&r.owner!=='pessoal'?' · '+e(dono(r.owner)):'')+'</summary>'
    +field('Vincular a','<select name="owner">'+ownerOpts(r.owner)+'</select>')+'</details>';
- modal(r.id?'Editar lançamento':'Novo gasto','<form id="editform">'+field('Estabelecimento ou descrição','<input name="desc" required value="'+e(r.desc)+'">')+'<div class="grid2">'+field('Data da transação','<input type="date" name="date" required value="'+e(r.date)+'">')+field('Valor em reais','<input type="number" step=".01" required name="amount" value="'+(r.amount==null?'':r.amount/100)+'">')+field('Quem pagou','<select name="account">'+accountOpts(r.account)+'</select>')+field('Natureza','<select name="kind">'+Object.entries(naturezas).map(([v,t])=>opt(v,t,r.kind)).join('')+'</select>')+field('Frequência','<select name="cycle">'+options(['Avulsa','Mensal','Anual'],r.cycle)+'</select>')+field('Categoria','<select name="cat" id="editcat">'+cats(r.cat)+'</select>')+field('Subcategoria','<input name="sub" id="editsub" list="subs" value="'+e(r.sub)+'"><datalist id="subs">'+(db.cats[r.cat]||[]).map(s=>opt(s,s,'')).join('')+'</datalist>')+'</div>'+vinculoOpcional+'<label class="pick"><input type="checkbox" name="subscription" '+(assinatura(r)?'checked':'')+'>É uma assinatura</label><label class="pick"><input type="checkbox" name="remember">Usar esta classificação nas próximas compras deste fornecedor nesta conta e para este responsável</label>'+((r.parts?.length)?'<p class="notice">Este gasto está dividido. Use “Dividir gasto” para editar as partes.</p>':'')+'<div class="actions">'+(r.id&&consumo(r)?button('Dividir gasto','split',r.id):'')+'<button class="primary">Salvar lançamento</button></div></form>');
+ modal(r.id?'Editar lançamento':'Novo gasto','<form id="editform">'+field('Estabelecimento ou descrição','<input name="desc" required value="'+e(r.desc)+'">')+'<div class="grid2">'+field('Data da transação','<input type="date" name="date" required value="'+e(r.date)+'">')+field('Valor em reais','<input type="number" step=".01" required name="amount" value="'+(r.amount==null?'':r.amount/100)+'">')+field('Quem pagou','<select name="account">'+accountOpts(r.account)+'</select>')+field('Natureza','<select name="kind">'+Object.entries(naturezas).map(([v,t])=>opt(v,t,r.kind)).join('')+'</select>')+field('Frequência','<select name="cycle">'+options(['Avulsa','Mensal','Anual'],r.cycle)+'</select>')+field('Categoria','<select name="cat" id="editcat">'+cats(r.cat)+'</select>')+field('Subcategoria','<input name="sub" id="editsub" list="subs" value="'+e(r.sub)+'"><datalist id="subs">'+(db.cats[r.cat]||[]).map(s=>opt(s,s,'')).join('')+'</datalist>')+'</div>'+vinculoOpcional+desfazerVinculo+'<label class="pick"><input type="checkbox" name="subscription" '+(assinatura(r)?'checked':'')+'>É uma assinatura</label><label class="pick"><input type="checkbox" name="remember">Usar esta classificação nas próximas compras deste fornecedor nesta conta e para este responsável</label>'+((r.parts?.length)?'<p class="notice">Este gasto está dividido. Use “Dividir gasto” para editar as partes.</p>':'')+'<div class="actions">'+(r.id&&consumo(r)?button('Dividir gasto','split',r.id):'')+'<button class="primary">Salvar lançamento</button></div></form>');
  $('#editcat').onchange=()=>{$('#editsub').value='';$('#subs').innerHTML=(db.cats[$('#editcat').value]||[]).map(s=>opt(s,s,'')).join('')};
- $('#editform').onsubmit=ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target));const amount=Math.round(Number(f.amount)*100);if((f.kind==='compra'&&amount<0)||(f.kind==='estorno'&&amount>0))return note('Informe compra positiva e estorno negativo.');
+ $('#editform').onsubmit=ev=>{ev.preventDefault();const {removerVinculo,...f}=Object.fromEntries(new FormData(ev.target));const amount=Math.round(Number(f.amount)*100);if((f.kind==='compra'&&amount<0)||(f.kind==='estorno'&&amount>0))return note('Informe compra positiva e estorno negativo.');
  if(r.parts?.length&&consumo(f)&&amount!==r.amount)return note('Ajuste a divisão antes de alterar o valor.');
  save(d=>{const row={...r,...f,id:r.id||uuid(),amount,subscription:!!f.subscription};if(!consumo(row))delete row.parts;delete row.remember;
+ if(removerVinculo&&r.recorrenteId){delete row.recorrenteId;delete row.recorrenteCompetencia}
  if(r.id)d.rows[d.rows.findIndex(x=>x.id===r.id)]=row;else d.rows.push(row);
  if(f.remember&&consumo(row)&&row.cat!==PEND){const key=norm(f.desc);d.rules=d.rules.filter(v=>v.key!==key||v.owner!==f.owner||v.account!==f.account);d.rules.unshift({key,owner:f.owner,account:f.account,cat:f.cat,sub:f.sub,cycle:f.cycle,subscription:!!f.subscription})}
  if(consumo(row)&&['Mensal','Anual'].includes(row.cycle)&&!d.plans.some(p=>norm(p.desc)===norm(row.desc)&&p.owner===row.owner&&p.account===row.account))d.plans.push({...row,id:uuid()});
@@ -712,17 +715,24 @@ function importer(preferida){
  staged=[];
  const fontes=contas.filter(fonteImportavel);
  const seletor=(id,escolhida)=>'<select id="'+id+'"><option value="">Selecione a origem</option>'+fontes.map(a=>opt(a.id,a.name+' · '+dono(a.owner),escolhida)).join('')+'</select>';
+ const titularLegado=n=>'<div id="titular-legado'+n+'" hidden>'+field('Responsável por esta fatura Itaú',
+   '<select id="titular-fatura'+n+'"><option value="">Manter titular não informado</option>'+db.owners.filter(o=>o.id!=='sem-titular').map(o=>opt(o.id,o.name,'')).join('')+'</select>')+'</div>';
  const arquivos='<input type="file" multiple accept=".csv,.ofx,.pdf,.xls"';
  modal('Importar extrato ou fatura','<form id="upload">'
-   +field('Conta ou cartão deste arquivo',seletor('source',preferida||account))
+   +field('Conta ou cartão deste arquivo',seletor('source',preferida||account))+titularLegado('')
    +button('Cadastrar conta ou cartão','addSource','','textbtn')
-   +'<div class="upload">'+field('CSV, OFX, fatura PDF ou extrato XLS do BTG',arquivos+' id="files" required>')+'</div>'
+   +'<div class="upload">'+field('Fatura em PDF (Itaú ou BTG), extrato XLS do BTG, CSV ou OFX',arquivos+' id="files" required>')+'</div>'
    +'<details class="second-source"><summary>Conferir junto com outra conta ou cartão</summary>'
-   +field('Origem do segundo arquivo',seletor('source2',''))+field('Arquivo da segunda origem',arquivos+' id="files2">')+'</details>'
+   +field('Origem do segundo arquivo',seletor('source2',''))+titularLegado('2')+field('Arquivo da segunda origem',arquivos+' id="files2">')+'</details>'
    +field('Mês do extrato XLS sem fatura','<input id="bank-month" type="month" value="'+e(m)+'">')
-   +'<small>Quando os dois arquivos BTG são enviados juntos, a fatura define o mês do extrato. A prévia abre antes da gravação.</small>'
+   +'<small>Ao enviar um extrato XLS junto com a fatura do mesmo titular, o extrato abre no mês de vencimento. Confira a prévia antes de salvar.</small>'
    +'<div class="actions"><button class="primary">Conferir arquivos</button></div></form>'
    +(parent.abrirFaturaConferidaDaConta?button('Importar CSV de faturas conferidas por obra','faturaConferida','','textbtn'):''));
+ for(const n of ['','2']){
+   const fonte=$('#source'+n),campoTitular=$('#titular-legado'+n);
+   fonte.onchange=()=>{campoTitular.hidden=fonte.value!=='fatura:conferida:itau';};
+   fonte.onchange();
+ }
  $('#upload').onsubmit=async ev=>{
    ev.preventDefault();
    const form=ev.target;
@@ -732,7 +742,8 @@ function importer(preferida){
      if(n==='2'&&!files.length&&!acc)continue;
      if(!files.length||!fontes.some(a=>a.id===acc))return note('Selecione a origem e o arquivo de cada grupo.');
      if(n==='2'&&acc===$('#source').value)return note('Escolha origens diferentes para os dois grupos.');
-     items.push(...files.map(file=>({file,account:acc})));
+     const owner=acc==='fatura:conferida:itau' ? $('#titular-fatura'+n).value : '';
+     items.push(...files.map(file=>({file,account:acc,owner})));
    }
    const submit=form.querySelector('button.primary');submit.disabled=true;submit.textContent='Lendo arquivos…';
    try{await readFiles(items,form,$('#bank-month').value)}finally{submit.disabled=false;submit.textContent='Conferir arquivos'}
@@ -742,22 +753,27 @@ async function readFiles(items,form,bankMonth){
  if(items.length>20)return note('Selecione até 20 arquivos por lote.');
  const sources=[];
  try{
-   for(const {file,account} of items){
+   for(const {file,account,owner} of items){
      let result;
      try{result=await lerArquivo(file,conta(account).type)}
      catch(err){throw Error(file.name+' · '+err.message)}
      if(!form.isConnected||!$('#modal').open)return;
      const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
      const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
-     sources.push({account,name:file.name,hash,...result});
+     sources.push({account,name:file.name,hash,...result,owner:result.statement?.type==='itau-card' ? owner : ''});
    }
-   const months=new Set(sources.filter(s=>s.statement?.type==='btg-card').map(s=>s.statement.month));
    const temp={...db,rows:[...db.rows]};
    const next=[];
    for(const source of sources){
      const {statement}=source;
      let rows=source.rows,hash=source.hash,periodo='';
+     const fonte=conta(source.account);
+     if(statement?.type==='itau-card' && (fonte.type!=='cartao' || /\bbtg\b/.test(norm(fonte.name.split(' · ')[0])) ||
+       fonte.id.startsWith('fatura:conferida:') && fonte.id!=='fatura:conferida:itau')){
+       throw Error('Selecione o cartão Itaú correspondente à fatura.');
+     }
      if(statement?.type==='btg-bank'){
+       const months=new Set(sources.filter(s=>['btg-card','itau-card'].includes(s.statement?.type) && (s.owner||conta(s.account).owner)===fonte.owner).map(s=>s.statement.month));
        if(months.size>1)throw Error('Confira um mês de fatura por vez ao combinar com o extrato.');
        periodo=months.size?[...months][0]:bankMonth;
        if(!periodo)throw Error('Escolha o mês que deseja conferir no extrato XLS.');
@@ -767,6 +783,7 @@ async function readFiles(items,form,bankMonth){
      }
      const dates=rows.map(r=>r.date).sort();
      const doc={id:uuid(),name:source.name,account:source.account,hash,from:dates[0],to:dates.at(-1)};
+     if(source.owner)doc.owner=source.owner;
      const lines=preparar(temp,doc,rows);
      for(const r of lines){
        r.include=!r.dup&&!r.similar;
@@ -781,19 +798,38 @@ async function readFiles(items,form,bankMonth){
    if(form.isConnected&&$('#modal').open)note(err.message);
  }
 }
+function pagamentoDoDocumento(s,doc){
+ const titular=doc.owner||conta(doc.account).owner;
+ const extratos=staged.filter(x=>titular && titular!=='sem-titular' && conta(x.doc.account).type==='banco' && conta(x.doc.account).owner===titular);
+ if(!extratos.length)return 'Para conferir o pagamento desta fatura, inclua também o extrato da conta usada para pagá-la.';
+ const candidatos=extratos.flatMap(x=>x.lines).filter(r=>r.kind==='fatura' && r.amount===s.total && r.amount>0);
+ if(!candidatos.length)return 'Nenhum pagamento de fatura com esse valor foi identificado no extrato selecionado.';
+ const exatos=candidatos.filter(r=>r.date===s.dueDate);
+ if(exatos.length===1)return 'Possível pagamento no extrato em '+dataBR(exatos[0].date)+', com o mesmo valor e vencimento. Confira a correspondência. O pagamento fica fora do consumo.';
+ return 'Há pagamento de fatura com o mesmo valor no extrato. Confira as datas e a origem.';
+}
+function previaItau(s,lines){
+ const debitos=lines.filter(r=>r.amount>0);
+ const tarifa=soma(debitos.filter(r=>r.statementCharge==='fee'),r=>r.amount);
+ const iof=soma(debitos.filter(r=>r.statementCharge==='iof'),r=>r.amount);
+ const linha=(rotulo,valor)=>'<div><dt>'+rotulo+'</dt><dd>'+money(valor)+'</dd></div>';
+ return '<section aria-label="Resumo da fatura Itaú"><h3>Itaú · Fatura de '+e(nomeMes(s.month))+'</h3>'
+   +'<p>Emissão em '+e(dataBR(s.periodEnd))+' · Vencimento em '+e(dataBR(s.dueDate))+'</p>'
+   +'<dl class="import-categories">'+linha('Compras',s.purchases-tarifa-iof)+linha('Tarifas',tarifa)+linha('IOF',iof)
+   +linha('Créditos e estornos',s.credits)+linha('Lançamentos do período',s.current)
+   +(s.financed ? linha('Saldo financiado',s.financed) : '')
+   +linha('Total da fatura',s.total)+'</dl>'
+   +'<details><summary>Fatura anterior</summary><dl class="import-categories">'+linha('Saldo anterior',s.priorBalance)
+   +linha('Pagamento da fatura anterior',Math.abs(s.priorPayment))+'</dl></details></section>';
+}
 function resumoDocumentos(){
  const blocks=[];
  for(const {statement:s,periodo,lines,doc} of staged){
+   if(s?.type==='itau-card')blocks.push(previaItau(s,lines));
    if(s?.type==='btg-card'){
      blocks.push('<p><b>Fatura de '+e(nomeMes(s.month))+'</b> · '+money(s.purchases)+' em compras e '+money(Math.abs(s.credits))+' em créditos. Total do documento: <strong>'+money(s.total)+'</strong>.</p>');
-     const candidatos=staged.filter(x=>x.statement?.type==='btg-bank'&&conta(x.doc.account).owner===conta(doc.account).owner).flatMap(x=>x.lines).filter(r=>r.kind==='fatura'&&r.amount===s.total);
-     const exatos=candidatos.filter(r=>r.date===s.dueDate);
-     if(staged.some(x=>x.statement?.type==='btg-bank'&&conta(x.doc.account).owner===conta(doc.account).owner)){
-       const aviso=exatos.length===1?'Um pagamento no extrato corresponde ao valor e ao vencimento da fatura em '+dataBR(exatos[0].date)+'. Ele fica fora do consumo.'
-         :candidatos.length?'Há pagamentos com o mesmo valor. Confira as datas antes de confirmar.':'O extrato selecionado não mostra um pagamento de fatura nesse valor.';
-       blocks.push('<p>'+e(aviso)+'</p>');
-     }
    }
+   if(s?.type==='itau-card' || s?.type==='btg-card')blocks.push('<p>'+e(pagamentoDoDocumento(s,doc))+'</p>');
    if(s?.type==='btg-bank'){
      const saldo=s.months?.[periodo];
      blocks.push('<p><b>Extrato de '+e(nomeMes(periodo))+'</b> · '+lines.length+' movimentos. Entradas '+money(soma(lines.filter(r=>r.amount<0),r=>-r.amount))+' · Saídas '+money(soma(lines.filter(r=>r.amount>0),r=>r.amount))+'.</p>');
@@ -805,44 +841,83 @@ function resumoDocumentos(){
 }
 function saldoDaSelecao(){
  const catsMap=new Map();
- let compras=0,estornos=0,faturas=0,quantidade=0;
- for(const {lines} of staged){
+ let compras=0,encargos=0,estornos=0,faturas=0,quantidade=0;
+ let creditosPendentes=0,qtdCreditosPendentes=0;
+ for(const {lines,statement} of staged){
    for(const r of lines){
      if(!r.include)continue;
      quantidade++;
      if(r.kind==='fatura')faturas+=r.amount;
+     if(statement?.type==='itau-card' && r.kind==='revisar' && r.amount<0){
+       creditosPendentes+=r.amount;
+       qtdCreditosPendentes++;
+     }
      if(!consumo(r))continue;
-     if(r.kind==='estorno')estornos+=r.amount;else compras+=r.amount;
+     if(r.kind==='estorno')estornos+=r.amount;
+     else if(r.statementCharge)encargos+=r.amount;
+     else compras+=r.amount;
      catsMap.set(r.cat,(catsMap.get(r.cat)||0)+r.amount);
    }
  }
  const ranks=[...catsMap].sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
- return '<p><strong>'+quantidade+' selecionados</strong> · Compras '+money(compras)+' · Estornos '+money(estornos)+' · Consumo líquido '+money(compras+estornos)+' · Pagamentos de fatura fora do consumo '+money(faturas)+'.</p>'
+ const pendencia=qtdCreditosPendentes ? '<p>'+qtdCreditosPendentes+(qtdCreditosPendentes===1?' crédito aguarda':' créditos aguardam')+' revisão ('+money(creditosPendentes)+'). O total da fatura já inclui esse valor. Confira a natureza para apurar o consumo.</p>' : '';
+ return '<p><strong>'+quantidade+' selecionados</strong> · Compras '+money(compras)+(encargos?' · Tarifas e IOF '+money(encargos):'')+' · Estornos classificados '+money(estornos)+' · Consumo líquido classificado '+money(compras+encargos+estornos)+' · Pagamentos de fatura fora do consumo '+money(faturas)+'.</p>'+pendencia
  +'<details><summary>Categorias da seleção</summary><dl class="import-categories">'+ranks.map(([cat,valor])=>'<div><dt>'+e(cat)+'</dt><dd>'+money(valor)+'</dd></div>').join('')+'</dl></details>';
 }
 function linhaDeRevisao(r,key){
  const prop=r.proposta;
  const sugestao=prop ? '<small class="sub">'+(prop.cat!==PEND?'Sugestão: '+e(prop.cat)+' · ':'')+e(prop.motivo||'')+(prop.alternativas?.length?' Opções: '+e(prop.alternativas.join(' / '))+'.':'')+(prop.pergunta?' '+e(prop.pergunta):'')+'</small>' : '';
  const original=r.purchaseDate?dataBR(r.purchaseDate):r.purchaseDayMonth;
- const datas=r.statementMonth?(original?'Compra '+e(original)+' · ':'')+'Competência '+e(nomeMes(r.statementMonth)):e(r.monthOnly ? nomeMes(mes(r.date)) : dataBR(r.date));
- const info=[r.installment?'Parcela '+e(r.installment):'',r.dup?'Já importado':r.similar?'Possível duplicado':''].filter(Boolean).join(' · ');
+ const rotuloData=r.kind==='compra'&&!r.statementCharge?'Compra em ':'Lançamento em ';
+ const datas=r.statementMonth?(original?rotuloData+e(original)+' · ':'')+'Competência '+e(nomeMes(r.statementMonth)):e(r.monthOnly ? nomeMes(mes(r.date)) : dataBR(r.date));
+ const info=[r.cardLast4?'Cartão final '+e(r.cardLast4):'',r.statementCharge==='iof'?'IOF':r.statementCharge==='fee'?'Tarifa':'',
+   r.installment?'Parcela '+e(r.installment):'',r.dup?'Já importado':r.similar?'Possível duplicado':''].filter(Boolean).join(' · ');
+ const podeVincular=r.statementType==='itau-card' && r.recorrentePossivel?.id;
+ const recorrente=podeVincular ? '<label class="pick"><input type="checkbox" data-vinculo="'+key+'">Vincular recorrente neste mês · '+e(r.recorrentePossivel.desc)+'</label><small class="sub" data-status-vinculo="'+key+'"></small>' : '';
  return '<tr><td><input aria-label="Incluir '+e(r.desc)+'" type="checkbox" data-inc="'+key+'" '+(r.include?'checked ':'')+(r.dup?'disabled':'')+'></td><td>'+e(r.desc)+' '+iconeDoCartao(r)
-   +'<span class="sub">'+datas+(info?' · '+info:'')+'</span>'+sugestao+'<select aria-label="Categoria da importação" data-categ="'+key+'">'+cats(r.cat)+'</select></td>'
+   +'<span class="sub">'+datas+(info?' · '+info:'')+'</span>'+sugestao+recorrente+'<select aria-label="Categoria da importação" data-categ="'+key+'">'+cats(r.cat)+'</select></td>'
    +'<td><select aria-label="Natureza da importação" data-kind="'+key+'">'+Object.entries(naturezas).map(([v,t])=>opt(v,t,r.kind)).join('')+'</select></td><td class="num">'+money(r.amount)+'</td></tr>';
 }
 function review(){
  const flat=staged.flatMap(s=>s.lines);
- const docView=({doc,lines},si)=>'<section><h3>'+e(doc.name)+'</h3><small>'+e(conta(doc.account).name)+'</small><div class="scroll"><table class="list"><thead><tr><th>Incluir</th><th>Descrição / categoria</th><th>Natureza</th><th class="num">Valor</th></tr></thead><tbody>'+lines.map((r,ri)=>linhaDeRevisao(r,si+'-'+ri)).join('')+'</tbody></table></div>'
+ const docView=({doc,lines},si)=>'<section><h3>'+e(doc.name)+'</h3><small>'+e(conta(doc.account).name)+(doc.owner?' · '+e(dono(doc.owner)):'')+'</small><div class="scroll"><table class="list"><thead><tr><th>Incluir</th><th>Descrição / categoria</th><th>Natureza</th><th class="num">Valor</th></tr></thead><tbody>'+lines.map((r,ri)=>linhaDeRevisao(r,si+'-'+ri)).join('')+'</tbody></table></div>'
    +'<details><summary>Informar período completo do documento</summary><p class="muted">Confira o intervalo coberto antes de incluí-lo nas médias.</p><div class="flex"><input aria-label="Data inicial" type="date" id="from'+si+'" value="'+e(doc.from)+'"><input aria-label="Data final" type="date" id="to'+si+'" value="'+e(doc.to)+'"><label class="pick"><input id="confirm'+si+'" type="checkbox">Confirmo a cobertura</label></div></details></section>';
  modal('Conferir importação','<div class="notice">'+flat.length+' movimentos lidos · '+flat.filter(r=>r.dup).length+' já importados · '+flat.filter(r=>r.similar).length+' possíveis duplicados</div>'
    +resumoDocumentos()+'<form id="commit"><div id="review-totals" aria-live="polite">'+saldoDaSelecao()+'</div>'+staged.map(docView).join('')+'<div class="actions">'+button('Cancelar','close')+'<button class="primary">Confirmar importação</button></div></form>');
+ const confirmadosNaConta=new Set(db.rows.filter(r=>r.recorrenteId&&r.recorrenteCompetencia)
+   .map(r=>JSON.stringify([r.recorrenteId,r.recorrenteCompetencia])));
+ const opcoes=Array.from($('#commit').querySelectorAll('[data-vinculo]'),controle=>{
+   const key=controle.dataset.vinculo;
+   const [si,ri]=key.split('-').map(Number),r=staged[si].lines[ri];
+   return {controle,r,aviso:$('#commit [data-status-vinculo="'+key+'"]'),chave:JSON.stringify([r.recorrentePossivel.id,r.statementMonth])};
+ });
+ function atualizarVinculos(){
+   const noLote=new Set(opcoes.filter(({r})=>r.recorrenteId).map(o=>o.chave));
+   for(const {controle,r,aviso,chave} of opcoes){
+     const ocupado=confirmadosNaConta.has(chave)||(noLote.has(chave)&&!r.recorrenteId);
+     controle.disabled=ocupado||!r.include||r.kind!=='compra';
+     controle.checked=Boolean(r.recorrenteId);
+     aviso.textContent=ocupado?'Outra cobrança já está vinculada neste mês.':
+       norm(r.desc)!==norm(r.recorrentePossivel.desc)?'O valor coincide. Confira se a cobrança corresponde a esse serviço.':'';
+   }
+ }
+ atualizarVinculos();
  $('#commit').onchange=ev=>{
-   const t=ev.target,key=t.dataset.inc||t.dataset.categ||t.dataset.kind;
+   const t=ev.target,key=t.dataset.inc||t.dataset.categ||t.dataset.kind||t.dataset.vinculo;
    if(!key)return;
    const [si,ri]=key.split('-').map(Number),r=staged[si].lines[ri];
    if(t.dataset.inc)r.include=t.checked&&!r.dup;
    if(t.dataset.kind)r.kind=t.value;
    if(t.dataset.categ){r.cat=t.value;r.sub=r.cat===r.proposta?.cat?r.proposta.sub||'':''}
+   if(t.dataset.vinculo && t.checked && !t.disabled && r.recorrentePossivel){
+     r.recorrenteId=r.recorrentePossivel.id;
+     r.recorrenteCompetencia=r.statementMonth;
+   }
+   if(!r.include || r.kind!=='compra' || (t.dataset.vinculo && !t.checked)){
+     delete r.recorrenteId;
+     delete r.recorrenteCompetencia;
+   }
+   atualizarVinculos();
    const aberto=$('#review-totals details')?.open;
    $('#review-totals').innerHTML=saldoDaSelecao();
    if(aberto)$('#review-totals details').open=true;
@@ -854,7 +929,7 @@ function review(){
  for(const r of lines){
    if(!r.include||r.dup)continue;
    if(r.kind==='compra'&&r.amount<0||r.kind==='estorno'&&r.amount>0)return note('Confira o sinal do lançamento e sua natureza.');
-   const {proposta,bankCategory,bankType,bankTime,...row}=r;
+   const {proposta,recorrentePossivel,bankCategory,bankType,bankTime,...row}=r;
    included.push({...row,doc:doc.id});
  }
  const existing=[...db.docs,...documents].find(v=>v.account===doc.account&&v.hash===doc.hash);
