@@ -1,4 +1,4 @@
-import {PEND,naturezas,money,pct,mes,shift,ultimo,nomeMes,norm,soma,consumo,assinatura,parcelas,contas,conta,uuid,meses,mesesHistorico,coverage,filterRows,categorias,preparar,setContas,catalogo} from './modelo.mjs?v=31a7963f92aa';
+import {PEND,naturezas,money,pct,dataISO,mes,shift,ultimo,nomeMes,norm,soma,consumo,assinatura,parcelas,contas,conta,uuid,meses,mesesHistorico,coverage,filterRows,categorias,preparar,setContas,catalogo} from './modelo.mjs?v=31a7963f92aa';
 import {lerArquivo} from './leitor.mjs?v=b9ae85a93f3c';
 const $=s=>document.querySelector(s);
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -19,7 +19,21 @@ const data=()=>categorias(db,period(),owner,account);
 const cats=v=>options([PEND,...Object.keys(db.cats).sort((a,b)=>a.localeCompare(b,'pt'))],v);
 const companyOpts=v=>db.owners.map(x=>opt(x.id,x.name,v)).join('');
 const dono=id=>db.owners.find(x=>x.id===id)?.name||id||'A conferir';
-const diaDoRegistro=r=>r.monthOnly?mes(r.date).split('-').reverse().join('/'):r.date.split('-').reverse().join('/');
+const dataBR=iso=>iso.split('-').reverse().join('/');
+function datasDoRegistro(r){
+ const referencia=mes(r.date);
+ const dia=r.monthOnly ? '' : dataISO(r.date);
+ const compra=dataISO(r.purchaseDate);
+ const fatura=Boolean(compra || String(r.account||'').startsWith('fatura:conferida:'));
+ return {referencia,dia,compra,rotulo:fatura?'Mês da fatura':'Mês de referência'};
+}
+function quandoDoRegistro(r){
+ const {referencia,dia,compra,rotulo}=datasDoRegistro(r);
+ const principal=dia ? '<time datetime="'+e(dia)+'">'+dataBR(dia)+'</time>' :
+   '<span class="quando-tipo">'+rotulo+' </span><time datetime="'+e(referencia)+'">'+e(nomeMes(referencia))+'</time>';
+ const compraReal=compra && compra!==dia ? '<span class="quando-compra">Compra em <time datetime="'+e(compra)+'">'+dataBR(compra)+'</time></span>' : '';
+ return '<span class="quando-registro">'+principal+compraReal+'</span>';
+}
 const fonteImportavel=a=>['banco','cartao'].includes(a.type);
 const fontePadrao=()=>contas.find(a=>a.id===account&&fonteImportavel(a))||contas.find(fonteImportavel);
 const statusConta=texto=>{$('#sync-status').textContent=texto};
@@ -35,7 +49,7 @@ function coverageLabel() {
  if (!periods.length) return 'Sem histórico';
  const complete = data().complete.length;
  if (periods.length === 1) return complete ? 'Mês completo' : hasKnown() ? 'Mês parcial' : 'Sem fonte';
- return complete+' de '+periods.length+' meses completos';
+ return complete+' de '+periods.length+' meses com cobertura completa';
 }
 function host(){
  if(parent===window||!parent.CentralGastos)throw Error('Abra Gastos no menu da Central e entre na sua conta.');
@@ -68,29 +82,35 @@ function shortMonth(key) {
 }
 
 function periodControls() {
-  const choices = [['mes','Mês'], ['ano','Ano'], ['12','12 meses'], ['todo','Todo o histórico']];
+  const choices = [['mes','Mês'], ['ano','Ano inteiro'], ['12','12 meses'], ['todo','Todo o histórico']];
   const switches = choices.map(([id, label]) =>
     '<button type="button" data-a="setRange" data-id="'+id+'" aria-pressed="'+(id === range)+'">'+label+'</button>'
   ).join('');
-  const history = range === 'todo' ? period() : [];
-  const current = range === 'ano' ? m.slice(0,4) : range === '12' ? shortMonth(shift(m,-11))+' – '+shortMonth(m) : nomeMes(m);
+  const months = period();
+  const first = months[0], last = months.at(-1);
+  const year = m.slice(0,4);
+  const current = range === 'ano' ? 'Ano de '+year : range === '12' ? 'Até '+shortMonth(m) : nomeMes(m);
+  const dates = first ? dataBR(first+'-01')+' a '+dataBR(ultimo(last)) : 'Sem histórico neste filtro';
   function adjacent(step) {
     const direction = step < 0 ? 'prev' : 'next';
     const target = shift(m, step * (range === 'ano' ? 12 : 1));
-    const name = range === 'ano' ? target.slice(0, 4) : nomeMes(target, true);
+    const name = range === 'ano' ? target.slice(0,4) : nomeMes(target, true);
     const caption = '<span class="near-date" aria-hidden="true">'+e(name)+'</span>';
-    const text = step < 0 ? '‹ '+caption : caption+' ›';
-    return '<button type="button" class="'+direction+'" data-a="'+direction+'" aria-label="'+(step < 0 ? 'Período anterior' : 'Próximo período')+'" title="'+e(range==='ano' ? name : nomeMes(target))+'">'+text+'</button>';
+    const label = (range === 'ano' ? 'Ver o ano de '+name : range === '12' ? 'Ver 12 meses até '+nomeMes(target) : 'Ver '+nomeMes(target));
+    return '<button type="button" class="'+direction+'" data-a="'+direction+'" aria-label="'+e(label)+'" title="'+e(label)+'">'+(step<0?'‹ '+caption:caption+' ›')+'</button>';
   }
-  const dateBar = range === 'todo'
-    ? '<span class="history-span">'+(history.length ? shortMonth(history[0])+' – '+shortMonth(history.at(-1)) : 'Sem histórico neste filtro')+'</span>'
-    : '<div class="month">'+adjacent(-1)
-      +button(e(current)+' ▾','picker','','period')
-      +adjacent(1)+'</div>';
+  const dateBar = range === 'todo' ? '' : '<div class="month">'+adjacent(-1)
+    +button(e(current)+' ▾','picker','','period')+adjacent(1)+'</div>';
+  const today = '<button type="button" class="period-today" data-a="currentMonth"'+(range==='mes'&&m===mes(now)?' disabled':'')+'>Mês atual</button>';
   const active = [owner?dono(owner):'', account?conta(account)?.name:''].filter(Boolean);
-  return '<div class="ctrl"><div class="range-tabs" aria-label="Abrangência do período" role="group">'+switches+'</div>'+dateBar
+  const monthNav = range==='mes' || range==='ano' ? '<div class="month-strip" role="group" aria-label="Escolher um mês de '+year+'">'+meses(m,'ano').map(key=>{
+    const selected=range==='mes'&&key===m;
+    return '<button type="button" data-a="pick" data-id="'+key+'" aria-label="Ver '+e(nomeMes(key))+'" aria-pressed="'+selected+'" title="'+e(nomeMes(key))+'">'+e(nomeMes(key,true))+'</button>';
+  }).join('')+'</div>' : '';
+  return '<div class="ctrl"><div class="range-tabs" aria-label="Abrangência do período" role="group">'+switches+'</div>'+dateBar+today
     +'<button class="filter-toggle" data-a="filters" aria-expanded="'+filtersOpen+'" aria-controls="extra-filters">Filtros'
     +(active.length?' · '+e(active.join(' / ')):'')+'</button></div>'
+    +'<div class="period-context"><div class="period-dates" role="status"><strong>Período selecionado</strong><span>'+e(dates)+'</span></div>'+monthNav+'</div>'
     +'<div class="filter-fields flex" id="extra-filters" '+(filtersOpen?'':'hidden')+'>'
     +field('Responsável','<select id="owner">'+opt('','Todos',owner)+companyOpts(owner)+'</select>')
     +field('Conta ou cartão','<select id="account">'+opt('','Todas as fontes',account)+accountOpts(account)+'</select>')
@@ -124,7 +144,9 @@ function gastos(){
  return '<div class="cards">'+card(situacao.titulo,money(hasKnown()?ds.total:null),coverageLabel()+' · '+(situacao.nota||'compras menos estornos'),true)+card('Saídas bancárias',money(bankPresent?out:null),'Débitos em extratos, incluindo faturas')+card('A classificar',String(pending.length),money(soma(pending,r=>soma(parcelas(r).filter(p=>p.cat===PEND),p=>p.amount)))+' em consumo')+'</div><section class="panel"><div class="section"><div><h2>Lançamentos</h2><small>'+rs.length+' movimentos no período</small></div><div class="actions">'+button('Categorias','manage')+button('Cobertura','coverage')+'</div></div><div class="list-tools"><label class="searchbox"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Buscar lançamento" id="q" placeholder="Buscar nome, categoria ou valor" value="'+e(query)+'"><kbd aria-hidden="true">/</kbd></label><div class="flex scope-tabs">'+[['todos','Todos'],['pendentes','A classificar'],['natureza','Natureza a conferir'],['assinaturas','Assinaturas'],['banco','Extrato bancário']].map(([v,t])=>button(t,'scope',v,scope===v?'active':'')).join('')+'</div></div><div id="table">'+listArea()+'</div></section>';
 }
 function listRows() {
- const tokens = norm(query).split(' ').filter(Boolean);
+ const padraoDia=/\b(?:\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})\b/g;
+ const diasExatos=(query.match(padraoDia)||[]).map(dataISO);
+ const tokens = norm(query.replace(padraoDia,' ')).split(' ').filter(Boolean);
  return rows().filter(r => {
    const parts = parcelas(r);
    if (group && (!consumo(r) || !parts.some(p => p.cat === group))) return false;
@@ -132,9 +154,10 @@ function listRows() {
    if (scope === 'natureza' && r.kind !== 'revisar') return false;
    if (scope === 'assinaturas' && !(consumo(r) && assinatura(r))) return false;
    if (scope === 'banco' && conta(r.account)?.type !== 'banco') return false;
-   if (!tokens.length) return true;
-   const date = r.date.split('-').reverse().join('/');
-   const fields = [r.desc, dono(r.owner), conta(r.account)?.name, r.date, date, r.cycle,
+   if (!tokens.length && !diasExatos.length) return true;
+   const {referencia,dia,compra}=datasDoRegistro(r);
+   if (!diasExatos.every(d=>d && (d===dia || d===compra))) return false;
+   const fields = [r.desc, dono(r.owner), conta(r.account)?.name, referencia, dataBR(referencia), nomeMes(referencia), dia, dataBR(dia), compra, dataBR(compra), r.cycle,
      naturezas[r.kind], assinatura(r)?'assinatura':'', money(r.amount), ...parts.flatMap(p => [p.cat,p.sub])];
    if (parts.some(p => p.cat === 'Inteligência artificial')) fields.push('IA', 'I.A.');
    const searchable = norm(fields.join(' '));
@@ -159,7 +182,15 @@ function listArea(){const rs=listRows();
  const pager=pages>1?'<div class="list-meta pager"><span>'+String(listPage*pageSize+1)+'–'+Math.min((listPage+1)*pageSize,rs.length)+' de '+rs.length+'</span><button data-a="pagePrev" '+(listPage===0?'disabled':'')+'>Anterior</button><button data-a="pageNext" '+(listPage===pages-1?'disabled':'')+'>Próxima</button></div>':'';
  return searchInfo+breakdown(rs)+
  (checked.size?'<div class="notice">'+checked.size+' selecionados · '+button('Classificar em lote','batch','','textbtn')+'</div>':'')+
- (rs.length?'<table class="list"><thead><tr><th></th><th>Lançamento</th><th class="desktop">Categoria / natureza</th><th class="num">Valor</th></tr></thead><tbody>'+visible.map(r=>'<tr><td><label class="pick"><input type="checkbox" '+(r.locked?'disabled ':'')+'aria-label="Selecionar '+e(r.desc)+'" data-check="'+e(r.id)+'" '+(checked.has(r.id)?'checked':'')+'></label></td><td>'+button(e(r.desc),'edit',r.id,'textbtn')+'<span class="sub">'+e(diaDoRegistro(r))+' · '+e(conta(r.account).name)+' · '+e(dono(r.owner))+'</span><span class="mobilecat">'+e(consumo(r)?(r.parts?.length?'Dividido em '+r.parts.length+' categorias':r.cat):naturezas[r.kind])+'</span></td><td class="desktop">'+e(consumo(r)?(r.parts?.length?'Dividido em '+r.parts.length+' categorias':r.cat):naturezas[r.kind])+'<span class="sub">'+e(consumo(r)?[r.sub,r.cycle==='Avulsa'?'':r.cycle].filter(Boolean).join(' · '):'')+'</span></td><td class="num">'+money(amountInGroup(r))+'</td></tr>').join('')+'</tbody></table>'+pager:query?'<p class="empty">Tente outra palavra, categoria ou data.</p>':'<p class="empty">Nenhum lançamento neste recorte. '+button('Importar arquivo','import','','textbtn')+'</p>');
+ (rs.length?'<table class="list"><thead><tr><th></th><th scope="col" class="desktop">Data / referência</th><th scope="col">Lançamento</th><th scope="col" class="desktop">Categoria / natureza</th><th scope="col" class="num">Valor</th></tr></thead><tbody>'+visible.map(r=>{
+   const quando=quandoDoRegistro(r);
+   const categoria=consumo(r)?(r.parts?.length?'Dividido em '+r.parts.length+' categorias':r.cat):naturezas[r.kind];
+   return '<tr><td><label class="pick"><input type="checkbox" '+(r.locked?'disabled ':'')+'aria-label="Selecionar '+e(r.desc)+'" data-check="'+e(r.id)+'" '+(checked.has(r.id)?'checked':'')+'></label></td>'+
+     '<td class="desktop data-linha">'+quando+'</td><td><span class="data-no-celular">'+quando+'</span>'+button(e(r.desc),'edit',r.id,'textbtn')+
+     '<span class="sub">'+e(conta(r.account).name)+' · '+e(dono(r.owner))+'</span><span class="mobilecat">'+e(categoria)+'</span></td>'+
+     '<td class="desktop">'+e(categoria)+'<span class="sub">'+e(consumo(r)?[r.sub,r.cycle==='Avulsa'?'':r.cycle].filter(Boolean).join(' · '):'')+
+     '</span></td><td class="num">'+money(amountInGroup(r))+'</td></tr>';
+ }).join('')+'</tbody></table>'+pager:query?'<p class="empty">Tente outra palavra, categoria ou data.</p>':'<p class="empty">Nenhum lançamento neste recorte. '+button('Importar arquivo','import','','textbtn')+'</p>');
 }
 function previousCompare(){
  if(range!=='mes')return '';
@@ -168,8 +199,13 @@ function previousCompare(){
  const currentEnd=m+'-'+lastDay;
  const comparable=(k,end)=>{const c=coverage(db,k,owner,account);return c.statuses.length&&c.statuses.every(x=>x.last&&x.last>=end)};
  if(!comparable(m,currentEnd)||!comparable(before,priorEnd))return '<p class="muted">Comparação com o mês anterior pendente de cobertura das fontes.</p>';
- const acc=(k,end)=>soma(filterRows(db,[k],owner,account).filter(r=>consumo(r)&&r.date<=end),r=>r.amount);
- const previous=acc(before,priorEnd),current=acc(m,currentEnd);
+ const currentRows=filterRows(db,[m],owner,account).filter(consumo);
+ const priorRows=filterRows(db,[before],owner,account).filter(consumo);
+ if ((currentEnd<ultimo(m)&&currentRows.some(r=>r.monthOnly)) || (priorEnd<ultimo(before)&&priorRows.some(r=>r.monthOnly))) {
+   return '<p class="muted">Comparação até o dia '+currentEnd.slice(-2)+' indisponível. Há lançamentos com apenas o mês de referência.</p>';
+ }
+ const sumUntil=(records,end)=>soma(records.filter(r=>r.date<=end),r=>r.amount);
+ const previous=sumUntil(priorRows,priorEnd),current=sumUntil(currentRows,currentEnd);
  return '<p class="muted">Comparação até '+currentEnd.slice(-2)+'/'+m.slice(5)+' · '+money(current)+' neste mês e '+money(previous)+' no anterior'+(previous>0?' ('+pct((current-previous)/previous)+' de variação)':'')+'.</p>';
 }
 function dashboardBase() {
@@ -237,7 +273,7 @@ function showDashboardDetail(id) {
   const item = dashboardBase().records.get(id);
   if (!item) return;
   const table = item.list.length ? '<div class="scroll"><table class="list"><thead><tr><th>Data / fonte</th><th>Lançamento</th><th class="num">Valor</th></tr></thead><tbody>' +
-    item.list.slice().sort((a,b) => b.date.localeCompare(a.date)).map(r => '<tr><td>' + e(diaDoRegistro(r)) +
+    item.list.slice().sort((a,b) => b.date.localeCompare(a.date)).map(r => '<tr><td>' + quandoDoRegistro(r) +
       '<span class="sub">' + e(conta(r.account)?.name || '') + '</span></td><td>' + button(e(r.desc), 'edit', r.id, 'textbtn') +
       '<span class="sub">' + e(dono(r.owner)) + '</span></td><td class="num">' + money(item.value(r)) + '</td></tr>').join('') +
     '</tbody></table></div>' : '<p class="empty">' + (item.amount === null ? 'Sem fonte disponível para este recorte.' : 'Nenhum lançamento compõe este indicador no período.') + '</p>';
@@ -333,7 +369,17 @@ function recorrentes(){
  const hits=rows().filter(r=>consumo(r)&&['Mensal','Anual'].includes(r.cycle));
  return '<div class="cards">'+card('Previsto por mês',money(soma(plans,p=>p.cycle==='Anual'?Math.round(p.amount/12):p.amount)),plans.length+' compromissos cadastrados',true)+card('Cobrado no período',money(hasKnown()?soma(hits,r=>r.amount):null),'Já incluído no consumo')+card('Cobranças identificadas',String(hits.length),'Nos lançamentos filtrados')+'</div><section class="panel"><h2>Assinaturas e compromissos</h2><div class="scroll"><table class="list"><thead><tr><th>Serviço</th><th>Frequência</th><th>Categoria</th><th class="num">Valor previsto</th><th class="num">Cobrado no período</th></tr></thead><tbody>'+plans.map(p=>{const match=hits.filter(r=>norm(r.desc)===norm(p.desc)&&r.owner===p.owner&&r.account===p.account);return '<tr><td>'+e(p.desc)+'<span class="sub">'+e(dono(p.owner))+' · '+e(conta(p.account).name)+'</span></td><td>'+e(p.cycle)+'</td><td>'+e(p.cat)+'</td><td class="num">'+money(p.amount)+'</td><td class="num">'+(match.length?money(soma(match,r=>r.amount)):'Sem cobrança identificada')+'</td></tr>'}).join('')+'</tbody></table></div></section>';
 }
-function picker(){modal('Escolher o período','<div class="section">'+button('‹','year','-1')+'<strong>'+pickerYear+'</strong>'+button('›','year','1')+'</div><div class="monthgrid">'+Array.from({length:12},(_,i)=>{const k=pickerYear+'-'+String(i+1).padStart(2,'0');return button(nomeMes(k,true),'pick',k,k===m?'active':'')}).join('')+'</div><div class="actions" style="margin-top:16px">'+button('Mês atual','pick',mes(now))+button('Ano inteiro','pickYear',String(pickerYear))+'</div>')}
+function picker(){
+ const rolling=range==='12';
+ const title=rolling?'Escolher o mês final dos 12 meses':'Escolher mês ou ano';
+ const grid=Array.from({length:12},(_,i)=>{
+   const key=pickerYear+'-'+String(i+1).padStart(2,'0');
+   return button(e(nomeMes(key).split(' de ')[0]),rolling?'pickEnd':'pick',key,key===m&&range!=='ano'?'active':'');
+ }).join('');
+ const yearNav='<div class="section"><button type="button" data-a="year" data-id="-1" aria-label="Ano anterior">‹</button><strong>'+pickerYear+'</strong><button type="button" data-a="year" data-id="1" aria-label="Próximo ano">›</button></div>';
+ const footer=rolling?'':button('Ver o ano inteiro de '+pickerYear,'pickYear',String(pickerYear));
+ modal(title,yearNav+'<div class="monthgrid">'+grid+'</div>'+footer);
+}
 function showCoverage(){
  const byMonth=period().map(key=>({key,bySource:new Map(coverage(db,key,owner,account).statuses.map(s=>[s.account.id,s]))}));
  const present=new Set(byMonth.flatMap(m=>[...m.bySource.keys()]));
@@ -350,7 +396,7 @@ function showCoverage(){
 function editor(id){
  const existing=db.rows.find(x=>x.id===id);
  if(existing?.locked || existing?.monthOnly){
-   modal(existing.desc,'<p>'+e(diaDoRegistro(existing))+' · '+e(dono(existing.owner))+'</p><strong>'+money(existing.amount)+'</strong><p>Os detalhes e a edição deste registro ficam no cadastro de origem.</p>'+button('Abrir cadastros','legacy'));
+   modal(existing.desc,'<p>'+quandoDoRegistro(existing)+'</p><p>'+e(dono(existing.owner))+'</p><strong>'+money(existing.amount)+'</strong><p>Os detalhes e a edição deste registro ficam no cadastro de origem.</p>'+button('Abrir cadastros','legacy'));
    return;
  }
  if(!existing&&!fontePadrao()){novaFonte(()=>editor(''));return}
@@ -479,9 +525,14 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]
  if(a==='close')return close();if(a==='picker'){pickerYear=Number(m.slice(0,4));return picker()}if(a==='year'){pickerYear+=Number(id);return picker()}
  if(a==='coverage')return showCoverage();if(a==='novo'||a==='edit')return editor(id);if(a==='split')return split(id);if(a==='manage')return manage();if(a==='batch')return batch();if(a==='import')return importer();if(a==='addSource')return novaFonte(importer);if(a==='addpart')return;
  if(a==='tab'){tab=id;scope='todos';group='';query=''}if(range!=='todo'&&(a==='prev'||a==='next'))m=shift(m,(a==='prev'?-1:1)*(range==='ano'?12:1));
+ if(a==='currentMonth'){m=mes(now);range='mes'}
+ if(a==='pickEnd'){m=id;range='12';close()}
  if(a==='pick'||a==='drillMonth'){m=id;range='mes';if(a==='drillMonth'){tab='Gastos do mês';scope='todos';group='';query=''}close()}
  if(a==='pickYear'){m=id+'-'+m.slice(5);range='ano';close()}if(a==='subscriptionRows'){tab='Gastos do mês';scope='assinaturas';group='';query=''}if(a==='scope')scope=id;if(a==='drill'){tab='Gastos do mês';group=id;scope='todos';query=''}if(a==='clearGroup')group='';
- checked.clear();render();if(a==='clearSearch')$('#q')?.focus();if(a==='prev'||a==='next'||a==='setRange')$(a==='setRange'?'[data-a="setRange"][aria-pressed="true"]':'[data-a="'+a+'"]')?.focus();
+ checked.clear();render();
+ if(a==='pick'||a==='currentMonth')$('.month-strip [aria-pressed="true"]')?.focus();
+ if(a==='pickYear'||a==='pickEnd')$('.month .period')?.focus();
+ if(a==='clearSearch')$('#q')?.focus();if(a==='prev'||a==='next'||a==='setRange')$(a==='setRange'?'[data-a="setRange"][aria-pressed="true"]':'[data-a="'+a+'"]')?.focus();
 });
 document.addEventListener('change',ev=>{const t=ev.target;if(t.dataset.check){if(t.checked)checked.add(t.dataset.check);else checked.delete(t.dataset.check);$('#table').innerHTML=listArea();return}
  if(!['owner','account'].includes(t.id))return;listPage=0;if(t.id==='owner')owner=t.value;if(t.id==='account')account=t.value;checked.clear();render()});

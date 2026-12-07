@@ -286,3 +286,37 @@ main{max-width:100%;padding:0 4px 24px}
 .account-tools{justify-content:space-between;margin:4px 0 8px}
 .account-tools button{font-size:.78rem;min-height:28px;padding:3px 7px}
 #sync-status{color:var(--soft);font-size:.76rem}
+
+.period-context {display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;padding:8px 0;border-bottom:1px solid var(--line)}
+.period-dates {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px;font-size:.86rem}
+.period-dates strong {font-weight:600;color:var(--soft)}
+.period-dates span {font-weight:650;font-variant-numeric:tabular-nums}
+.month-strip {display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:3px;max-width:640px;flex:1 1 475px}
+.month-strip button {padding:3px 5px;min-height:32px;border-color:transparent;background:transparent;text-transform:capitalize;color:var(--soft)}
+.month-strip button:hover {background:var(--wash);color:var(--accent)}
+.month-strip button[aria-pressed=true] {background:var(--wash);border-color:#baa3d7;color:#50258a;font-weight:750}
+.period-today {color:var(--accent);font-size:.82rem}
+.monthgrid button::first-letter {text-transform:uppercase}
+.monthgrid {margin-bottom:12px}
+@media(max-width:740px){
+ .ctrl .range-tabs {width:100%;min-width:0}
+ .ctrl .range-tabs button {min-height:40px}
+ .ctrl .month {min-width:0;flex:1 1 150px}
+ .ctrl .month button,.ctrl .period-today,.ctrl .filter-toggle {min-height:40px}
+ .period-context {gap:4px;padding-block:6px}
+ .month-strip {flex-basis:100%;max-width:none}
+}
+@media(max-width:540px){
+ .month-strip {grid-template-columns:repeat(6,minmax(0,1fr))}
+ .month-strip button {min-height:40px}
+}
+/* Datas e competências dos lançamentos. */
+.list .data-linha {width:9.8rem}
+.quando-registro {display:block;font-variant-numeric:tabular-nums;line-height:1.35}
+.quando-registro>time {font-weight:620}
+.quando-tipo,.quando-compra {display:block;color:var(--soft);font-size:.76rem}
+.data-no-celular {display:none}
+@media(max-width:740px){
+ .data-no-celular {display:block;margin-bottom:2px;font-size:.78rem}
+ .data-no-celular .quando-tipo {display:inline;margin-right:.3em}
+}

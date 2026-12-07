@@ -100,6 +100,22 @@ try{
  const saved=JSON.stringify(estado), writes=gravacoes;
  await frame.getByRole('button',{name:'Importar extrato ou fatura'}).click();await frame.locator('#source').selectOption(card);
  await conferir(frame,[csv,fatura],3,true);assert.equal(gravacoes,writes);assert.equal(JSON.stringify(estado),saved);
+ // Recortes e competência devem continuar consultáveis sem disparar uma gravação.
+ await frame.locator('[data-a="setRange"][data-id="ano"]').click();
+ assert.match(await frame.locator('.period-dates').innerText(),/01\/01\/2026 a 31\/12\/2026/);
+ await frame.getByRole('button',{name:'Ver novembro de 2026',exact:true}).click();
+ assert.match(await frame.locator('.period-dates').innerText(),/01\/11\/2026 a 30\/11\/2026/);
+ const legacy=frame.locator('table.list tbody tr').filter({hasText:'Registro de teste já existente'});
+ assert.ok((await legacy.innerText()).includes('Mês de referência'));
+ assert.ok(!(await legacy.innerText()).includes('01/11/2026'));
+ await frame.locator('[data-a="setRange"][data-id="12"]').click();
+ await frame.locator('[data-a="picker"]').click();
+ await frame.locator('[data-a="pickEnd"][data-id="2026-02"]').click();
+ assert.match(await frame.locator('.period-dates').innerText(),/01\/03\/2025 a 28\/02\/2026/);
+ assert.equal(await frame.locator('[data-a="setRange"][aria-pressed=true]').getAttribute('data-id'),'12');
+ await frame.getByRole('button',{name:'Mês atual',exact:true}).click();
+ assert.equal(await frame.locator('[data-a="setRange"][aria-pressed=true]').getAttribute('data-id'),'mes');
+ assert.equal(gravacoes,writes);
  await ctx.close();
  const mobile=await abrir(390);
  await mobile.frame.getByRole('button',{name:'Todo o histórico',exact:true}).click();
