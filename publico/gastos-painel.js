@@ -1,7 +1,7 @@
 /* Importação local de faturas conferidas. O arquivo não é enviado como anexo. */
 const GastosImportacao=(()=>{
  const campos=['Banco','Data da compra','Descrição','Separação gerencial','Projeto','Categoria sugerida','Tipo','Parcela','Valor líquido R$','Vencimento','Competência','Conferência','Identificador de conferência'];
- const formas={'BTG':'Cartão BTG','Itaú':'Cartão Itaú'};
+ const formas={'BTG':'Cartão BTG','Itaú':'Cartão Itaú','Caixa':'Cartão Caixa','Santander':'Cartão Santander','Sicoob':'Cartão Sicoob'};
  const limpo=v=>String(v??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,'');
  const dataValida=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
  const inteiro=v=>Math.round(Number(v)*100);
@@ -38,6 +38,7 @@ const GastosImportacao=(()=>{
          vencimento=get('Vencimento'),dataCompra=get('Data da compra'),idFonte=get('Identificador de conferência'),
          categoria=get('Categoria sugerida'),escopo=get('Separação gerencial'),projeto=get('Projeto'),
          parcela=get('Parcela'),tipo=get('Tipo'),conferencia=get('Conferência');
+   if(/(?:pagamentodefatura|quitacaodefatura|pagamentoefetuado|obrigadopelopagamento|^pagamentoboleto|saldodafaturaanterior|saldofaturaanterior|^saldoanterior|^totaldafaturaanterior)/.test(limpo(oque)))falha('quitação de cartão ou saldo anterior não são despesas novas.');
    if(!Object.hasOwn(formas,banco)||!oque||oque.length>250||!categoria||categoria.length>100||projeto.length>100||conferencia.length>600)falha('banco, descrição ou categoria inválidos.');
    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)||!dataValida(vencimento)||vencimento.slice(0,7)!==mes||(dataCompra&&(!dataValida(dataCompra)||dataCompra>vencimento)))falha('datas ou competência inválidas.');
    if(!/^-?\d{1,9},\d{2}$/.test(valor)||!inteiro(valor.replace(',','.')))falha('informe um valor não nulo com duas casas decimais.');

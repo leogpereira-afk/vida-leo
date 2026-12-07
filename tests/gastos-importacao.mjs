@@ -53,3 +53,16 @@ test('Prévia não grava e confirmação usa uma única sincronização',async()
  assert.equal(a.run('E.gastos.length'),3);assert.equal(a.run('nSyncImport'),1);
  assert.equal(a.run('GastosUI.estado().meses[0]'),11);
 });
+test('Mais emissores preservam a origem sem comprovar pagamento',()=>{
+ const {mod}=obter(),r=linhas[1].slice();
+ for(const b of ['Caixa','Santander','Sicoob']){
+  r[0]=b;const a=mod.ler(gerar([r]))[0];
+  assert.equal(a.pago,'Cartão '+b);assert.equal(a.situacao,'Não informado');
+ }
+});
+test('Pagamentos de cartão e saldos anteriores não viram despesa',()=>{
+ const {mod}=obter(),r=linhas[1].slice();
+ for(const d of ['Pagamento de fatura do cartão','Obrigado pelo pagamento','Pagamento efetuado','Saldo anterior','PAGAMENTO-BOLETO BANCARIO']){
+  r[2]=d;assert.throws(()=>mod.ler(gerar([r])),/não são despesas/);
+ }
+});
