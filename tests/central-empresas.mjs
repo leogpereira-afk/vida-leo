@@ -33,9 +33,10 @@ test('Excluir empresa fica acessível no contexto em todas as abas sem excluir a
  }
  assert.equal(a.run('JSON.stringify(E)'),antes);
 });
-test('Empresas pertence ao grupo Dinheiro e Gestão conserva a rota bancária',()=>{
+test('Empresas pertence ao grupo Dinheiro e Gestão abre o planejamento e mantém a rota bancária',()=>{
  const a=app();
- assert.equal(a.run("MODS.find(m=>m.id==='bancos').nome"),'Gestão');
+ assert.equal(a.run("MODS.find(m=>m.id==='gestao').destino"),'./estrategia/#grupo/resumo/semana');
+ assert.ok(a.run("MODS.find(m=>m.id==='bancos').render===vBancos"));
  assert.equal(a.run("MODS.find(m=>m.id==='empresas').grupo"),'');
  assert.ok(a.run("MODS.findIndex(m=>m.id==='empresas')>MODS.findIndex(m=>m.grupo==='Dinheiro')"));
  assert.ok(a.run("MODS.findIndex(m=>m.id==='empresas')<MODS.findIndex(m=>m.grupo==='Vida')"));
