@@ -31,7 +31,9 @@ test('custos têm cadastro e aparecem na lista unificada, com data obrigatória 
 test('dashboard vazio renderiza, preserva os dados e permite abrir um lançamento',()=>{
  const {run,document}=setup();run("vDashboardAviao(document.getElementById('main'))");assert.match(document.getElementById('main').textContent,/Nenhum pagamento/);
  run("E.aviao.despesas=[{id:'t',natureza:'avulso',data:'2026-01-01',pagoEm:'2026-01-02',descricao:'Exemplo',minhaCota:10,status:'Pago'}];document.getElementById('main').replaceChildren();vDashboardAviao(document.getElementById('main'))");
- document.querySelector('table button').click();assert.match(document.querySelector('[role=dialog]').textContent,/Editar custo da aeronave/);
+ document.querySelector('.av-pagos-destaque button').click();
+ assert.match(document.querySelector('.av-extrato').textContent,/Exemplo/);
+ document.querySelector('.av-extrato button').click();assert.match(document.querySelector('[role=dialog]').textContent,/Editar custo da aeronave/);
  assert.equal(run('E.aviao.despesas.length'),1);
 });
 
@@ -88,4 +90,19 @@ test('percentual usa desembolso histórico e não divide por base zero',()=>{
  run('E.aviao.valorCotaAtual=500');assert.equal(run('gastosDashboardAviao(E.aviao).percentualDiferenca'),-50);
  run('E.aviao.valorCotaAtual=null');assert.equal(run('gastosDashboardAviao(E.aviao).percentualDiferenca'),null);
  run('E.aviao.valorCotaAtual=100;E.aviao.aportes=[];E.aviao.despesas=[]');assert.equal(run('gastosDashboardAviao(E.aviao).percentualDiferenca'),null);
+});
+
+test('meses começam no primeiro pagamento e os detalhes anuais respeitam a data paga',()=>{
+ const {run,document}=setup();
+ run(`E.aviao.mensalidades=[];E.aviao.despesas=[
+ {descricao:'Anterior',data:'2024-10-05',pagoEm:'2025-01-02',minhaCota:10,status:'Pago'},
+ {descricao:'Atual',data:'2025-12-05',pagoEm:'2026-02-02',minhaCota:12.34,status:'Pago'},
+ {descricao:'Futuro',data:'2027-02-02',minhaCota:999,status:'Pendente'}];
+ filtro.aviaoGastosAno='2026';vDashboardAviao(document.getElementById('main'))`);
+ const painel=document.querySelector('.aviao-dashboard');
+ assert.match(painel.textContent,/Primeiro pagamento registrado em janeiro de 2025/);
+ const mes=[...painel.querySelectorAll('button')].find(b=>b.textContent.includes('fevereiro de 2026'));
+ assert.match(mes.textContent,/12,34/);mes.click();
+ const detalhe=document.querySelector('.av-extrato');
+ assert.match(detalhe.textContent,/Atual/);assert.doesNotMatch(detalhe.textContent,/Anterior|Futuro/);
 });
