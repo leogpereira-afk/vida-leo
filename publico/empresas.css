@@ -193,3 +193,28 @@
 .empresa-contexto{flex-wrap:wrap}
 .empresa-contexto .empresa-acoes-contexto{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
 .empresa-acoes-contexto .btn{white-space:nowrap}
+
+.bancos-layout .bancos-busca-topo[hidden],.bancos-layout>.topo .btn[hidden]{display:none}
+
+.bancos-layout .bancos-lateral{padding:14px;background:var(--card);border:1px solid var(--linha);border-radius:14px;gap:6px}
+.bancos-layout .gestao-nav-titulo{margin:0 0 6px;padding:3px 8px;color:var(--suave);font-size:12px;font-weight:650}
+.bancos-layout .bancos-escopo:has(.bancos-empresas){border-top:1px solid var(--linha);padding-top:12px;margin-top:8px;display:block}
+.bancos-layout .bancos-lateral .workspace-tabs button{border:1px solid transparent;border-radius:7px;background:transparent;box-shadow:none}
+.bancos-layout .bancos-lateral .workspace-tabs button[aria-pressed="true"]{background:var(--verde-cl);border-inline-start:3px solid var(--verde);color:var(--verde)}
+.bancos-layout .bancos-lateral .workspace-tabs button:hover{background:var(--bg)}
+.bancos-layout .bancos-filtros label.gestao-titular-mobile{display:none}
+.gestao-resultado h2{font-size:clamp(18px,2vw,24px);margin:0;line-height:1.25}
+.gestao-resultado p{margin:3px 0 0}
+.bancos-layout .bancos-origem{flex-wrap:wrap}
+.bancos-layout .gestao-resultado{flex:1 1 180px}
+.bancos-layout .bancos-grade>.banco-card:only-child{grid-column:1/-1}
+.bancos-layout .banco-dados-rapidos{padding:12px;border-radius:8px;background:var(--bg)}
+.bancos-layout .banco-dados-rapidos dd{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.bancos-layout .gestao-vazio{grid-column:1/-1;border:1px dashed var(--linha);border-radius:10px;padding:16px}
+@media(min-width:861px){.bancos-layout .banco-dados-rapidos{grid-template-columns:1fr 1fr minmax(0,2fr)}.bancos-layout .banco-dados-rapidos>div:last-child{grid-column:auto}}
+@media(max-width:860px){
+  .bancos-layout .bancos-filtros label.gestao-titular-mobile{display:grid;padding:0;max-width:none}
+  .gestao-titular-mobile select{width:100%;min-height:44px;border:1px solid var(--linha);border-radius:8px;background:var(--card);color:var(--tinta);font:inherit;padding:8px}
+  .bancos-escopo:has(.gestao-titular-mobile) .bancos-empresas,.bancos-escopo:has(.gestao-titular-mobile) .gestao-nav-titulo{display:none}
+}
+@media(max-width:700px){.bancos-lateral>.gestao-nav-titulo{display:none}}

@@ -68,12 +68,12 @@ const resources=demo ? recursos(ctx) : recursosConta({...ctx,request}),flows=flu
 function navButton(cmd,id,label,art,active=false){return '<button class="rail-btn'+(active?' active':'')+'" data-cmd="'+cmd+'" data-id="'+id+'" '+(active?'aria-current="page"':'')+'>'+art+'<span>'+label+'</span></button>';}
 function sidebar(){
   const brand='<div class="rail-brand"><img src="../assets/logo-leonardo-goncalves.png" alt="Leonardo Gonçalves"></div>';
-  $('#rail').innerHTML=brand+'<nav><a class="back-central" href="../#empresas"><span aria-hidden="true">←</span> Voltar à Central</a><p class="rail-label">Estratégia</p>'+navButton('company','grupo','Visão do grupo',icon('resumo'),state.company==='grupo'&&state.tab==='resumo')+'<p class="rail-label">Empresas</p>'+Object.entries(companies).map(([id,label])=>navButton('company',id,label,'<span aria-hidden="true" class="mark '+marks[id][1]+'">'+marks[id][0]+'</span>',state.company===id)).join('')+'<p class="rail-label">Atalhos</p>'+navButton('tab','reuniao','Reunião da semana',icon('reuniao'),state.tab==='reuniao')+navButton('tab','acervo','Acervo e fontes',icon('acervo'),state.tab==='acervo')+'</nav><div class="rail-bottom">'+navButton('phone','','Abrir no celular',icon('celular'))+'</div>';
+  $('#rail').innerHTML=brand+'<nav><a class="back-central" href="../#inicio"><span aria-hidden="true">←</span> Início da Central</a><p class="rail-label">Estratégia</p>'+navButton('company','grupo','Visão do grupo',icon('resumo'),state.company==='grupo'&&state.tab==='resumo')+'<p class="rail-label">Empresas</p>'+Object.entries(companies).map(([id,label])=>navButton('company',id,label,'<span aria-hidden="true" class="mark '+marks[id][1]+'">'+marks[id][0]+'</span>',state.company===id)).join('')+'<p class="rail-label">Gestão</p><a class="gestao-link" href="../#estrategia">Planejamento anual</a><a class="gestao-link" href="../#bancos">Bancos e documentos</a><p class="rail-label">Atalhos</p>'+navButton('tab','reuniao','Reunião da semana',icon('reuniao'),state.tab==='reuniao')+navButton('tab','acervo','Acervo e fontes',icon('acervo'),state.tab==='acervo')+'</nav><div class="rail-bottom">'+navButton('phone','','Abrir no celular',icon('celular'))+'</div>';
 }
 function periodSelector(){if(!demo)return '<label class="period-select">'+icon('calendar')+'<select id="period" aria-label="Período"><option value="hoje">Hoje</option><option value="semana">Esta semana</option><option value="reuniao">Desde a última reunião</option></select></label>';return '<label class="period-select">'+icon('calendar')+'<select id="period" aria-label="Período"><option value="hoje">Hoje · 6 dez.</option><option value="semana">Semana · 30 nov. a 6 dez.</option><option value="reuniao">Desde a última reunião</option></select></label>';}
 function render(){if(!ready || locked)return;sidebar();
   $('#mobile-company').innerHTML='<option value="grupo">Grupo inteiro</option>'+Object.entries(companies).map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join('');
-  $('#mobile-company').value=state.company;const group=state.company==='grupo';const overviewTab=state.tab==='resumo';const label=overviewTab?(group?'Visão do grupo':name(state.company)):tabText[state.tab];const bread=overviewTab?'Empresas & Estratégia':(group?'Grupo inteiro':name(state.company));
+  $('#mobile-company').value=state.company;const group=state.company==='grupo';const overviewTab=state.tab==='resumo';const label=overviewTab?(group?'Visão do grupo':name(state.company)):tabText[state.tab];const bread=overviewTab?'Planejamento e Estratégia':(group?'Grupo inteiro':name(state.company));
   const action=({resumo:['new-task','Nova ação']})[state.tab];
   const showPeriod=['resumo','diario'].includes(state.tab);
   $('#heading').innerHTML='<div><span class="context-line">'+esc(bread)+'</span><h1>'+esc(label)+'</h1>'+(overviewTab?'<p class="subtitle">'+esc((demo || state.company!=='grupo' ? subtitles[state.company] : 'Dados disponíveis da Impresilk e acompanhamento da diretoria.'))+'</p>':'')+'</div><div class="head-actions">'+(showPeriod?periodSelector():'')+(action?'<button data-cmd="'+action[0]+'" class="btn primary">'+icon('mais')+action[1]+'</button>':'')+'</div>';
@@ -84,11 +84,11 @@ function render(){if(!ready || locked)return;sidebar();
   $('#conteudo').innerHTML=content();
   const nav=$('#tabs'), active=nav.querySelector('.selected');
   if(active){const r=active.getBoundingClientRect(),n=nav.getBoundingClientRect();if(r.right>n.right)nav.scrollLeft+=r.right-n.right+8;else if(r.left<n.left)nav.scrollLeft+=r.left-n.left-8;}
-  document.title=label+' · Empresas & Estratégia';
+  document.title=label+' · Planejamento e Estratégia';
 }
 function phone(){
   const address='https://leogpereira-afk.github.io/vida-leo/estrategia/';
-  modal('Abrir no celular','<div class="phone-panel"><p>Escaneie o código para abrir Empresas &amp; Estratégia no celular.</p><img class="qr" src="telefone.png" alt="Código QR para Empresas e Estratégia"><a class="phone-url" href="'+address+'">Abrir Empresas &amp; Estratégia</a><p class="muted">'+(demo?'As alterações da demonstração ficam neste navegador.':'Entre com sua conta da Central para consultar os mesmos registros.')+'</p></div>');
+  modal('Abrir no celular','<div class="phone-panel"><p>Escaneie o código para abrir Planejamento e Estratégia no celular.</p><img class="qr" src="telefone.png" alt="Código QR para Empresas e Estratégia"><a class="phone-url" href="'+address+'">Abrir Planejamento e Estratégia</a><p class="muted">'+(demo?'As alterações da demonstração ficam neste navegador.':'Entre com sua conta da Central para consultar os mesmos registros.')+'</p></div>');
 }
 document.addEventListener('change',e=>{if(e.target.id==='mobile-company')return setCompany(e.target.value);if(e.target.id==='period' && ['hoje','semana','reuniao'].includes(e.target.value))switchView({period:e.target.value});});
 document.addEventListener('click',e=>{const el=e.target.closest('[data-cmd]');if(!el||el.disabled)return;const a=el.dataset.cmd,id=el.dataset.id||'';
@@ -122,7 +122,7 @@ function bloquear() {
   locked=true;ready=false;contaConfirmada=false;clearInterval(intervaloConta);
   conta?.stop();controle?.destruir();close();
   $('#conteudo').replaceChildren();$('#dialog-content').replaceChildren();$('#sync-diario').replaceChildren();
-  acesso('Entre com a conta do titular na Central e abra Empresas & Estratégia.')
+  acesso('Entre com a conta do titular na Central e abra Planejamento e Estratégia.')
 }
 function statusConta(status) {
   if(locked)return;
