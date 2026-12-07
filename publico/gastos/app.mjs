@@ -591,7 +591,7 @@ function resumoDocumentos(){
      const candidatos=staged.filter(x=>x.statement?.type==='btg-bank'&&conta(x.doc.account).owner===conta(doc.account).owner).flatMap(x=>x.lines).filter(r=>r.kind==='fatura'&&r.amount===s.total);
      const exatos=candidatos.filter(r=>r.date===s.dueDate);
      if(staged.some(x=>x.statement?.type==='btg-bank'&&conta(x.doc.account).owner===conta(doc.account).owner)){
-       const aviso=exatos.length===1?'Um pagamento no extrato corresponde ao valor e ao vencimento da fatura em '+diaDoRegistro(exatos[0])+'. Ele fica fora do consumo.'
+       const aviso=exatos.length===1?'Um pagamento no extrato corresponde ao valor e ao vencimento da fatura em '+dataBR(exatos[0].date)+'. Ele fica fora do consumo.'
          :candidatos.length?'Há pagamentos com o mesmo valor. Confira as datas antes de confirmar.':'O extrato selecionado não mostra um pagamento de fatura nesse valor.';
        blocks.push('<p>'+e(aviso)+'</p>');
      }
@@ -625,8 +625,8 @@ function saldoDaSelecao(){
 function linhaDeRevisao(r,key){
  const prop=r.proposta;
  const sugestao=prop ? '<small class="sub">'+(prop.cat!==PEND?'Sugestão: '+e(prop.cat)+' · ':'')+e(prop.motivo||'')+(prop.alternativas?.length?' Opções: '+e(prop.alternativas.join(' / '))+'.':'')+(prop.pergunta?' '+e(prop.pergunta):'')+'</small>' : '';
- const original=r.purchaseDate?diaDoRegistro({date:r.purchaseDate}):r.purchaseDayMonth;
- const datas=r.statementMonth?(original?'Compra '+e(original)+' · ':'')+'Competência '+e(nomeMes(r.statementMonth)):e(diaDoRegistro(r));
+ const original=r.purchaseDate?dataBR(r.purchaseDate):r.purchaseDayMonth;
+ const datas=r.statementMonth?(original?'Compra '+e(original)+' · ':'')+'Competência '+e(nomeMes(r.statementMonth)):e(r.monthOnly ? nomeMes(mes(r.date)) : dataBR(r.date));
  const info=[r.installment?'Parcela '+e(r.installment):'',r.dup?'Já importado':r.similar?'Possível duplicado':''].filter(Boolean).join(' · ');
  return '<tr><td><input aria-label="Incluir '+e(r.desc)+'" type="checkbox" data-inc="'+key+'" '+(r.include?'checked ':'')+(r.dup?'disabled':'')+'></td><td>'+e(r.desc)
    +'<span class="sub">'+datas+(info?' · '+info:'')+'</span>'+sugestao+'<select aria-label="Categoria da importação" data-categ="'+key+'">'+cats(r.cat)+'</select></td>'
