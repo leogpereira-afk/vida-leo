@@ -8,6 +8,9 @@ const GastosModelo=(()=>{
   const mapa=new Map(cadastros.filter(e=>e.id).map(e=>[String(e.id),e])),entidades=new Map();
   for(const e of mapa.values())entidades.set(String(e.id),{id:String(e.id),nome:e.nome||'Empresa sem nome',pendente:false});
   function empresa(g){
+   if(g.escopoGasto==='obra'&&typeof g.projetoObra==='string'&&g.projetoObra.trim()){
+    const projeto=g.projetoObra.trim();return{id:'obra:'+projeto,nome:'Custo da obra · '+projeto,pendente:false};
+   }
    const nome=String(g.empresa||g.empresaNome||'').trim(),id=String(g.empresaId||'');
    if(id){if(mapa.has(id))return entidades.get(id);const key='ausente:'+id;return{id:key,nome:(nome||'Empresa não localizada')+' · vínculo a conferir',pendente:true}}
    if(nome){const candidatos=[...mapa.values()].filter(e=>e.nome===nome);if(candidatos.length===1)return entidades.get(String(candidatos[0].id));return{id:'legado:'+nome,nome:nome+(candidatos.length?' · vínculo ambíguo':' · legado'),pendente:true}}
