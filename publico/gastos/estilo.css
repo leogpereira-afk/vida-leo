@@ -420,3 +420,35 @@ main{max-width:100%;padding:0 4px 24px}
  .monthly-category thead th {font-size:.70rem}
  .monthly-category td {white-space:nowrap;letter-spacing:-.025em}
 }
+
+.monthly-category .category-name {width:34%}
+.monthly-category .mobile-share {display:none}
+.monthly-category .month-share {white-space:nowrap;color:var(--soft)}
+.monthly-category [data-a="monthCategoryDetail"] {cursor:pointer}
+.monthly-category [data-a="monthCategoryDetail"]:is(:hover,:focus-within) {background:#f7f4fa}
+.category-open {min-height:28px;padding:2px 0;border:0;background:none;color:var(--accent);text-align:left;font:inherit;font-weight:600;overflow-wrap:anywhere}
+.category-open::after {content:'›';margin-inline-start:.35em;color:#756589}
+.category-open:is(:hover,:focus-visible) {background:transparent;text-decoration:underline}
+.category-detail-summary {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 12px;margin:14px 0}
+.category-detail-summary strong {font-size:1.35rem;font-variant-numeric:tabular-nums}
+.category-detail-summary small,.category-detail-items small {color:var(--soft)}
+.category-detail-section {margin:18px 0 2px}
+.category-detail-heading,.category-detail-items li {display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.category-detail-heading {border-bottom:1px solid var(--line);padding:4px 0}
+.category-detail-heading h3 {margin:0;font-size:.95rem}
+.category-source {display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:8px;padding:5px 7px;background:var(--wash);color:#554169;font-size:.79rem}
+.category-source span {min-width:0;overflow-wrap:anywhere}
+.category-source b {white-space:nowrap;font-variant-numeric:tabular-nums}
+.category-detail-items {list-style:none;margin:0;padding:0}
+.category-detail-items li {padding:8px 0;border-bottom:1px solid var(--line)}
+.category-detail-items li:last-child {border-bottom:0}
+.category-detail-items li>div {min-width:0;overflow-wrap:anywhere}
+.category-detail-items li strong {font-size:.9rem;font-weight:570}
+.category-detail-items li small {display:block;font-size:.78rem;margin-top:2px}
+.category-detail-items .item-amount,.category-detail-heading b {white-space:nowrap;font-size:.9rem;font-variant-numeric:tabular-nums}
+@media(max-width:600px) {
+ .monthly-category .month-share {display:none}
+ .monthly-category .category-name {width:32%}
+ .monthly-category .mobile-share {display:block;color:var(--soft);font-size:.67rem;font-weight:500}
+ .category-open {min-height:32px}
+}

@@ -267,12 +267,17 @@ export function resumoComRecorrentes(db, months, owner='', account='') {
     ['mensal','anual'].includes(norm(p.cycle)) && (!owner || p.owner === owner) && (!account || sourceId(p.account) === sourceId(account)));
   const cobrancas = identificarCobrancas(planos, db.rows || [], anos);
   const porCategoria = new Map();
-  function grupo(nome) {
-    if (!porCategoria.has(nome)) porCategoria.set(nome,{nome,lancado:0,previsto:0,total:0});
-    return porCategoria.get(nome);
+  function incluir(nome, tipo, registro, competencia, valor, sub, rateioAnual=false) {
+    if (!porCategoria.has(nome)) porCategoria.set(nome,{nome,lancado:0,previsto:0,total:0,itens:[]});
+    const grupo = porCategoria.get(nome);
+    grupo.itens.push({tipo,registro,competencia,valor,sub:sub || '',rateioAnual});
+    grupo[tipo] += valor;
   }
   for (const linha of filterRows(db,competencias,owner,account).filter(consumo)) {
-    for (const parte of parcelas(linha)) grupo(parte.cat || PEND).lancado += parte.amount;
+    const competencia = mes(linha.date);
+    for (const parte of parcelas(linha)) {
+      incluir(parte.cat || PEND,'lancado',linha,competencia,parte.amount,parte.sub);
+    }
   }
   let conciliados = 0, semMesAnual = 0, temPrevisao = false;
   for (const plano of planos) {
@@ -288,7 +293,7 @@ export function resumoComRecorrentes(db, months, owner='', account='') {
         continue;
       }
       anualRateado = recorrenciaAnual(plano) && !mes(plano.renewalMonth) && !mes(plano.date);
-      grupo(plano.cat || PEND).previsto += previsto;
+      incluir(plano.cat || PEND,'previsto',plano,mm,previsto,plano.sub,anualRateado);
     }
     conciliados += pagosNoRecorte.size;
     if (anualRateado) semMesAnual++;
@@ -297,7 +302,9 @@ export function resumoComRecorrentes(db, months, owner='', account='') {
   for (const g of grupos) g.total = g.lancado + g.previsto;
   grupos.sort((a,b) => b.total - a.total || a.nome.localeCompare(b.nome,'pt-BR'));
   const lancado = soma(grupos,g=>g.lancado), previsto = soma(grupos,g=>g.previsto);
-  return {lancado,previsto,total:lancado+previsto,grupos,conciliados,semMesAnual,temPrevisao};
+  const total = lancado + previsto;
+  for (const g of grupos) g.participacao = total === 0 ? null : g.total / total;
+  return {lancado,previsto,total,grupos,conciliados,semMesAnual,temPrevisao};
 }
 
 const sugestoes = [

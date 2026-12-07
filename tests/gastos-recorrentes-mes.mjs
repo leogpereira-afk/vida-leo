@@ -24,7 +24,7 @@ test('soma lançados líquidos e previstos em centavos, respeita divisão e mant
   ];
   const r=calcular([plano(),plano({id:'segundo',cat:'Material',amount:600})],rows);
   assert.deepEqual([r.lancado,r.previsto,r.total],[1000,1500,2500]);
-  assert.deepEqual(r.grupos,[
+  assert.deepEqual(r.grupos.map(({nome,lancado,previsto,total})=>({nome,lancado,previsto,total})),[
     {nome:'Material',lancado:500,previsto:600,total:1100},
     {nome:'Software',lancado:0,previsto:900,total:900},
     {nome:'Livros',lancado:500,previsto:0,total:500}
@@ -87,4 +87,40 @@ test('uma cobrança liquida somente uma das duas recorrências equivalentes',()=
   assert.equal(r.lancado,900);
   assert.equal(r.previsto,900);
   assert.equal(r.total,1800);
+});
+
+
+test('itens de uma categoria reconstituem o total a partir do rateio, do estorno e das previsões aplicáveis',()=>{
+  const prevista = plano({cycle:'anual',amount:12000,cat:'Material',sub:'Serviço'});
+  const dividida = compra({account:'cartao-pessoal',purchaseDate:'2030-03-03',installment:'02/06',
+    parts:[{cat:'Material',sub:'Projeto',amount:700},{cat:'Material',sub:'Expediente',amount:100},{cat:'Livros',amount:400}]});
+  const estorno = compra({id:'credito',kind:'estorno',amount:-200,cat:'Material',monthOnly:true});
+  const r=calcular([prevista],[dividida,estorno,compra({kind:'fatura'})]);
+  const material=r.grupos.find(g=>g.nome==='Material');
+  assert.deepEqual(material.itens.map(i=>[i.tipo,i.competencia,i.valor,i.sub,i.rateioAnual]),[
+    ['lancado',mes,700,'Projeto',false],['lancado',mes,100,'Expediente',false],
+    ['lancado',mes,-200,'',false],['previsto',mes,1000,'Serviço',true]
+  ]);
+  assert.equal(material.itens[0].registro,dividida);
+  assert.equal(material.itens[2].registro,estorno);
+  assert.equal(material.itens[3].registro,prevista);
+  assert.equal(material.participacao,0.8);
+  for (const g of r.grupos) assert.equal(g.itens.reduce((v,i)=>v+i.valor,0),g.total);
+  assert.equal(calcular([prevista],[dividida,estorno],[mes],'pessoal','cartao-pessoal').grupos[0].participacao,800/1200);
+});
+
+test('percentuais líquidos mantêm o sinal e ficam indefinidos quando o total é zero',()=>{
+  const gasto=compra({amount:100,cat:'Amostra'});
+  const credito=compra({kind:'estorno',amount:-25,cat:'Outra'});
+  const r=calcular([],[gasto,credito]);
+  assert.equal(r.total,75);
+  assert.deepEqual(r.grupos.map(x=>x.participacao),[100/75,-25/75]);
+  assert.ok(calcular([],[gasto,{...credito,amount:-100}]).grupos.every(g=>g.participacao===null));
+  assert.equal(calcular([],[credito]).grupos[0].participacao,1);
+});
+
+test('cobranças conciliadas e itens de outro período não viram detalhes previstos',()=>{
+  const p=plano(), pago=compra({desc:p.desc,cat:p.cat,amount:p.amount});
+  const r=calcular([p],[pago,compra({date:'2029-04-01'}),compra({kind:'transferencia'})]);
+  assert.deepEqual(r.grupos.flatMap(g=>g.itens).map(i=>[i.tipo,i.registro]),[['lancado',pago]]);
 });

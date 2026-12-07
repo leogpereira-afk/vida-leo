@@ -1,4 +1,4 @@
-import {PEND,naturezas,money,pct,dataISO,mes,shift,ultimo,nomeMes,norm,soma,consumo,assinatura,parcelas,contas,conta,uuid,meses,mesesHistorico,coverage,filterRows,categorias,resumoComRecorrentes,preparar,setContas,catalogo} from './modelo.mjs?v=ef8475b40350';
+import {PEND,naturezas,money,pct,dataISO,mes,shift,ultimo,nomeMes,norm,soma,consumo,assinatura,parcelas,contas,conta,uuid,meses,mesesHistorico,coverage,filterRows,categorias,resumoComRecorrentes,preparar,setContas,catalogo} from './modelo.mjs?v=e0171480766e';
 import {lerArquivo} from './leitor.mjs?v=98d43b3184a8';
 const $=s=>document.querySelector(s);
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -144,27 +144,93 @@ function situacaoDoConsumo(lancamentos) {
  return {titulo,futuros,ateMesAtual,nota:futuros.length ? money(soma(futuros,r=>r.amount))+' em competências futuras' : ''};
 }
 const numeroEmReais = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
-function valoresDaCategoria(grupo) {
+const percentualDoMes = new Intl.NumberFormat('pt-BR',{style:'percent',maximumFractionDigits:2});
+function participacaoDoMes(fracao) {
+ if (!Number.isFinite(fracao)) return '—';
+ if (fracao && Math.abs(fracao)<0.0001) return fracao>0 ? '<0,01%' : '>−0,01%';
+ return percentualDoMes.format(fracao);
+}
+function valoresDaCategoria(grupo, fracao) {
  const valor = campo => numeroEmReais.format(grupo[campo] / 100);
- return '<td class="lancado">'+valor('lancado')+'</td><td class="previsto">'+valor('previsto')+'</td><td class="total">'+valor('total')+'</td>';
+ const percentual = e(participacaoDoMes(fracao));
+ return '<td class="lancado">'+valor('lancado')+'</td><td class="previsto">'+valor('previsto')+'</td>'
+  +'<td class="total"><span>'+valor('total')+'</span><small class="mobile-share">'+percentual+'</small></td>'
+  +'<td class="month-share">'+percentual+'</td>';
 }
 function categoriasDoMes(resumo) {
  const {grupos, conciliados, semMesAnual} = resumo;
  if (!grupos.length) return '';
  const limite = 5;
- const linha = grupo => '<tr><th scope="row">'+e(grupo.nome)+'</th>'+valoresDaCategoria(grupo)+'</tr>';
+ const linha = grupo => '<tr data-a="monthCategoryDetail" data-id="'+e(grupo.nome)+'"><th scope="row">'
+  +'<button type="button" class="category-open" aria-haspopup="dialog" aria-label="Ver composição de '+e(grupo.nome)+'">'+e(grupo.nome)+'</button></th>'
+  +valoresDaCategoria(grupo,grupo.participacao)+'</tr>';
  const extras = grupos.slice(limite);
  const botao = extras.length ? '<button type="button" class="textbtn" data-a="monthCategories" aria-controls="mais-categorias" aria-expanded="false" data-count="'+grupos.length+'">Ver todas as '+grupos.length+' categorias</button>' : '';
  const notas = [];
+ if (!resumo.total) notas.push('Percentuais indisponíveis porque o total do mês é zero.');
  if (conciliados) notas.push(conciliados===1 ? '1 recorrente já incluído nos lançamentos.' : conciliados+' recorrentes já incluídos nos lançamentos.');
  if (semMesAnual) notas.push(semMesAnual===1 ? '1 recorrente anual rateado por mês.' : semMesAnual+' recorrentes anuais rateados por mês.');
  return '<section class="panel monthly-category" aria-labelledby="titulo-categorias-mes"><div class="section"><h2 id="titulo-categorias-mes">Gastos por categoria</h2><small>Valores em R$</small></div>'
-  +'<table aria-label="Gastos mensais por categoria em reais"><colgroup><col class="category-name"><col><col><col></colgroup>'
-  +'<thead><tr><th scope="col">Categoria</th><th scope="col" class="lancado">Lançado</th><th scope="col" class="previsto">Recorrente previsto</th><th scope="col">Total</th></tr></thead>'
+  +'<table aria-label="Gastos mensais por categoria em reais"><colgroup><col class="category-name"><col><col><col><col class="month-share"></colgroup>'
+  +'<thead><tr><th scope="col">Categoria</th><th scope="col" class="lancado">Lançado</th><th scope="col" class="previsto">Recorrente previsto</th>'
+  +'<th scope="col">Total<small class="mobile-share">% do mês</small></th><th scope="col" class="month-share">% do mês</th></tr></thead>'
   +'<tbody>'+grupos.slice(0,limite).map(linha).join('')+'</tbody>'
   +(extras.length?'<tbody id="mais-categorias" hidden>'+extras.map(linha).join('')+'</tbody>':'')
-  +'<tfoot><tr><th scope="row">Total do mês</th>'+valoresDaCategoria(resumo)+'</tr></tfoot></table>'
+  +'<tfoot><tr><th scope="row">Total do mês</th>'+valoresDaCategoria(resumo,resumo.total ? 1 : null)+'</tr></tfoot></table>'
   +botao+(notas.length?'<p class="category-notes">'+notas.join(' ')+'</p>':'')+'</section>';
+}
+
+function itemDaCategoria(item) {
+ const {registro:r,valor,competencia,sub} = item;
+ const detalhes = [];
+ const fonte = conta(r.account);
+ if (item.tipo === 'previsto') {
+   detalhes.push(nomeMes(competencia),item.rateioAnual ? 'Rateio anual' : r.cycle);
+   if (fonte.type !== 'desconhecido') detalhes.push(fonte.name);
+ } else {
+   if (r.kind==='estorno') detalhes.push('Estorno');
+   const original = dataISO(r.purchaseDate) ? dataBR(r.purchaseDate) : r.purchaseDayMonth;
+   if (original) detalhes.push((r.kind==='estorno'?'Data original ':'Compra em ')+original);
+   if (original || r.statementMonth || String(r.account||'').startsWith('fatura:conferida:')) detalhes.push('Fatura de '+nomeMes(competencia));
+   else detalhes.push(r.monthOnly ? nomeMes(competencia) : dataBR(r.date));
+   detalhes.push(fonte.name);
+   if (r.installment) detalhes.push('Parcela '+r.installment);
+   if (valor !== r.amount) detalhes.push('Parte de '+money(r.amount));
+ }
+ if (sub) detalhes.push(sub);
+ return '<li><div><strong>'+e(r.desc)+'</strong><small>'+detalhes.filter(Boolean).map(e).join(' · ')+'</small></div>'
+  +'<span class="item-amount">'+money(valor)+'</span></li>';
+}
+
+function lancamentosDaCategoria(itens) {
+ const porFonte = new Map();
+ for (const item of itens) {
+   const id = item.registro.account;
+   if (!porFonte.has(id)) porFonte.set(id,[]);
+   porFonte.get(id).push(item);
+ }
+ return [...porFonte].map(([id,lista])=>{
+   const cabecalho = porFonte.size>1 ? '<div class="category-source"><span>'+e(conta(id).name)+'</span><b>'+money(soma(lista,i=>i.valor))+'</b></div>' : '';
+   lista.sort((a,b)=>b.registro.date.localeCompare(a.registro.date)||a.registro.desc.localeCompare(b.registro.desc,'pt-BR'));
+   return cabecalho+'<ul class="category-detail-items">'+lista.map(itemDaCategoria).join('')+'</ul>';
+ }).join('');
+}
+
+function abrirCategoriaDoMes(nome) {
+ const resumo = resumoComRecorrentes(db,[m],'',account);
+ const grupo = resumo.grupos.find(g=>g.nome===nome);
+ if (!grupo) return;
+ const secoes = [['lancado','Lançamentos',grupo.lancado],['previsto','Recorrentes previstos',grupo.previsto]];
+ const listas = secoes.map(([tipo,titulo,subtotal])=>{
+   const itens = grupo.itens.filter(item=>item.tipo===tipo);
+   if (!itens.length) return '';
+   const lista = tipo==='lancado' ? lancamentosDaCategoria(itens)
+    : '<ul class="category-detail-items">'+itens.map(itemDaCategoria).join('')+'</ul>';
+   return '<section class="category-detail-section"><div class="category-detail-heading"><h3>'+titulo+'</h3><b>'+money(subtotal)+'</b></div>'+lista+'</section>';
+ }).join('');
+ const participacao = grupo.participacao==null ? 'Total do mês zerado' : participacaoDoMes(grupo.participacao)+' do total do mês';
+ const contexto = [nomeMes(m),account ? conta(account).name : '',participacao].filter(Boolean).map(e).join(' · ');
+ modal(nome,'<div class="category-detail-summary"><strong>'+money(grupo.total)+'</strong><small>'+contexto+'</small></div>'+listas);
 }
 function gastos(){
  const rs=rows(),ds=data(),pending=rs.filter(r=>consumo(r)&&parcelas(r).some(p=>p.cat===PEND));
@@ -721,6 +787,11 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]
  if(a==='tab')dashboardReturn=null;
  if(a==='dashDetail')return showDashboardDetail(id);
  if(a==='filters'){filtersOpen=!filtersOpen;$('#controls').innerHTML=periodControls();$('[data-a="filters"]').focus();return}
+ if(a==='monthCategoryDetail'){
+   b.querySelector('button').focus({preventScroll:true});
+   abrirCategoriaDoMes(id);
+   return;
+ }
  if(a==='monthCategories'){
    const extras=$('#mais-categorias');
    extras.hidden=!extras.hidden;
@@ -732,8 +803,9 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]
  if(a==='setRange'){range=id;close()}
  if(a==='clearSearch'){query=''}
  if(a==='pagePrev'||a==='pageNext'){listPage=Math.max(0,listPage+(a==='pagePrev'?-1:1));$('#table').innerHTML=listArea();$('#q')?.scrollIntoView({block:'nearest'});return}
+ if(a==='close')return close();
  listPage=0;
- if(a==='close')return close();if(a==='picker'){pickerYear=Number(m.slice(0,4));return picker()}if(a==='year'){pickerYear+=Number(id);return picker()}
+ if(a==='picker'){pickerYear=Number(m.slice(0,4));return picker()}if(a==='year'){pickerYear+=Number(id);return picker()}
  if(a==='coverage')return showCoverage(id==='evolucao' && range==='mes' ? meses(m,'ano') : period());if(a==='novo'||a==='edit')return editor(id);if(a==='split')return split(id);if(a==='manage')return manage();if(a==='batch')return batch();if(a==='import')return importer();if(a==='addSource')return novaFonte(importer);if(a==='addpart')return;
  if(a==='tab'){tab=id;scope='todos';group='';query=''}if(range!=='todo'&&(a==='prev'||a==='next'))m=shift(m,(a==='prev'?-1:1)*(range==='ano'?12:1));
  if(a==='currentMonth'){m=mes(now);range='mes'}
