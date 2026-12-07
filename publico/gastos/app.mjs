@@ -42,7 +42,16 @@ function modal(title,body){$('#form').innerHTML='<div class="section"><h2>'+e(ti
 function close(){if($('#modal').open)$('#modal').close()}
 const field=(label,html)=>'<label class="field">'+label+html+'</label>';
 const card=(label,value,hint,highlight=false)=>'<div class="card '+(highlight?'highlight':'')+'"><h3>'+label+'</h3><strong>'+value+'</strong><small>'+hint+'</small></div>';
-const docRows=()=>db.docs.filter(d=>(!account||d.account===account)&&period().some(k=>d.from<=ultimo(k)&&d.to>=k+'-01'));
+function docRows() {
+  const months = period();
+  if (!months.length) return [];
+  const start = months[0] + '-01';
+  const end = ultimo(months.at(-1));
+  return db.docs.filter(d => {
+    const from = dataISO(d.from), to = dataISO(d.to);
+    return (!account || conta(d.account).id === account) && from && to && from <= to && from <= end && to >= start;
+  });
+}
 function hasKnown(){return rows().length>0||docRows().length>0}
 function coverageLabel() {
  const periods = period();
@@ -137,10 +146,14 @@ function situacaoDoConsumo(lancamentos) {
 function gastos(){
  const rs=rows(),ds=data(),pending=rs.filter(r=>consumo(r)&&parcelas(r).some(p=>p.cat===PEND));
  const situacao=situacaoDoConsumo(rs);
+ const scopes=[['todos','Todos'],['pendentes','A classificar'],['natureza','Natureza a conferir'],['assinaturas','Assinaturas'],['banco','Extrato bancário']];
+ if(scope==='consumo')scopes.splice(1,0,['consumo','Compras e estornos']);
+ const count = scope === 'consumo' ? rs.filter(consumo).length : rs.length;
+ const countLabel = scope === 'consumo' ? (count === 1 ? ' lançamento de consumo' : ' lançamentos de consumo') : (count === 1 ? ' movimento no período' : ' movimentos no período');
  const bank=rs.filter(r=>conta(r.account).type==='banco');
  const bankPresent=bank.length||docRows().some(d=>conta(d.account).type==='banco');
  const out=soma(bank.filter(r=>r.amount>0),r=>r.amount);
- return '<div class="cards">'+card(situacao.titulo,money(hasKnown()?ds.total:null),coverageLabel()+' · '+(situacao.nota||'compras menos estornos'),true)+card('Saídas bancárias',money(bankPresent?out:null),'Débitos em extratos, incluindo faturas')+card('A classificar',String(pending.length),money(soma(pending,r=>soma(parcelas(r).filter(p=>p.cat===PEND),p=>p.amount)))+' em consumo')+'</div><section class="panel"><div class="section"><div><h2>Lançamentos</h2><small>'+rs.length+' movimentos no período</small></div><div class="actions">'+button('Categorias','manage')+button('Cobertura','coverage')+'</div></div><div class="list-tools"><label class="searchbox"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Buscar lançamento" id="q" placeholder="Buscar nome, categoria ou valor" value="'+e(query)+'"><kbd aria-hidden="true">/</kbd></label><div class="flex scope-tabs">'+[['todos','Todos'],['pendentes','A classificar'],['natureza','Natureza a conferir'],['assinaturas','Assinaturas'],['banco','Extrato bancário']].map(([v,t])=>button(t,'scope',v,scope===v?'active':'')).join('')+'</div></div><div id="table">'+listArea()+'</div></section>';
+ return '<div class="cards">'+card(situacao.titulo,money(hasKnown()?ds.total:null),coverageLabel()+' · '+(situacao.nota||'compras menos estornos'),true)+card('Saídas bancárias',money(bankPresent?out:null),'Débitos em extratos, incluindo faturas')+card('A classificar',String(pending.length),money(soma(pending,r=>soma(parcelas(r).filter(p=>p.cat===PEND),p=>p.amount)))+' em consumo')+'</div><section class="panel"><div class="section"><div><h2>Lançamentos</h2><small>'+count+countLabel+'</small></div><div class="actions">'+button('Categorias','manage')+button('Cobertura','coverage')+'</div></div><div class="list-tools"><label class="searchbox"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Buscar lançamento" id="q" placeholder="Buscar nome, categoria ou valor" value="'+e(query)+'"><kbd aria-hidden="true">/</kbd></label><div class="flex scope-tabs">'+scopes.map(([v,t])=>button(t,'scope',v,scope===v?'active':'')).join('')+'</div></div><div id="table">'+listArea()+'</div></section>';
 }
 function listRows() {
  const padraoDia=/\b(?:\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})\b/g;
@@ -148,6 +161,7 @@ function listRows() {
  const tokens = norm(query.replace(padraoDia,' ')).split(' ').filter(Boolean);
  return rows().filter(r => {
    const parts = parcelas(r);
+   if (scope === 'consumo' && !consumo(r)) return false;
    if (group && (!consumo(r) || !parts.some(p => p.cat === group))) return false;
    if (scope === 'pendentes' && !(consumo(r) && parts.some(p => p.cat === PEND))) return false;
    if (scope === 'natureza' && r.kind !== 'revisar') return false;
@@ -265,13 +279,16 @@ function dashboardDetailButton(id, label, css = 'textbtn') {
 function showDashboardDetail(id) {
   const item = dashboardBase().records.get(id);
   if (!item) return;
+  const missingAverage = item.divisor === 0;
+  const unavailable = missingAverage ? 'Nenhum mês com cobertura completa para calcular a média.' : 'Sem fonte disponível para este recorte.';
   const table = item.list.length ? '<div class="scroll"><table class="list"><thead><tr><th>Data / fonte</th><th>Lançamento</th><th class="num">Valor</th></tr></thead><tbody>' +
     item.list.slice().sort((a,b) => b.date.localeCompare(a.date)).map(r => '<tr><td>' + quandoDoRegistro(r) +
       '<span class="sub">' + e(conta(r.account)?.name || '') + '</span></td><td>' + button(e(r.desc), 'edit', r.id, 'textbtn') +
       '<span class="sub">' + e(dono(r.owner)) + '</span></td><td class="num">' + money(item.value(r)) + '</td></tr>').join('') +
-    '</tbody></table></div>' : '<p class="empty">' + (item.amount === null ? 'Sem fonte disponível para este recorte.' : 'Nenhum lançamento compõe este indicador no período.') + '</p>';
-  const explanation = item.divisor ? money(item.total) + ' ÷ ' + item.divisor + ' meses completos' : item.list.length + ' lançamentos';
-  modal(item.name, '<div class="section"><strong>' + money(item.amount) + '</strong><small>' + explanation + '</small></div>' +
+    '</tbody></table></div>' : '<p class="empty">' + (item.amount === null ? unavailable : 'Nenhum lançamento compõe este indicador no período.') + '</p>';
+  const explanation = item.divisor ? money(item.total) + ' ÷ ' + item.divisor + (item.divisor === 1 ? ' mês completo' : ' meses completos') : item.list.length + ' lançamentos';
+  modal(item.name, '<div class="section"><strong>' + (item.amount === null ? 'Indisponível' : money(item.amount)) + '</strong>' +
+    (item.amount === null ? '' : '<small>' + explanation + '</small>') + '</div>' +
     (item.hint ? '<p class="muted">' + e(item.hint) + '</p>' : '') + table);
 }
 
@@ -287,20 +304,46 @@ function dashboardSeries(months) {
     const known = totals.has(key) || cov.statuses.some(s => s.docs.length);
     return {key, amount: known ? (totals.get(key) || 0) : null, complete: cov.ok};
   });
-  const max = Math.max(1, ...points.map(p => Math.abs(p.amount || 0)));
-  const monthsLabel = visibleMonths.length ? nomeMes(visibleMonths[0]) + ' a ' + nomeMes(visibleMonths.at(-1)) : 'Sem histórico';
-  const labels = points.map(p => {
-    const status = p.complete ? 'Completo' : p.amount === null ? 'Sem fonte' : 'Parcial';
-    const label = nomeMes(p.key) + ' · ' + (p.amount === null ? '' : money(p.amount) + ' · ') + status;
-    let cls = p.complete ? 'solid' : p.amount === null ? 'missing' : 'partial';
-    if (p.amount < 0) cls += ' credit';
-    return '<button type="button" data-a="drillMonth" data-id="' + p.key + '" title="' + e(label) + '" aria-label="' + e(label) +
-      '"><span class="dash-bar-area"><i class="' + cls + '" style="height:' + Math.max(3, 70 * Math.abs(p.amount || 0) / max) +
-      'px"></i></span><span>' + nomeMes(p.key, true) + '</span><small>' + p.key.slice(0,4) + '</small></button>';
-  }).join('');
-  return '<section class="panel dash-trend"><div class="section"><div><h2>Evolução mensal</h2><small>' + monthsLabel +
-    '</small></div>' + button('Ver cobertura', 'coverage', '', 'link') + '</div><div class="dash-timeline"><div class="dash-points" style="--points:' + points.length + '">' + labels +
-    '</div></div><div class="dash-key"><span>Completo</span><span>Parcial</span><span>Sem fonte</span></div>' + previousCompare() + '</section>';
+  const max = points.reduce((largest, p) => Math.max(largest, Math.abs(p.amount || 0)), 1);
+  const signed = points.some(p => p.amount < 0);
+  const years = new Map();
+  for (const p of points) {
+    const year = p.key.slice(0, 4);
+    if (!years.has(year)) years.set(year, []);
+    years.get(year).push(p);
+  }
+  function monthButton(p) {
+    const state = p.amount === null ? 'missing' : p.complete ? 'complete' : 'partial';
+    const status = {complete:'Completo', partial:'Parcial', missing:'Sem fonte'}[state];
+    const selected = range === 'mes' && p.key === m;
+    const value = p.amount === null ? 'Sem valor' : money(p.amount);
+    const month = nomeMes(p.key, true);
+    const label = nomeMes(p.key) + ' · ' + value + ' · ' + status +
+      (selected ? ' · Mês selecionado' : '') + ' · Abrir lançamentos';
+    const fill = p.amount ? '<i style="width:' + (Math.abs(p.amount) / max * (signed ? 50 : 100)) + '%"></i>' : '';
+    return '<button type="button" class="dash-month-row ' + state + (p.amount < 0 ? ' credit' : '') +
+      '" data-a="drillMonth" data-id="' + p.key + '" aria-label="' + e(label) + '"' +
+      (selected ? ' aria-current="true"' : '') + '><span class="dash-month-name">' + month +
+      (selected ? '<small>Selecionado</small>' : '') + '</span><strong class="dash-month-value">' + value +
+      '</strong><span class="dash-month-status">' + status +
+      '</span><span aria-hidden="true" class="dash-month-meter">' + fill + '</span></button>';
+  }
+  function monthGrid(items) {
+    return '<div class="dash-month-grid' + (signed ? ' signed' : '') + '">' + items.map(monthButton).join('') + '</div>';
+  }
+  let content = '';
+  if (years.size === 1) content = monthGrid(points);
+  else if (years.size > 1) {
+    const latest = visibleMonths.at(-1).slice(0, 4);
+    for (const [year, items] of years) {
+      content += '<details class="dash-trend-year"' + (year === latest || range !== 'todo' ? ' open' : '') +
+        '><summary>' + year + '</summary>' + monthGrid(items) + '</details>';
+    }
+  } else content = '<p class="empty">Nenhum mês disponível para este filtro.</p>';
+  const span = points.length ? nomeMes(points[0].key) + ' a ' + nomeMes(points.at(-1).key) : 'Sem histórico';
+  return '<section class="panel dash-trend"><div class="section"><div><h2>Evolução mensal</h2><small>Consumo líquido · ' +
+    span + '</small></div>' + button('Ver cobertura', 'coverage', 'evolucao', 'link') + '</div>' + content +
+    (signed ? '<p class="muted">Barras à esquerda indicam meses com mais estornos que compras.</p>' : '') + previousCompare() + '</section>';
 }
 
 function dashboard() {
@@ -316,10 +359,12 @@ function dashboard() {
   for (const name of averageByCat.keys()) {
     if (!visibleCategories.has(name)) visibleCategories.set(name, {name, total: b.known ? 0 : null, share: ds.total > 0 ? 0 : null});
   }
-  function metricCard(id, hint, main = false) {
+  function metricCard(id, hint, badge = '') {
     const item = records.get(id);
-    return '<div class="card' + (main ? ' highlight' : '') + '"><h3>' + e(item.name) + '</h3>' +
-      dashboardDetailButton(id, money(item.amount), 'dash-amount') + '<small>' + hint + '</small></div>';
+    const missing = item.amount === null;
+    return '<div class="card dash-metric dash-metric-' + id + '"><div class="dash-metric-head"><h3>' + e(item.name) + '</h3>' + badge + '</div>' +
+      dashboardDetailButton(id, missing ? (id === 'media' ? 'Sem média' : 'Sem dados') : money(item.amount), 'dash-amount' + (missing ? ' dash-unavailable' : '')) +
+      '<small>' + hint + '</small></div>';
   }
   function metricRows(ids, count = false) {
     return '<div class="dash-lines">' + ids.map(id => {
@@ -331,22 +376,50 @@ function dashboard() {
   function disclosure(title, subtitle, contents) {
     return '<details class="dash-disclosure"><summary><span>' + title + '</span><small>' + subtitle + '</small></summary>' + contents + '</details>';
   }
-  const top = '<div class="cards dash-cards">' + metricCard('consumo', [ds.complete.length+' de '+b.months.length+' meses completos',records.get('consumo').hint].filter(Boolean).join(' · '), true) +
-    metricCard('media', b.closed.length + (b.closed.length === 1 ? ' mês completo' : ' meses completos')) +
-    metricCard('assinaturas', dashboardDetailButton('media-assinaturas', 'Média mensal ' + money(records.get('media-assinaturas').amount)) +
-      ' · ' + button('Abrir cobranças ›', 'subscriptionRows', '', 'textbtn')) + '</div>';
-  const ranked = ds.groups.filter(g => g.total > 0).slice(0, 4);
-  const rank = '<section class="panel"><div class="section"><h2>Onde mais gastei</h2></div><div class="rank">' +
-    ranked.map(g => '<button data-a="drill" data-id="' + e(g.name) + '"><span>' + e(g.name) + '</span><strong>' + money(g.total) +
-      '</strong><span class="bar"><i style="width:' + (100 * g.total / ranked[0].total) + '%"></i></span></button>').join('') +
-    (ranked.length ? '' : '<p class="empty">Sem consumo positivo no período.</p>') + '</div></section>';
-  const categoryRows = [...visibleCategories.values()].map(g =>
-    '<tr><td>' + button(e(g.name), 'drill', g.name, 'textbtn') + '</td><td class="num">' + money(g.total) +
-    '</td><td class="num">' + money(annualValue(g.name)) + '</td><td class="num">' + pct(g.share) + '</td></tr>').join('');
+  const complete = b.known && ds.complete.length === b.months.length;
+  const coverageText = !b.known ? 'Sem fonte' : complete ? 'Cobertura completa' : 'Cobertura parcial';
+  const coverageBadge = button(coverageText, 'coverage', '', 'dash-coverage ' + (!b.known ? 'missing' : complete ? 'complete' : 'partial'));
+  const coverageHint = b.known && b.months.length > 1 ? ds.complete.length + ' de ' + b.months.length + ' meses completos' : '';
+  const averageHint = b.closed.length ? 'Calculada com ' + b.closed.length + (b.closed.length === 1 ? ' mês completo.' : ' meses completos.') :
+    'Nenhum mês com cobertura completa.';
+  const subs = records.get('assinaturas');
+  const subAverage = records.get('media-assinaturas').amount;
+  const subHint = [subs.amount !== null && !subs.list.length ? 'Nenhuma cobrança identificada.' : '',
+    subAverage === null ? '' : dashboardDetailButton('media-assinaturas', 'Média mensal ' + money(subAverage)),
+    button('Ver cobranças', 'subscriptionRows', '', 'textbtn')].filter(Boolean).join(' ');
+  const top = '<div class="cards dash-cards">' +
+    metricCard('consumo', [b.known ? 'Compras menos estornos' : 'Sem movimentos ou documentos no período', coverageHint, records.get('consumo').hint].filter(Boolean).join(' · '), coverageBadge) +
+    metricCard('media', averageHint) + metricCard('assinaturas', subHint) + '</div>';
+  const positiveGroups = ds.groups.filter(g => g.total > 0);
+  const ranked = positiveGroups.slice(0, 4);
+  const showShare = ds.total > 0;
+  const scale = Math.max(1, ranked[0]?.share || 0);
+  const shareDescription = showShare ? 'Participação no consumo líquido do período.' : 'Percentuais exigem consumo líquido positivo.';
+  function categoryTone(name) {
+    if (name === PEND || /\ba conferir\b/.test(norm(name))) return ' review';
+    if (norm(name) === 'outros') return ' other';
+    return '';
+  }
+  const rank = '<section class="panel dash-ranking"><div class="section"><div><h2>Onde mais gastei</h2>' +
+    (ranked.length ? '<small>' + (positiveGroups.length > ranked.length ? 'As 4 maiores categorias. ' : '') + shareDescription + (scale > 1 ? ' Estornos em outras categorias elevam a participação acima de 100%.' : '') + '</small>' : '') + '</div></div><div class="rank">' +
+    ranked.map(g => '<button type="button" class="dash-category' + categoryTone(g.name) + '" data-a="drill" data-id="' + e(g.name) + '"><span class="dash-cat-name">' + e(g.name) + '</span>' +
+      '<strong>' + money(g.total) + '</strong>' + (showShare ? '<span class="dash-share"><span class="bar" aria-hidden="true"><i style="width:' + (100 * g.share / scale) + '%"></i></span><span>' +
+      pct(g.share) + '</span></span>' : '') + '</button>').join('') +
+    (ranked.length ? '' : '<p class="empty">' + (b.known ? 'Sem categoria com consumo positivo no período.' : 'Sem dados para comparar as categorias.') + '</p>') + '</div></section>';
+  const showAverage = b.closed.length > 0;
+  const categoryRows = [...visibleCategories.values()].map(g => {
+    const average = showAverage ? money(annualValue(g.name)) : '';
+    return '<tr class="dash-category' + categoryTone(g.name) + '"><th scope="row">' + button(e(g.name), 'drill', g.name, 'textbtn dash-cat-name') +
+      '</th><td class="num">' + (g.total === null ? '<small>Sem dados</small>' : money(g.total)) +
+      (showAverage ? '<small class="dash-average-mobile">Média ' + average + '</small>' : '') +
+      '</td>' + (showAverage ? '<td class="num dash-average-col">' + average + '</td>' : '') +
+      (showShare ? '<td class="num">' + pct(g.share) + '</td>' : '') + '</tr>';
+  }).join('');
   const categories = '<section class="panel"><div class="section"><div><h2>Gastos por categoria</h2><small>Selecione uma categoria para ver suas subcategorias e compras.</small></div></div>' +
-    '<div class="scroll"><table class="list"><thead><tr><th>Categoria</th><th class="num">Total</th><th class="num">' + e(b.averageTitle) +
-    '</th><th class="num">Participação</th></tr></thead><tbody>' + categoryRows + '</tbody></table></div>' +
-    (categoryRows ? '' : '<p class="empty">Nenhuma categoria com gastos nesta seleção.</p>') + '</section>';
+    (categoryRows ? '<div class="scroll"><table class="list dash-category-table"><thead><tr><th scope="col">Categoria</th><th scope="col" class="num">Total no período</th>' +
+    (showAverage ? '<th scope="col" class="num dash-average-col">' + e(b.averageTitle) + '</th>' : '') +
+    (showShare ? '<th scope="col" class="num">Participação</th>' : '') + '</tr></thead><tbody>' + categoryRows + '</tbody></table></div>' :
+    '<p class="empty">' + (b.known ? 'Nenhuma categoria com gastos nesta seleção.' : 'Sem dados para este período.') + '</p>') + '</section>';
   const pending = new Set([...records.get('pendentes').list, ...records.get('natureza').list]).size;
   const more = '<section class="panel dash-details">' +
     disclosure('Movimentação bancária', 'Entradas, saídas e faturas', metricRows(['entradas','saidas','faturas','transferencias','reembolsos'])) +
@@ -371,8 +444,8 @@ function picker(){
  const footer=rolling?'':button('Ver o ano inteiro de '+pickerYear,'pickYear',String(pickerYear));
  modal(title,yearNav+'<div class="monthgrid">'+grid+'</div>'+footer);
 }
-function showCoverage(){
- const byMonth=period().map(key=>({key,bySource:new Map(coverage(db,key,'',account).statuses.map(s=>[s.account.id,s]))}));
+function showCoverage(months=period()){
+ const byMonth=months.map(key=>({key,bySource:new Map(coverage(db,key,'',account).statuses.map(s=>[s.account.id,s]))}));
  const present=new Set(byMonth.flatMap(m=>[...m.bySource.keys()]));
  const sources=contas.filter(a=>present.has(a.id));
  const table=byMonth.length&&sources.length
@@ -516,11 +589,11 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]
  if(a==='pagePrev'||a==='pageNext'){listPage=Math.max(0,listPage+(a==='pagePrev'?-1:1));$('#table').innerHTML=listArea();$('#q')?.scrollIntoView({block:'nearest'});return}
  listPage=0;
  if(a==='close')return close();if(a==='picker'){pickerYear=Number(m.slice(0,4));return picker()}if(a==='year'){pickerYear+=Number(id);return picker()}
- if(a==='coverage')return showCoverage();if(a==='novo'||a==='edit')return editor(id);if(a==='split')return split(id);if(a==='manage')return manage();if(a==='batch')return batch();if(a==='import')return importer();if(a==='addSource')return novaFonte(importer);if(a==='addpart')return;
+ if(a==='coverage')return showCoverage(id==='evolucao' && range==='mes' ? meses(m,'ano') : period());if(a==='novo'||a==='edit')return editor(id);if(a==='split')return split(id);if(a==='manage')return manage();if(a==='batch')return batch();if(a==='import')return importer();if(a==='addSource')return novaFonte(importer);if(a==='addpart')return;
  if(a==='tab'){tab=id;scope='todos';group='';query=''}if(range!=='todo'&&(a==='prev'||a==='next'))m=shift(m,(a==='prev'?-1:1)*(range==='ano'?12:1));
  if(a==='currentMonth'){m=mes(now);range='mes'}
  if(a==='pickEnd'){m=id;range='12';close()}
- if(a==='pick'||a==='drillMonth'){m=id;range='mes';if(a==='drillMonth'){tab='Gastos do mês';scope='todos';group='';query=''}close()}
+ if(a==='pick'||a==='drillMonth'){m=id;range='mes';if(a==='drillMonth'){tab='Gastos do mês';scope='consumo';group='';query=''}close()}
  if(a==='pickYear'){m=id+'-'+m.slice(5);range='ano';close()}if(a==='subscriptionRows'){tab='Gastos do mês';scope='assinaturas';group='';query=''}if(a==='scope')scope=id;if(a==='drill'){tab='Gastos do mês';group=id;scope='todos';query=''}if(a==='clearGroup')group='';
  checked.clear();render();
  if(a==='pick'||a==='currentMonth')$('.month-strip [aria-pressed="true"]')?.focus();
