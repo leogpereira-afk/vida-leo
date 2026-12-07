@@ -1,5 +1,7 @@
 import {PEND,naturezas,money,pct,dataISO,mes,shift,ultimo,nomeMes,norm,soma,consumo,assinatura,parcelas,contas,conta,uuid,meses,mesesHistorico,coverage,filterRows,categorias,resumoComRecorrentes,competenciasDoVinculo,preparar,setContas,catalogo} from './modelo.mjs?v=da8d3a1d1e2c';
 import {lerArquivo} from './leitor.mjs?v=366b9790453d';
+import {painelDetalheCategoria} from './detalhe-categoria.mjs?v=821cc31a6378';
+import {montarCategorias} from './categorias.mjs?v=3d96d71d197f';
 const $=s=>document.querySelector(s);
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opt=(v,t,selected)=>'<option value="'+e(v)+'" '+(v===selected?'selected':'')+'>'+e(t)+'</option>';
@@ -10,6 +12,7 @@ const now=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
 let db,version,tab='Gastos do mês',m=mes(now),range='mes',account='',group='',scope='todos',query='',pickerYear=Number(m.slice(0,4)),staged=[],busy=false;
 let checked=new Set(),timer;
 let dashboardReturn = null;
+let detalheCategoriaAtivo = null;
 let filtersOpen = false;
 let listPage = 0;
 const pageSize = 15;
@@ -51,7 +54,7 @@ const fonteImportavel=a=>['banco','cartao'].includes(a.type);
 const fontePadrao=()=>contas.find(a=>a.id===account&&fonteImportavel(a))||contas.find(fonteImportavel);
 const statusConta=texto=>{$('#sync-status').textContent=texto};
 function note(t){if($('#modal').open){let n=$('#dialogstatus');if(!n){n=document.createElement('p');n.id='dialogstatus';n.className='notice';n.setAttribute('role','status');$('#form').prepend(n)}n.textContent=t;return}$('#msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#msg').textContent='',5500)}
-function modal(title,body){$('#form').innerHTML='<div class="section"><h2>'+e(title)+'</h2>'+button('Fechar','close')+'</div>'+body;if(!$('#modal').open)$('#modal').showModal()}
+function modal(title,body,detalheCategoria=false){const dialog=$('#modal');dialog.classList.toggle('category-detail-modal',detalheCategoria);$('#form').innerHTML='<div class="section"><h2>'+e(title)+'</h2>'+button('Fechar','close')+'</div>'+body;if(!dialog.open)dialog.showModal()}
 function close(){if($('#modal').open)$('#modal').close()}
 const field=(label,html)=>'<label class="field">'+label+html+'</label>';
 const card=(label,value,hint,highlight=false)=>'<div class="card '+(highlight?'highlight':'')+'"><h3>'+label+'</h3><strong>'+value+'</strong><small>'+hint+'</small></div>';
@@ -83,7 +86,7 @@ function aplicar(snapshot){
 }
 let leitura=null;
 let atualizarDepois=false;
-async function save(fn){
+async function save(fn,{manterDetalhe=false}={}){
  if(busy)return false;
  busy=true;
  const draft=structuredClone(db);
@@ -92,7 +95,8 @@ async function save(fn){
    statusConta('Salvando na conta…');
    const salvo=await host().salvar(version,draft);
    aplicar(salvo);
-   close();render();statusConta('Salvo na conta');return true;
+   if(!manterDetalhe)close();
+   render();statusConta('Salvo na conta');return true;
  } catch(err){
    const text=err.message||'Não foi possível salvar.';
    atualizarDepois=true;note(text);statusConta(text);
@@ -139,8 +143,13 @@ function periodControls() {
 }
 
 function render(){
- const tabs = ['Gastos do mês','Dashboards','Recorrentes','Conferências'];
+ const tabs = ['Gastos do mês','Dashboards','Recorrentes','Conferências','Categorias'];
  $('#tabs').innerHTML=tabs.map(t=>'<button data-a="tab" data-id="'+t+'" aria-current="'+(t===tab)+'">'+(t===tabs[0]&&range!=='mes'?'Lançamentos':t)+'</button>').join('');
+ $('#controls').hidden=tab==='Categorias';
+ if(tab==='Categorias'){
+   montarCategorias($('#page'),{db,salvar:save});
+   return;
+ }
  $('#controls').innerHTML=periodControls();
  const back = dashboardReturn && tab === 'Gastos do mês'
    ? '<div class="list-meta">'+button('‹ Voltar ao dashboard','backDashboard','','textbtn')+'</div>' : '';
@@ -163,10 +172,33 @@ function participacaoDoMes(fracao) {
  if (fracao && Math.abs(fracao)<0.0001) return fracao>0 ? '<0,01%' : '>−0,01%';
  return percentualDoMes.format(fracao);
 }
-function valoresDaCategoria(grupo, fracao) {
+const rotulosPagamento = {pago:'Pago',aberto:'Em aberto',confirmar:'A confirmar',estorno:'Estorno'};
+function situacaoDoItem({tipo,registro}, extratos) {
+ if(tipo==='previsto')return 'aberto';
+ if(registro.kind==='estorno')return 'estorno';
+ const situacao=norm(registro.situacaoPagamento);
+ if(situacao==='pago')return 'pago';
+ if(['pendente','a vencer','em aberto','atrasado','a pagar'].includes(situacao))return 'aberto';
+ return extratos.get(registro.doc)===registro.account && registro.doc ? 'pago' : 'confirmar';
+}
+function extratosDeGastos() {
+ return new Map(db.docs.filter(doc=>conta(doc.account).type==='banco').map(doc=>[doc.id,doc.account]));
+}
+function valoresDaCategoria(grupo, fracao, extratos) {
  const valor = campo => numeroEmReais.format(grupo[campo] / 100);
  const percentual = e(participacaoDoMes(fracao));
- return '<td class="lancado">'+valor('lancado')+'</td><td class="previsto">'+valor('previsto')+'</td>'
+ const situacoes = new Map();
+ for(const item of grupo.itens){
+   if(item.tipo!=='lancado'||!item.valor)continue;
+   const situacao=situacaoDoItem(item,extratos);
+   situacoes.set(situacao,(situacoes.get(situacao)||0)+item.valor);
+ }
+ const unica=situacoes.size===1 ? [...situacoes.keys()][0] : '';
+ const detalhe=Object.keys(rotulosPagamento).filter(situacao=>situacoes.has(situacao))
+   .map(situacao=>'<small class="month-payment payment-'+situacao+'">'+rotulosPagamento[situacao]
+     +(unica?'':' '+numeroEmReais.format(situacoes.get(situacao)/100))+'</small>').join('');
+ return '<td class="lancado"><span class="payment-'+unica+'">'+valor('lancado')+'</span>'+detalhe+'</td>'
+  +'<td class="previsto'+(grupo.previsto?' payment-aberto':'')+'">'+valor('previsto')+'</td>'
   +'<td class="total"><span>'+valor('total')+'</span><small class="mobile-share">'+percentual+'</small></td>'
   +'<td class="month-share">'+percentual+'</td>';
 }
@@ -175,10 +207,11 @@ function categoriasDoMes(resumo) {
  if (!resumo.grupos.length) return '';
  const grupos=resumo.grupos.filter(g=>!tipoDeConferencia(g.nome));
  const emConferencia=resumo.grupos.filter(g=>tipoDeConferencia(g.nome));
+ const extratos=extratosDeGastos();
  const limite = 5;
  const linha = grupo => '<tr data-a="monthCategoryDetail" data-id="'+e(grupo.nome)+'"><th scope="row">'
   +'<button type="button" class="category-open" aria-haspopup="dialog" aria-label="Ver composição de '+e(grupo.nome)+'">'+e(grupo.nome)+'</button></th>'
-  +valoresDaCategoria(grupo,grupo.participacao)+'</tr>';
+  +valoresDaCategoria(grupo,grupo.participacao,extratos)+'</tr>';
  const extras = grupos.slice(limite);
  const botao = extras.length ? '<button type="button" class="textbtn" data-a="monthCategories" aria-controls="mais-categorias" aria-expanded="false" data-count="'+grupos.length+'">Ver todas as '+grupos.length+' categorias</button>' : '';
  const notas = [];
@@ -192,15 +225,19 @@ function categoriasDoMes(resumo) {
  if (semMesAnual) notas.push(semMesAnual===1 ? '1 recorrente anual rateado por mês.' : semMesAnual+' recorrentes anuais rateados por mês.');
  return '<section class="panel monthly-category" aria-labelledby="titulo-categorias-mes"><div class="section"><h2 id="titulo-categorias-mes">Gastos por categoria</h2><small>Valores em R$</small></div>'
   +'<table aria-label="Gastos mensais por categoria em reais"><colgroup><col class="category-name"><col><col><col><col class="month-share"></colgroup>'
-  +'<thead><tr><th scope="col">Categoria</th><th scope="col" class="lancado">Lançado</th><th scope="col" class="previsto">Recorrente previsto</th>'
+  +'<thead><tr><th scope="col">Categoria</th><th scope="col" class="lancado">Lançado</th><th scope="col" class="previsto payment-aberto">Em aberto<small class="month-payment">Recorrentes previstos</small></th>'
   +'<th scope="col">Total<small class="mobile-share">% do mês</small></th><th scope="col" class="month-share">% do mês</th></tr></thead>'
   +'<tbody>'+grupos.slice(0,limite).map(linha).join('')+'</tbody>'
   +(extras.length?'<tbody id="mais-categorias" hidden>'+extras.map(linha).join('')+'</tbody>':'')
-  +'<tfoot><tr><th scope="row">Total do mês</th>'+valoresDaCategoria(resumo,resumo.total ? 1 : null)+'</tr></tfoot></table>'
+  +'<tfoot><tr><th scope="row">Total do mês</th>'+valoresDaCategoria({...resumo,itens:resumo.grupos.flatMap(g=>g.itens)},resumo.total ? 1 : null,extratos)+'</tr></tfoot></table>'
   +botao+(notas.length?'<p class="category-notes">'+notas.join(' ')+'</p>':'')+'</section>';
 }
 
-function itemDaCategoria(item) {
+const fonteDaCategoria = item => String(item.registro.account || 'sem-fonte');
+function podeEditarCategoria(item) {
+ return item.tipo==='previsto' || !item.registro.locked || item.registro.classificacaoEditavel;
+}
+function itemDaCategoria(item,editor) {
  const {registro:r,valor,competencia,sub} = item;
  const detalhes = [];
  const fonte = conta(r.account);
@@ -218,39 +255,114 @@ function itemDaCategoria(item) {
    if (valor !== r.amount) detalhes.push('Parte de '+money(r.amount));
  }
  if (sub) detalhes.push(sub);
- return '<li><div><strong>'+e(r.desc)+'</strong> '+(item.tipo==='lancado'?iconeDoCartao(r):'')+'<small>'+detalhes.filter(Boolean).map(e).join(' · ')+'</small></div>'
-  +'<span class="item-amount">'+money(valor)+'</span></li>';
+ const nome='<strong>'+e(r.desc)+'</strong>';
+ const clicavel=podeEditarCategoria(item)?'<button type="button" class="category-edit-open" data-a="categoryDetailEdit" data-id="'+item.indice+'" aria-label="Mudar categoria de '+e(r.desc)+'" title="Mudar categoria">'+nome+'</button>':nome;
+ const situacao = item.situacao;
+ return '<li><div>'+clicavel+' '+(item.tipo==='lancado'?iconeDoCartao(r):'')+'<small>'+detalhes.filter(Boolean).map(e).join(' · ')+'</small></div>'
+  +'<span class="item-amount payment-'+situacao+'">'+money(valor)+'<span class="month-payment">'+rotulosPagamento[situacao]+'</span></span>'+(item.indice===editor?formularioCategoria(item):'')+'</li>';
 }
 
-function lancamentosDaCategoria(itens) {
+function lancamentosDaCategoria(itens,editor) {
  const porFonte = new Map();
  for (const item of itens) {
-   const id = item.registro.account;
+   const id = fonteDaCategoria(item);
    if (!porFonte.has(id)) porFonte.set(id,[]);
    porFonte.get(id).push(item);
  }
  return [...porFonte].map(([id,lista])=>{
    const cabecalho = porFonte.size>1 ? '<div class="category-source"><span>'+e(conta(id).name)+'</span><b>'+money(soma(lista,i=>i.valor))+'</b></div>' : '';
    lista.sort((a,b)=>b.registro.date.localeCompare(a.registro.date)||a.registro.desc.localeCompare(b.registro.desc,'pt-BR'));
-   return cabecalho+'<ul class="category-detail-items">'+lista.map(itemDaCategoria).join('')+'</ul>';
+   return cabecalho+'<ul class="category-detail-items">'+lista.map(item=>itemDaCategoria(item,editor)).join('')+'</ul>';
  }).join('');
 }
 
-function abrirCategoriaDoMes(nome) {
+function formularioCategoria(item) {
+ return '<form id="category-edit-form" class="category-edit-form"><p>'+e(item.tipo==='previsto'?'Categoria do recorrente':'Categoria do lançamento')+'</p>'
+  +'<div class="grid2">'+field('Categoria','<select name="cat">'+cats(detalheCategoriaAtivo.nome)+'</select>')
+  +field('Subcategoria','<input name="sub" maxlength="120" list="category-edit-subs" value="'+e(item.sub)+'"><datalist id="category-edit-subs"></datalist>')+'</div>'
+  +'<div class="actions">'+button('Cancelar','categoryDetailCancel')+'<button type="submit" class="primary">Salvar categoria</button></div></form>';
+}
+
+function itensDoDetalhe(grupo) {
+ const usadas=new Map();
+ const extratos=extratosDeGastos();
+ return (grupo?.itens||[]).map((item,indice)=>{
+   const r=item.registro;
+   let parte=-1;
+   if(item.tipo==='lancado' && r.parts?.length){
+     if(!usadas.has(r.id))usadas.set(r.id,new Set());
+     const anteriores=usadas.get(r.id);
+     parte=r.parts.findIndex((p,i)=>!anteriores.has(i)&&p.cat===grupo.nome&&p.amount===item.valor&&(p.sub||'')===item.sub);
+     if(parte>=0)anteriores.add(parte);
+   }
+   return {...item,indice,parte,situacao:situacaoDoItem(item,extratos)};
+ });
+}
+
+function abrirCategoriaDoMes(nome,{fonte='',editor=-1,aviso='',destino=''}={}) {
  const resumo = resumoComRecorrentes(db,[m],'',account);
  const grupo = resumo.grupos.find(g=>g.nome===nome);
- if (!grupo) return;
- const secoes = [['lancado','Lançamentos',grupo.lancado],['previsto','Recorrentes previstos',grupo.previsto]];
- const listas = secoes.map(([tipo,titulo,subtotal])=>{
-   const itens = grupo.itens.filter(item=>item.tipo===tipo);
-   if (!itens.length) return '';
-   const lista = tipo==='lancado' ? lancamentosDaCategoria(itens)
-    : '<ul class="category-detail-items">'+itens.map(itemDaCategoria).join('')+'</ul>';
-   return '<section class="category-detail-section"><div class="category-detail-heading"><h3>'+titulo+'</h3><b>'+money(subtotal)+'</b></div>'+lista+'</section>';
+ if(!grupo&&!aviso)return;
+ const itens=itensDoDetalhe(grupo);
+ if(fonte&&!itens.some(item=>fonteDaCategoria(item)===fonte))fonte='';
+ detalheCategoriaAtivo={nome,fonte,itens};
+ const visiveis=itens.filter(item=>!fonte||fonteDaCategoria(item)===fonte);
+ const listas = [['lancado','Lançamentos'],['previsto','Recorrentes previstos']].map(([tipo,titulo])=>{
+   const doTipo=visiveis.filter(item=>item.tipo===tipo);
+   if (!doTipo.length) return '';
+   const lista = tipo==='lancado' ? lancamentosDaCategoria(doTipo,editor)
+    : '<ul class="category-detail-items">'+doTipo.map(item=>itemDaCategoria(item,editor)).join('')+'</ul>';
+   return '<section class="category-detail-section"><div class="category-detail-heading"><h3>'+titulo+'</h3><b>'+money(soma(doTipo,item=>item.valor))+'</b></div>'+lista+'</section>';
  }).join('');
- const participacao = grupo.participacao==null ? 'Total do mês zerado' : participacaoDoMes(grupo.participacao)+' do total do mês';
+ const participacao = !resumo.total ? 'Total do mês zerado' : participacaoDoMes((grupo?.total||0)/resumo.total)+' do total do mês';
  const contexto = [nomeMes(m),account ? conta(account).name : '',participacao].filter(Boolean).map(e).join(' · ');
- modal(nome,'<div class="category-detail-summary"><strong>'+money(grupo.total)+'</strong><small>'+contexto+'</small></div>'+listas);
+ const fonteHistorico=fonte||account;
+ const serie=Array.from({length:6},(_,i)=>{
+   const mm=shift(m,i-5);
+   const conhecido=categorias(db,[mm],'',fonteHistorico).groups.find(g=>g.name===nome);
+   return {mes:mm,valor:conhecido?.total??(coverage(db,mm,'',fonteHistorico).ok?0:null)};
+ });
+ const lateral=painelDetalheCategoria({itens,serie,fonteAtiva:fonte,nomeDaFonte:id=>conta(id).name,money,nomeMes});
+ const sucesso=aviso?'<p class="category-detail-status" role="status">'+e(aviso)+(destino?' '+button('Ver '+e(destino),'monthCategoryDetail',destino,'textbtn'):'')+'</p>':'';
+ modal(nome,'<div class="category-detail-summary"><strong>'+money(grupo?.total||0)+'</strong><small>'+contexto+'</small></div>'+sucesso+
+   '<div class="category-detail-layout"><div class="category-detail-list">'+(listas||'<p class="category-detail-empty">Nenhum lançamento ou recorrente nesta categoria no mês.</p>')+'</div>'+lateral+'</div>',true);
+ const form=$('#category-edit-form');
+ if(!form)return;
+ const atualizarSubcategorias=()=>{
+   const cat=form.querySelector('[name="cat"]').value;
+   form.querySelector('#category-edit-subs').innerHTML=options(db.cats[cat]||[],'');
+ };
+ atualizarSubcategorias();
+ form.querySelector('[name="cat"]').addEventListener('change',()=>{
+   form.querySelector('[name="sub"]').value='';
+   atualizarSubcategorias();
+ });
+ form.querySelector('[name="cat"]').focus();
+ form.addEventListener('submit',ev=>{
+   ev.preventDefault();
+   const campos=new FormData(form);
+   return salvarCategoriaDoDetalhe(itens[editor],campos.get('cat'),String(campos.get('sub')||'').trim());
+ });
+}
+
+async function salvarCategoriaDoDetalhe(item,cat,sub){
+ const estado=detalheCategoriaAtivo;
+ if(!item||!estado||!podeEditarCategoria(item)||(cat!==PEND&&!Object.hasOwn(db.cats,cat)))return;
+ const salvo=await save(d=>{
+   const lista=item.tipo==='previsto'?d.plans:d.rows;
+   const r=lista.find(registro=>registro.id===item.registro.id);
+   if(!r)throw Error('Esse lançamento mudou. Abra novamente a categoria.');
+   if(item.tipo==='lancado'&&r.parts?.length){
+     const parte=r.parts[item.parte];
+     if(!parte)throw Error('Confira a divisão antes de mudar a categoria.');
+     Object.assign(parte,{cat,sub});
+     if(!r.parts.some(p=>p.cat===r.cat))Object.assign(r,{cat,sub});
+   }else Object.assign(r,{cat,sub});
+ },{manterDetalhe:true});
+ if(!salvo||!$('#modal').open)return;
+ const mapeado=cat!==estado.nome;
+ const aviso=mapeado?'Categoria alterada para '+cat+'.':'Categoria atualizada.';
+ abrirCategoriaDoMes(estado.nome,{fonte:estado.fonte,aviso,destino:mapeado?cat:''});
 }
 function tipoDeConferencia(categoria) {
  const nome=norm(categoria);
@@ -284,7 +396,7 @@ function atalhoDeConferencias(resumo,total){
    +'<strong>'+qtd+'</strong><small>'+money(resumo.valor)+' em consumo · '+e(percentual)+'</small></div>';
 }
 function listaDoPeriodo(titulo,scopes,contagem){
- return '<section class="panel"><div class="section"><div><h2>'+titulo+'</h2><small>'+contagem+'</small></div><div class="actions">'+button('Categorias','manage')+button('Cobertura','coverage')+'</div></div><div class="list-tools"><label class="searchbox"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Buscar lançamento" id="q" placeholder="Buscar nome, categoria ou valor" value="'+e(query)+'"><kbd aria-hidden="true">/</kbd></label><div class="flex scope-tabs">'+scopes.map(([v,t])=>'<button type="button" data-a="scope" data-id="'+v+'" aria-pressed="'+(scope===v)+'" class="'+(scope===v?'active':'')+'">'+t+'</button>').join('')+'</div></div><div id="table">'+listArea()+'</div></section>';
+ return '<section class="panel"><div class="section"><div><h2>'+titulo+'</h2><small>'+contagem+'</small></div><div class="actions">'+button('Categorias','tab','Categorias')+button('Cobertura','coverage')+'</div></div><div class="list-tools"><label class="searchbox"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Buscar lançamento" id="q" placeholder="Buscar nome, categoria ou valor" value="'+e(query)+'"><kbd aria-hidden="true">/</kbd></label><div class="flex scope-tabs">'+scopes.map(([v,t])=>'<button type="button" data-a="scope" data-id="'+v+'" aria-pressed="'+(scope===v)+'" class="'+(scope===v?'active':'')+'">'+t+'</button>').join('')+'</div></div><div id="table">'+listArea()+'</div></section>';
 }
 function gastos(){
  const rs=rows(),ds=data();
@@ -697,12 +809,6 @@ function batch(){const ids=[...checked];if(!ids.length)return;
  modal('Classificar '+ids.length+' lançamentos','<form id="batchform">'+field('Categoria','<select name="cat">'+cats('')+'</select>')+field('Subcategoria','<input name="sub">')+'<button class="primary">Aplicar aos selecionados</button></form>');
  $('#batchform').onsubmit=ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target));save(d=>{d.rows.forEach(r=>{if(ids.includes(r.id))Object.assign(r,f)});checked.clear()})};
 }
-function manage(){
- modal('Gerenciar categorias','<form id="newcat">'+field('Nova categoria','<input name="name" required maxlength="70" placeholder="Nome da categoria">')+'<button>Criar categoria</button></form><hr><form id="changecat"><div class="grid2">'+field('Categoria de origem','<select name="old">'+options(Object.keys(db.cats),'')+'</select>')+field('Nome novo ou categoria de destino','<input list="catlist" name="new" required><datalist id="catlist">'+options(Object.keys(db.cats),'')+'</datalist>')+'</div><small>Se o destino já existir, os lançamentos, as partes, as regras e as assinaturas serão reunidos nessa categoria.</small><button class="primary">Renomear ou unir categorias</button></form>');
- $('#newcat').onsubmit=ev=>{ev.preventDefault();const name=ev.target.elements.name.value.trim();if(!name||name in db.cats||[PEND,'__proto__','constructor','prototype'].includes(name))return note('Escolha outro nome.');save(d=>{d.cats[name]=[]})};
- $('#changecat').onsubmit=ev=>{ev.preventDefault();const f=new FormData(ev.target),old=f.get('old'),name=f.get('new').trim();if(db.rows.some(r=>r.locked&&parcelas(r).some(p=>p.cat===old)))return note('Esta categoria está em uso num cadastro de origem.');if(!name||name===old||[PEND,'__proto__','constructor','prototype'].includes(name))return note('Escolha outro destino.');
- save(d=>{d.cats[name]=[...new Set([...(d.cats[name]||[]),...d.cats[old]])];delete d.cats[old];[...d.rows,...d.rules,...d.plans,...d.rows.flatMap(r=>r.parts||[])].forEach(x=>{if(x.cat===old)x.cat=name});if(group===old)group=name})};
-}
 function novaFonte(depois){
  modal('Nova conta ou cartão','<form id="account-form">'+field('Nome para identificar','<input name="name" maxlength="80" required placeholder="Ex.: Cartão de trabalho">')
    +field('Tipo','<select name="type">'+opt('cartao','Cartão de crédito','cartao')+opt('banco','Conta bancária','cartao')+'</select>')
@@ -971,8 +1077,19 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]
  if(a==='dashDetail')return showDashboardDetail(id);
  if(a==='filters'){filtersOpen=!filtersOpen;$('#controls').innerHTML=periodControls();$('[data-a="filters"]').focus();return}
  if(a==='monthCategoryDetail'){
-   b.querySelector('button').focus({preventScroll:true});
+   b.querySelector('button')?.focus({preventScroll:true});
    abrirCategoriaDoMes(id);
+   return;
+ }
+ if(a==='categoryDetailSource'&&detalheCategoriaAtivo){
+   abrirCategoriaDoMes(detalheCategoriaAtivo.nome,{fonte:id});
+   [...$('#form').querySelectorAll('[data-a="categoryDetailSource"]')].find(x=>x.dataset.id===id)?.focus();
+   return;
+ }
+ if(a==='categoryDetailCancel'&&detalheCategoriaAtivo)return abrirCategoriaDoMes(detalheCategoriaAtivo.nome,{fonte:detalheCategoriaAtivo.fonte});
+ if(a==='categoryDetailEdit'&&detalheCategoriaAtivo){
+   const {nome,fonte,itens}=detalheCategoriaAtivo,editor=Number(id);
+   if(itens[editor]&&podeEditarCategoria(itens[editor]))abrirCategoriaDoMes(nome,{fonte,editor});
    return;
  }
  if(a==='monthCategories'){
@@ -989,7 +1106,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]
  if(a==='close')return close();
  listPage=0;
  if(a==='picker'){pickerYear=Number(m.slice(0,4));return picker()}if(a==='year'){pickerYear+=Number(id);return picker()}
- if(a==='coverage')return showCoverage(id==='evolucao' && range==='mes' ? meses(m,'ano') : period());if(a==='novo'||a==='edit')return editor(id);if(a==='split')return split(id);if(a==='manage')return manage();if(a==='batch')return batch();if(a==='import')return importer();if(a==='addSource')return novaFonte(importer);if(a==='addpart')return;
+ if(a==='coverage')return showCoverage(id==='evolucao' && range==='mes' ? meses(m,'ano') : period());if(a==='novo'||a==='edit')return editor(id);if(a==='split')return split(id);if(a==='batch')return batch();if(a==='import')return importer();if(a==='addSource')return novaFonte(importer);if(a==='addpart')return;
  if(a==='tab'){tab=id;scope='todos';group='';query=''}if(range!=='todo'&&(a==='prev'||a==='next'))m=shift(m,(a==='prev'?-1:1)*(range==='ano'?12:1));
  if(a==='currentMonth'){m=mes(now);range='mes'}
  if(a==='pickEnd'){m=id;range='12';close()}
@@ -1028,7 +1145,7 @@ async function load(){
  })();
  try{await leitura}finally{leitura=null}
 }
-$('#modal').addEventListener('close',()=>{if(atualizarDepois)load()});
+$('#modal').addEventListener('close',()=>{detalheCategoriaAtivo=null;if(atualizarDepois)load()});
 window.atualizarGastosDaCentral=load;
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')load()});
 load();
