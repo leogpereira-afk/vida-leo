@@ -801,7 +801,7 @@ tr:hover .lixo{opacity:1}
 <script src="./rendimentos-avancado.js?v=e0f0c51cc606"></script>
 <script src="./gastos-modelo.js?v=140c20dfd008"></script>
 <script src="./gastos-conta.js?v=195a93e1b589"></script>
-<script src="./gastos-painel.js?v=ff10521c1577"></script>
+<script src="./gastos-painel.js?v=6aa4b8bdf327"></script>
 <script src="./saude-modelo.js?v=f4466fcfb8e5"></script>
 <script src="./saude-documentos.js?v=0607d7cf9d4a"></script>
 <script src="./saude-evolucao.js?v=12f05d21e858"></script>
@@ -13544,7 +13544,18 @@ function modalLancamentoGasto(g,novo=false){
       origem.appendChild(acao(g.aviaoTipo?'Abrir registro do avião':g.viagemCustoId?'Abrir gasto da viagem':'Abrir imóvel',()=>{fechar();if(g.aviaoTipo){irTela('aviao');const item=E.aviao[g.aviaoTipo]?.find(x=>x.id===g.aviaoRegistroId);if(item)modalRegistroAviao(g.aviaoTipo,item);}else if(g.viagemCustoId){irTela('viagens');const v=E.viagens.find(v=>v.id===g.viagemId);if(v)modalGastosViagem(v);}else {filtro.holdingImovelId=g.holdingImovelId;irTela('universo-imoveis')}},'ghost'));c.appendChild(origem);
     }
     if(novo)camposGasto.form.dataset.gastoNovoSync='';
-    for(const o of camposGasto.controles.empresaId.options)o.textContent=o.value==='__sem_empresa__'?'Despesa pessoal (remover vínculo)':o.value?(E.empresasPJ||[]).find(e=>String(e.id)===o.value)?.nome||'Vínculo a conferir: '+o.value:'Sem empresa / pessoal';
+    const empresaCampo=camposGasto.controles.empresaId;
+    for(const o of empresaCampo.options)o.textContent=o.value==='__sem_empresa__'?'Remover vínculo':o.value?(E.empresasPJ||[]).find(e=>String(e.id)===o.value)?.nome||'Vínculo a conferir: '+o.value:'Sem empresa';
+    const origemEmpresa=el('<details class="ff-more-fields"><summary></summary></details>');
+    function rotularOrigemEmpresa(){
+      const selecionada=[...empresaCampo.options].find(o=>o.value===empresaCampo.value);
+      const nome=empresaCampo.value==='__sem_empresa__'?'':empresaCampo.value?selecionada?.textContent:g.empresaNome||g.empresa||'';
+      origemEmpresa.firstElementChild.textContent=nome?'Empresa de origem · '+nome:'Vincular empresa (opcional)';
+    }
+    rotularOrigemEmpresa();
+    empresaCampo.addEventListener('change',rotularOrigemEmpresa);
+    origemEmpresa.appendChild(empresaCampo.closest('.ff-field'));
+    camposGasto.form.querySelector('.ff-actions').before(origemEmpresa);
     c.appendChild(el('<p class="ff-note">Confira se este lançamento já existe. Os gráficos usam os lançamentos; recorrentes atuais são estimativas apresentadas separadamente. Evite duplicar a mesma despesa.</p>'));
     if(!novo){const arqs=el('<details class="ff-attachments"><summary>Comprovantes</summary></details>');arqs.appendChild(areaArquivos('gasto:'+g.id,'Nota fiscal, recibo, comprovante'));c.appendChild(arqs)}
   });
@@ -13622,9 +13633,9 @@ function vGastos(m){
     });
   }
   const quadro=document.createElement('iframe');
-  quadro.title='Gastos · lançamentos e dashboards';
+  quadro.title='Gastos pessoais · lançamentos e gráficos';
   quadro.dataset.gastosApp='';
-  quadro.src='./gastos/index.html?v=5df67608aa5a';
+  quadro.src='./gastos/index.html?v=b03cdf88ba1d';
   quadro.style.cssText='display:block;width:100%;height:calc(100dvh - 70px);min-height:450px;border:0;background:transparent;';
   m.appendChild(quadro);
 }

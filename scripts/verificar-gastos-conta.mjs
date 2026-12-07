@@ -18,7 +18,7 @@ const host='<!doctype html><html lang="pt-BR"><meta name="viewport" content="wid
   'const naNuvem=()=>true, bancosReunidos=(b)=>b, bancosCarregar=async()=>{}, gastoVinculado=()=>false;'+
   'const conferirBaseInicial=async()=>true;const salvar=()=>{};const enviarNuvem=async()=>(await fetch("/estado-teste",{method:"POST",body:JSON.stringify(E)})).ok;'+
   route+'document.querySelector("#menu").onclick=async()=>{E=await(await fetch("/estado-teste")).json();atual="gastos";vGastos(document.querySelector("#main"))};</script></html>';
-let estado={gastos:[{id:'preexistente',oque:'Registro de teste já existente',mes:'2026-11',classe:'Alimentação',valor:12.34}],bancos:[],empresasPJ:[]};
+let estado={gastos:[{id:'preexistente',oque:'Registro de teste já existente',mes:'2026-11',classe:'Alimentação',valor:12.34,empresaId:'pj-demo'}],bancos:[],empresasPJ:[{id:'pj-demo',nome:'Empresa fictícia'}]};
 let gravacoes=0;
 const server=createServer(async(req,res)=>{
  try{
@@ -95,7 +95,7 @@ try{
  const bank=await criarFonte(frame,'Banco fictício','banco');assert.notEqual(card,bank);
  await conferir(frame,[ofx],1);
  assert.equal(estado.gastos.length,4);assert.equal(estado.gastosPainel.movimentos.filter(r=>r.kind==='fatura').length,1);
- assert.ok(estado.gastos.some(r=>r.id==='preexistente'&&r.valor===12.34));
+ assert.ok(estado.gastos.some(r=>r.id==='preexistente'&&r.valor===12.34&&r.empresaId==='pj-demo'));
  assert.equal(Math.round(estado.gastos.reduce((a,r)=>a+r.valor,0)*100),20484);
  const saved=JSON.stringify(estado), writes=gravacoes;
  await frame.getByRole('button',{name:'Importar extrato ou fatura'}).click();await frame.locator('#source').selectOption(card);
@@ -107,6 +107,7 @@ try{
  assert.match(await frame.locator('.period-dates').innerText(),/01\/11\/2026 a 30\/11\/2026/);
  const legacy=frame.locator('table.list tbody tr').filter({hasText:'Registro de teste já existente'});
  assert.ok((await legacy.innerText()).includes('Mês de referência'));
+ assert.ok((await legacy.innerText()).includes('Empresa fictícia'));
  assert.ok(!(await legacy.innerText()).includes('01/11/2026'));
  await frame.locator('[data-a="setRange"][data-id="12"]').click();
  await frame.locator('[data-a="picker"]').click();

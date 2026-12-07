@@ -7,17 +7,17 @@ const options=(list,v)=>list.map(a=>opt(a,a,v)).join('');
 const accountOpts=v=>contas.map(x=>opt(x.id,x.name,v)).join('');
 const button=(label,act,arg='',cls='')=>'<button type="button" class="'+cls+'" data-a="'+act+'" data-id="'+e(arg)+'">'+label+'</button>';
 const now=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
-let db,version,tab='Gastos do mês',m=mes(now),range='mes',owner='',account='',group='',scope='todos',query='',pickerYear=Number(m.slice(0,4)),staged=[],busy=false;
+let db,version,tab='Gastos do mês',m=mes(now),range='mes',account='',group='',scope='todos',query='',pickerYear=Number(m.slice(0,4)),staged=[],busy=false;
 let checked=new Set(),timer;
 let dashboardReturn = null;
 let filtersOpen = false;
 let listPage = 0;
 const pageSize = 15;
-const period = () => range === 'todo' ? mesesHistorico(db, owner, account) : meses(m, range);
-const rows=()=>filterRows(db,period(),owner,account).sort((a,b)=>b.date.localeCompare(a.date)||a.desc.localeCompare(b.desc));
-const data=()=>categorias(db,period(),owner,account);
+const period = () => range === 'todo' ? mesesHistorico(db, '', account) : meses(m, range);
+const rows=()=>filterRows(db,period(),'',account).sort((a,b)=>b.date.localeCompare(a.date)||a.desc.localeCompare(b.desc));
+const data=()=>categorias(db,period(),'',account);
 const cats=v=>options([PEND,...Object.keys(db.cats).sort((a,b)=>a.localeCompare(b,'pt'))],v);
-const companyOpts=v=>db.owners.map(x=>opt(x.id,x.name,v)).join('');
+const ownerOpts=v=>db.owners.map(x=>opt(x.id,x.name,v)).join('');
 const dono=id=>db.owners.find(x=>x.id===id)?.name||id||'A conferir';
 const dataBR=iso=>iso.split('-').reverse().join('/');
 function datasDoRegistro(r){
@@ -42,7 +42,7 @@ function modal(title,body){$('#form').innerHTML='<div class="section"><h2>'+e(ti
 function close(){if($('#modal').open)$('#modal').close()}
 const field=(label,html)=>'<label class="field">'+label+html+'</label>';
 const card=(label,value,hint,highlight=false)=>'<div class="card '+(highlight?'highlight':'')+'"><h3>'+label+'</h3><strong>'+value+'</strong><small>'+hint+'</small></div>';
-const docRows=()=>db.docs.filter(d=>(!account||d.account===account)&&(!owner||conta(d.account).owner===owner||db.rows.some(r=>r.owner===owner&&r.doc===d.id))&&period().some(k=>d.from<=ultimo(k)&&d.to>=k+'-01'));
+const docRows=()=>db.docs.filter(d=>(!account||d.account===account)&&period().some(k=>d.from<=ultimo(k)&&d.to>=k+'-01'));
 function hasKnown(){return rows().length>0||docRows().length>0}
 function coverageLabel() {
  const periods = period();
@@ -102,19 +102,18 @@ function periodControls() {
   const dateBar = range === 'todo' ? '' : '<div class="month">'+adjacent(-1)
     +button(e(current)+' ▾','picker','','period')+adjacent(1)+'</div>';
   const today = '<button type="button" class="period-today" data-a="currentMonth"'+(range==='mes'&&m===mes(now)?' disabled':'')+'>Mês atual</button>';
-  const active = [owner?dono(owner):'', account?conta(account)?.name:''].filter(Boolean);
+  const sourceName = account ? conta(account).name : '';
   const monthNav = range==='mes' || range==='ano' ? '<div class="month-strip" role="group" aria-label="Escolher um mês de '+year+'">'+meses(m,'ano').map(key=>{
     const selected=range==='mes'&&key===m;
     return '<button type="button" data-a="pick" data-id="'+key+'" aria-label="Ver '+e(nomeMes(key))+'" aria-pressed="'+selected+'" title="'+e(nomeMes(key))+'">'+e(nomeMes(key,true))+'</button>';
   }).join('')+'</div>' : '';
   return '<div class="ctrl"><div class="range-tabs" aria-label="Abrangência do período" role="group">'+switches+'</div>'+dateBar+today
     +'<button class="filter-toggle" data-a="filters" aria-expanded="'+filtersOpen+'" aria-controls="extra-filters">Filtros'
-    +(active.length?' · '+e(active.join(' / ')):'')+'</button></div>'
+    +(sourceName?' · '+e(sourceName):'')+'</button></div>'
     +'<div class="period-context"><div class="period-dates" role="status"><strong>Período selecionado</strong><span>'+e(dates)+'</span></div>'+monthNav+'</div>'
     +'<div class="filter-fields flex" id="extra-filters" '+(filtersOpen?'':'hidden')+'>'
-    +field('Responsável','<select id="owner">'+opt('','Todos',owner)+companyOpts(owner)+'</select>')
     +field('Conta ou cartão','<select id="account">'+opt('','Todas as fontes',account)+accountOpts(account)+'</select>')
-    +(active.length?button('Limpar filtros','clearFilters','','textbtn'):'')+'</div>';
+    +(account?button('Limpar filtro','clearFilters','','textbtn'):'')+'</div>';
 }
 
 function render(){
@@ -197,10 +196,10 @@ function previousCompare(){
  const before=shift(m,-1),lastDay=m===mes(now)?now.slice(-2):ultimo(m).slice(-2);
  const priorEnd=before+'-'+(m===mes(now)?String(Math.min(Number(lastDay),Number(ultimo(before).slice(-2)))).padStart(2,'0'):ultimo(before).slice(-2));
  const currentEnd=m+'-'+lastDay;
- const comparable=(k,end)=>{const c=coverage(db,k,owner,account);return c.statuses.length&&c.statuses.every(x=>x.last&&x.last>=end)};
+ const comparable=(k,end)=>{const c=coverage(db,k,'',account);return c.statuses.length&&c.statuses.every(x=>x.last&&x.last>=end)};
  if(!comparable(m,currentEnd)||!comparable(before,priorEnd))return '<p class="muted">Comparação com o mês anterior pendente de cobertura das fontes.</p>';
- const currentRows=filterRows(db,[m],owner,account).filter(consumo);
- const priorRows=filterRows(db,[before],owner,account).filter(consumo);
+ const currentRows=filterRows(db,[m],'',account).filter(consumo);
+ const priorRows=filterRows(db,[before],'',account).filter(consumo);
  if ((currentEnd<ultimo(m)&&currentRows.some(r=>r.monthOnly)) || (priorEnd<ultimo(before)&&priorRows.some(r=>r.monthOnly))) {
    return '<p class="muted">Comparação até o dia '+currentEnd.slice(-2)+' indisponível. Há lançamentos com apenas o mês de referência.</p>';
  }
@@ -214,8 +213,8 @@ function dashboardBase() {
   const year = m.slice(0, 4);
   const fullHistory = range === 'todo';
   const averageMonths = fullHistory || range === '12' ? months : meses(m, 'ano');
-  const closed = averageMonths.filter(k => coverage(db, k, owner, account).ok);
-  const averageRows = filterRows(db, closed, owner, account).filter(consumo);
+  const closed = averageMonths.filter(k => coverage(db, k, '', account).ok);
+  const averageRows = filterRows(db, closed, '', account).filter(consumo);
   const averageTitle = fullHistory ? 'Média mensal do histórico' :
     range === '12' ? 'Média dos últimos 12 meses' : 'Média mensal de ' + year;
   const docs = docRows();
@@ -223,8 +222,7 @@ function dashboardBase() {
   const bank = r => conta(r.account)?.type === 'banco';
   const bankKnown = movements.some(bank) || docs.some(bank);
   const observed = movements.filter(consumo);
-  const selectedDocs = d => docs.some(d);
-  const observedSource = a => movements.some(r => r.account === a.id) || selectedDocs(d => d.account === a.id);
+  const observedSource = a => movements.some(r => r.account === a.id) || docs.some(d => d.account === a.id);
   const records = new Map();
 
   function metric(id, name, list, options = {}) {
@@ -253,16 +251,11 @@ function dashboardBase() {
   const pendingValue = r => soma(parcelas(r).filter(p => p.cat === PEND), p => p.amount);
   metric('pendentes', 'Consumo a classificar', observed.filter(r => parcelas(r).some(p => p.cat === PEND)), {known, value: pendingValue});
   metric('natureza', 'Movimentos a conferir', movements.filter(r => r.kind === 'revisar'), {known, hint: 'Natureza pendente. Valores em sentido de débito aparecem positivos e créditos, negativos.'});
-  const accounts = contas.filter(a => (!account || a.id === account) && (!owner || a.owner === owner || movements.some(r => r.account === a.id)));
+  const accounts = contas.filter(a => !account || a.id === account);
   for (const a of accounts) {
     metric('conta-' + a.id, a.name, observed.filter(r => r.account === a.id), {known: observedSource(a), hint: 'Consumo líquido pago por esta fonte.'});
   }
-  const owners = [...new Set(owner ? [owner] : [...accounts.map(a => a.owner), ...movements.map(r => r.owner)])].filter(Boolean);
-  for (const person of owners) {
-    const personKnown = movements.some(r => r.owner === person) || selectedDocs(d => conta(d.account)?.owner === person);
-    metric('dono-' + person, dono(person), observed.filter(r => r.owner === person), {known: personKnown, hint: 'Consumo líquido atribuído a este responsável.'});
-  }
-  return {months, movements, averageTitle, closed, averageRows, accounts, owners, records, known};
+  return {months, movements, averageTitle, closed, averageRows, accounts, records, known};
 }
 
 function dashboardDetailButton(id, label, css = 'textbtn') {
@@ -285,12 +278,12 @@ function showDashboardDetail(id) {
 function dashboardSeries(months) {
   const visibleMonths = range === 'mes' ? meses(m, 'ano') : months;
   const totals = new Map();
-  for (const r of filterRows(db, visibleMonths, owner, account)) {
+  for (const r of filterRows(db, visibleMonths, '', account)) {
     const key = mes(r.date);
     totals.set(key, (totals.get(key) || 0) + (consumo(r) ? r.amount : 0));
   }
   const points = visibleMonths.map(key => {
-    const cov = coverage(db, key, owner, account);
+    const cov = coverage(db, key, '', account);
     const known = totals.has(key) || cov.statuses.some(s => s.docs.length);
     return {key, amount: known ? (totals.get(key) || 0) : null, complete: cov.ok};
   });
@@ -354,18 +347,16 @@ function dashboard() {
     '<div class="scroll"><table class="list"><thead><tr><th>Categoria</th><th class="num">Total</th><th class="num">' + e(b.averageTitle) +
     '</th><th class="num">Participação</th></tr></thead><tbody>' + categoryRows + '</tbody></table></div>' +
     (categoryRows ? '' : '<p class="empty">Nenhuma categoria com gastos nesta seleção.</p>') + '</section>';
-  const accountAndOwner = '<div class="grid2"><div><h3>Conta ou cartão</h3>' + metricRows(b.accounts.map(a => 'conta-' + a.id)) +
-    '</div><div><h3>Responsável pelo gasto</h3>' + metricRows(b.owners.map(p => 'dono-' + p)) + '</div></div>';
   const pending = new Set([...records.get('pendentes').list, ...records.get('natureza').list]).size;
   const more = '<section class="panel dash-details">' +
     disclosure('Movimentação bancária', 'Entradas, saídas e faturas', metricRows(['entradas','saidas','faturas','transferencias','reembolsos'])) +
     disclosure('Composição do consumo', 'Compras e estornos', metricRows(['compras','estornos',...(records.has('futuros')?['ateAtual','futuros']:[]),'consumo'])) +
-    disclosure('Fontes e responsáveis', 'Consumo por conta e pessoa', accountAndOwner) +
+    disclosure('Contas e cartões', 'Consumo por fonte de pagamento', metricRows(b.accounts.map(a => 'conta-' + a.id))) +
     disclosure('Pendências', pending + (pending === 1 ? ' lançamento' : ' lançamentos'), metricRows(['pendentes','natureza'], true)) + '</section>';
   return '<div class="dash-board">' + top + '<div class="grid2">' + dashboardSeries(b.months) + rank + '</div>' + categories + more + '</div>';
 }
 function recorrentes(){
- const plans=db.plans.filter(p=>(!owner||p.owner===owner)&&(!account||p.account===account));
+ const plans=db.plans.filter(p=>!account||p.account===account);
  const hits=rows().filter(r=>consumo(r)&&['Mensal','Anual'].includes(r.cycle));
  return '<div class="cards">'+card('Previsto por mês',money(soma(plans,p=>p.cycle==='Anual'?Math.round(p.amount/12):p.amount)),plans.length+' compromissos cadastrados',true)+card('Cobrado no período',money(hasKnown()?soma(hits,r=>r.amount):null),'Já incluído no consumo')+card('Cobranças identificadas',String(hits.length),'Nos lançamentos filtrados')+'</div><section class="panel"><h2>Assinaturas e compromissos</h2><div class="scroll"><table class="list"><thead><tr><th>Serviço</th><th>Frequência</th><th>Categoria</th><th class="num">Valor previsto</th><th class="num">Cobrado no período</th></tr></thead><tbody>'+plans.map(p=>{const match=hits.filter(r=>norm(r.desc)===norm(p.desc)&&r.owner===p.owner&&r.account===p.account);return '<tr><td>'+e(p.desc)+'<span class="sub">'+e(dono(p.owner))+' · '+e(conta(p.account).name)+'</span></td><td>'+e(p.cycle)+'</td><td>'+e(p.cat)+'</td><td class="num">'+money(p.amount)+'</td><td class="num">'+(match.length?money(soma(match,r=>r.amount)):'Sem cobrança identificada')+'</td></tr>'}).join('')+'</tbody></table></div></section>';
 }
@@ -381,7 +372,7 @@ function picker(){
  modal(title,yearNav+'<div class="monthgrid">'+grid+'</div>'+footer);
 }
 function showCoverage(){
- const byMonth=period().map(key=>({key,bySource:new Map(coverage(db,key,owner,account).statuses.map(s=>[s.account.id,s]))}));
+ const byMonth=period().map(key=>({key,bySource:new Map(coverage(db,key,'',account).statuses.map(s=>[s.account.id,s]))}));
  const present=new Set(byMonth.flatMap(m=>[...m.bySource.keys()]));
  const sources=contas.filter(a=>present.has(a.id));
  const table=byMonth.length&&sources.length
@@ -400,9 +391,11 @@ function editor(id){
    return;
  }
  if(!existing&&!fontePadrao()){novaFonte(()=>editor(''));return}
- const r=db.rows.find(x=>x.id===id)||{id:'',account:fontePadrao()?.id,owner:owner||fontePadrao()?.owner||'pessoal',desc:'',date:m===mes(now)?now:m+'-01',kind:'compra',cycle:'Avulsa',cat:PEND,sub:''};
- const dest=r.owner;
- modal(r.id?'Editar lançamento':'Novo gasto','<form id="editform">'+field('Estabelecimento ou descrição','<input name="desc" required value="'+e(r.desc)+'">')+'<div class="grid2">'+field('Data da transação','<input type="date" name="date" required value="'+e(r.date)+'">')+field('Valor em reais','<input type="number" step=".01" required name="amount" value="'+(r.amount==null?'':r.amount/100)+'">')+field('Quem pagou','<select name="account">'+accountOpts(r.account)+'</select>')+field('De quem é o gasto','<select name="owner">'+companyOpts(dest)+'</select>')+field('Natureza','<select name="kind">'+Object.entries(naturezas).map(([v,t])=>opt(v,t,r.kind)).join('')+'</select>')+field('Frequência','<select name="cycle">'+options(['Avulsa','Mensal','Anual'],r.cycle)+'</select>')+field('Categoria','<select name="cat" id="editcat">'+cats(r.cat)+'</select>')+field('Subcategoria','<input name="sub" id="editsub" list="subs" value="'+e(r.sub)+'"><datalist id="subs">'+(db.cats[r.cat]||[]).map(s=>opt(s,s,'')).join('')+'</datalist>')+'</div><label class="pick"><input type="checkbox" name="subscription" '+(assinatura(r)?'checked':'')+'>É uma assinatura</label><label class="pick"><input type="checkbox" name="remember">Usar esta classificação nas próximas compras deste fornecedor nesta conta e para este responsável</label>'+((r.parts?.length)?'<p class="notice">Este gasto está dividido. Use “Dividir gasto” para editar as partes.</p>':'')+'<div class="actions">'+(r.id&&consumo(r)?button('Dividir gasto','split',r.id):'')+'<button class="primary">Salvar lançamento</button></div></form>');
+ const r=db.rows.find(x=>x.id===id)||{id:'',account:fontePadrao()?.id,owner:'pessoal',desc:'',date:m===mes(now)?now:m+'-01',kind:'compra',cycle:'Avulsa',cat:PEND,sub:''};
+ const vinculoOpcional='<details class="dash-disclosure"><summary>Vínculo do lançamento'
+   +(r.owner&&r.owner!=='pessoal'?' · '+e(dono(r.owner)):'')+'</summary>'
+   +field('Vincular a','<select name="owner">'+ownerOpts(r.owner)+'</select>')+'</details>';
+ modal(r.id?'Editar lançamento':'Novo gasto','<form id="editform">'+field('Estabelecimento ou descrição','<input name="desc" required value="'+e(r.desc)+'">')+'<div class="grid2">'+field('Data da transação','<input type="date" name="date" required value="'+e(r.date)+'">')+field('Valor em reais','<input type="number" step=".01" required name="amount" value="'+(r.amount==null?'':r.amount/100)+'">')+field('Quem pagou','<select name="account">'+accountOpts(r.account)+'</select>')+field('Natureza','<select name="kind">'+Object.entries(naturezas).map(([v,t])=>opt(v,t,r.kind)).join('')+'</select>')+field('Frequência','<select name="cycle">'+options(['Avulsa','Mensal','Anual'],r.cycle)+'</select>')+field('Categoria','<select name="cat" id="editcat">'+cats(r.cat)+'</select>')+field('Subcategoria','<input name="sub" id="editsub" list="subs" value="'+e(r.sub)+'"><datalist id="subs">'+(db.cats[r.cat]||[]).map(s=>opt(s,s,'')).join('')+'</datalist>')+'</div>'+vinculoOpcional+'<label class="pick"><input type="checkbox" name="subscription" '+(assinatura(r)?'checked':'')+'>É uma assinatura</label><label class="pick"><input type="checkbox" name="remember">Usar esta classificação nas próximas compras deste fornecedor nesta conta e para este responsável</label>'+((r.parts?.length)?'<p class="notice">Este gasto está dividido. Use “Dividir gasto” para editar as partes.</p>':'')+'<div class="actions">'+(r.id&&consumo(r)?button('Dividir gasto','split',r.id):'')+'<button class="primary">Salvar lançamento</button></div></form>');
  $('#editcat').onchange=()=>{$('#editsub').value='';$('#subs').innerHTML=(db.cats[$('#editcat').value]||[]).map(s=>opt(s,s,'')).join('')};
  $('#editform').onsubmit=ev=>{ev.preventDefault();const f=Object.fromEntries(new FormData(ev.target));const amount=Math.round(Number(f.amount)*100);if((f.kind==='compra'&&amount<0)||(f.kind==='estorno'&&amount>0))return note('Informe compra positiva e estorno negativo.');
  if(r.parts?.length&&consumo(f)&&amount!==r.amount)return note('Ajuste a divisão antes de alterar o valor.');
@@ -433,7 +426,7 @@ function manage(){
 function novaFonte(depois){
  modal('Nova conta ou cartão','<form id="account-form">'+field('Nome para identificar','<input name="name" maxlength="80" required placeholder="Ex.: Cartão de trabalho">')
    +field('Tipo','<select name="type">'+opt('cartao','Cartão de crédito','cartao')+opt('banco','Conta bancária','cartao')+'</select>')
-   +field('Responsável','<select name="owner">'+companyOpts(owner||'pessoal')+'</select>')
+   +field('Responsável','<select name="owner">'+ownerOpts('pessoal')+'</select>')
    +'<button class="primary">Salvar conta</button></form>');
  $('#account-form').onsubmit=async ev=>{
    ev.preventDefault();
@@ -508,16 +501,16 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]
  }
  if(!db||busy)return;
  if(a==='backDashboard' && dashboardReturn){
-   ({m, range, owner, account} = dashboardReturn);
+   ({m, range, account} = dashboardReturn);
    tab='Dashboards';group='';scope='todos';query='';checked.clear();dashboardReturn=null;render();return
  }
  if(tab==='Dashboards' && ['drill','drillMonth','subscriptionRows'].includes(a)){
-   dashboardReturn={m,range,owner,account}
+   dashboardReturn={m,range,account}
  }
  if(a==='tab')dashboardReturn=null;
  if(a==='dashDetail')return showDashboardDetail(id);
  if(a==='filters'){filtersOpen=!filtersOpen;$('#controls').innerHTML=periodControls();$('[data-a="filters"]').focus();return}
- if(a==='clearFilters'){owner='';account=''}
+ if(a==='clearFilters')account=''
  if(a==='setRange'){range=id;close()}
  if(a==='clearSearch'){query=''}
  if(a==='pagePrev'||a==='pageNext'){listPage=Math.max(0,listPage+(a==='pagePrev'?-1:1));$('#table').innerHTML=listArea();$('#q')?.scrollIntoView({block:'nearest'});return}
@@ -535,7 +528,7 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]
  if(a==='clearSearch')$('#q')?.focus();if(a==='prev'||a==='next'||a==='setRange')$(a==='setRange'?'[data-a="setRange"][aria-pressed="true"]':'[data-a="'+a+'"]')?.focus();
 });
 document.addEventListener('change',ev=>{const t=ev.target;if(t.dataset.check){if(t.checked)checked.add(t.dataset.check);else checked.delete(t.dataset.check);$('#table').innerHTML=listArea();return}
- if(!['owner','account'].includes(t.id))return;listPage=0;if(t.id==='owner')owner=t.value;if(t.id==='account')account=t.value;checked.clear();render()});
+ if(t.id!=='account')return;listPage=0;account=t.value;checked.clear();render()});
 document.addEventListener('input',ev=>{if(ev.target.id==='q'){query=ev.target.value;listPage=0;checked.clear();$('#table').innerHTML=listArea()}});
 document.addEventListener('keydown',ev=>{
  if(ev.target.closest('.month') && ['ArrowLeft','ArrowRight'].includes(ev.key)){

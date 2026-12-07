@@ -33,14 +33,16 @@ test('Arquivo inválido ou inconsistente é rejeitado integralmente',()=>{
  }
  assert.throws(()=>mod.ler('Banco;Descrição\r\nBTG;Falta'),/colunas/);
 });
-test('Obra tem total e filtro próprios, sem misturar com pessoais',()=>{
+test('Gastos reúne pessoais e obras importadas no mesmo resumo e preserva a identificação de origem',()=>{
  const {a,mod}=obter();a.ctx.importados=mod.ler(gerar(linhas));
  const model=a.run("GastosModelo.criar(importados,[],'2026-12-15',{anos:[2026]})");
  assert.equal(model.resumo().total,160.07);
  assert.equal(model.filtrar({empresas:['sem-vinculo']}).length,1);
  assert.equal(model.filtrar({empresas:['obra:Obra Demo']}).length,2);
  a.run("E.gastos=importados;atual='gastos';tela()");
- assert.match(a.document.querySelector('[aria-label="Custos de obras"]').textContent,/Obra Demo.*150,00/);
+ assert.ok(!a.document.querySelector('[aria-label="Custos de obras"]'));
+ assert.match(a.document.querySelector('#finance-resumo .db-kpis').textContent,/160,07/);
+ assert.deepEqual(Array.from(a.run('E.gastos'),g=>g.projetoObra||''),['Obra Demo','','Obra Demo']);
 });
 test('Prévia não grava e confirmação usa uma única sincronização',async()=>{
  const {a}=obter();a.run("E.gastos=[];atual='gastos';tela();let nSyncImport=0;enviarNuvem=async()=>{nSyncImport++;return true}");
