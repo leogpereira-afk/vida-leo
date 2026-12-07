@@ -1,0 +1,27 @@
+.ra-atalhos-lancamento {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.ra-atalhos-lancamento .ra-proximo-mes,
+.modal .ra-proximo-mes {
+  min-height: 32px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.ra-proximo-mes:disabled {
+  cursor: default;
+  color: var(--suave);
+}
+.ra-copia-erro {
+  display: block;
+  flex-basis: 100%;
+  max-width: 28ch;
+  color: var(--perigo, #ad301d);
+  white-space: normal;
+}
+@media (max-width: 600px) {
+  .ra-atalhos-lancamento .ra-proximo-mes,
+  .modal .ra-proximo-mes { min-height: 44px; }
+}

@@ -51,7 +51,7 @@ test('busca encontra indicador, resultado histórico e habilidade pessoal',()=>{
 });
 test('Rendimentos separa histórico e identifica filtros de período, anos e empresas',()=>{
  const {run,document}=setup();run("E.rendimentos=[{id:'r',empresa:'Teste',data:hoje(),valor:100}];atual='rendimentos';tela()");
- const reg=document.querySelector('[aria-label="Filtros de rendimentos"]');assert.ok(reg);assert.match(reg.querySelector('label').textContent,/Período/);assert.equal(reg.querySelectorAll('.ra-picks').length,2);
+ const reg=document.querySelector('[aria-label="Filtros de rendimentos"]');assert.ok(reg);assert.deepEqual([...reg.querySelectorAll('[aria-label="Período de recebimento"] label>span')].map(x=>x.textContent),['Mês','Ano']);assert.deepEqual([...reg.querySelectorAll('fieldset>legend')].map(x=>x.textContent),['Empresas','Anos']);
  assert.equal(document.querySelector('.ra-card h2').textContent,'Por empresa, mês a mês');
  [...document.querySelectorAll('.finance-tabs button')].find(b=>b.textContent.includes('Histórico')).onclick();
  assert.match(document.querySelector('.pagina').textContent,/Histórico e cobertura/);assert.equal(document.querySelector('.ra-kpis'),null);

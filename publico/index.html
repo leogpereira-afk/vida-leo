@@ -700,6 +700,7 @@ tr:hover .lixo{opacity:1}
 <link rel="stylesheet" href="./leonardo-design.css?v=b342d9620eec">
 <link rel="stylesheet" href="./rendimentos-avancado.css?v=d3935d407276">
 <link rel="stylesheet" href="./rendimentos-dashboards.css?v=b83506bd9cc8">
+<link rel="stylesheet" href="./rendimentos-pagina.css?v=d065c29d2f6c">
 <link rel="stylesheet" href="./gastos-painel.css?v=94e57832c4ee">
 <link rel="stylesheet" href="./fortemais-visual.css?v=4b49bedcb0e5">
 <link rel="stylesheet" href="./central-densidade.css?v=5dfbc2553a75">
@@ -716,6 +717,8 @@ tr:hover .lixo{opacity:1}
 <link rel="stylesheet" href="./formularios-modulos.css?v=8befba9462e3">
 <link rel="stylesheet" href="./formularios-complementares.css?v=d7ff7b5ea4a5">
 <link rel="stylesheet" href="./viagens-formulario.css?v=2edb33a48019">
+<link rel="stylesheet" href="./rendimentos-acoes.css?v=d6b5202ed8ef">
+<link rel="stylesheet" href="./rendimentos-graficos-painel.css?v=62a2cb81be0c">
 </head>
 <body>
 <a class="pular" href="#main">Pular para o conteúdo</a>
@@ -791,11 +794,11 @@ tr:hover .lixo{opacity:1}
 <script src="openclaw-fila.js?v=066cb079a2b5"></script>
 <script src="./saude-comparacao.js?v=c7876474a532"></script>
 <script src="./leonardo-design.js?v=6b4a0a3767e5"></script>
-<script src="./rendimentos-modelo.js?v=a2faa87ce0bd"></script>
+<script src="./rendimentos-modelo.js?v=ca801ec8698a"></script>
 <script src="./rendimentos-dashboards-modelo.js?v=0987eb11dd63"></script>
 <script src="./financeiro-graficos.js?v=493dcd6ca9b6"></script>
-<script src="./rendimentos-dashboards.js?v=defdf1766d9f"></script>
-<script src="./rendimentos-avancado.js?v=19a1188d85bb"></script>
+<script src="./rendimentos-dashboards.js?v=584e2abab5d7"></script>
+<script src="./rendimentos-avancado.js?v=e0f0c51cc606"></script>
 <script src="./gastos-modelo.js?v=363d272a4e23"></script>
 <script src="./gastos-painel.js?v=74a64ebb10b7"></script>
 <script src="./saude-modelo.js?v=f4466fcfb8e5"></script>
@@ -2929,7 +2932,8 @@ function vInicio(m){
   const h=hoje();m.classList.add('inicio-fluido');
   const prox=E.viagens.filter(v=>v.ida>=h&&v.status!=='Cancelado').sort((a,b)=>a.ida.localeCompare(b.ida))[0];
   const gastoMes=E.gastos.filter(g=>g.mes===mesAtual()).reduce((s,g)=>s+(+g.valor||0),0);
-  const rendMes=E.rendimentos.filter(r=>(r.data||'').startsWith(mesAtual())).reduce((s,r)=>s+(+r.valor||0),0);
+  const recebidos=E.rendimentos.filter(r=>!RendimentosModelo.previstoNaData(r,h));
+  const rendMes=recebidos.filter(r=>(r.data||'').startsWith(mesAtual())).reduce((s,r)=>s+(+r.valor||0),0);
   const fixo=fixoMensal();
   const nFixo=FIXOS().reduce((s,f)=>s+f.lista.length,0);
   const abertas=E.demandas.filter(d=>d.status!=='Concluída').length;
@@ -2975,7 +2979,7 @@ function vInicio(m){
   // dash: entradas x saídas dos últimos 6 meses
   const ms=[];for(let i=5;i>=0;i--){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-i);ms.push(dataLocal(d).slice(0,7))}
   m.appendChild(bloco('ini-dash','Saldo dos lançamentos','rendimentos menos gastos lançados; não inclui recorrentes estimados · últimos 6 meses',graficoEl(gBarras(
-    ms.map(mm=>({r:MESES[+mm.slice(5,7)-1],v:E.rendimentos.filter(x=>(x.data||'').startsWith(mm)).reduce((s,x)=>s+(+x.valor||0),0)
+    ms.map(mm=>({r:MESES[+mm.slice(5,7)-1],v:recebidos.filter(x=>(x.data||'').startsWith(mm)).reduce((s,x)=>s+(+x.valor||0),0)
       -E.gastos.filter(g=>g.mes===mm).reduce((s,g)=>s+(+g.valor||0),0)})),{fmt:brl}))));
 
   const pv=el('<div class="corpo"></div>');
@@ -11519,22 +11523,39 @@ function vRendimentos(m){
 
 function modalRendimento(x,novo){
   const duplicado=!!x._raDuplicado;delete x._raDuplicado;let confirmouDuplicado=false;
+  if(duplicado){delete x.copiadoDeId;delete x.copiadoParaMes}
   if(novo)x._ffNovo=true;
+  const previsao=x.situacao==='Previsto',temSituacao=previsao||x.situacao==='Registrado';
   abrirModal(novo?'Novo rendimento':esc(x.empresa||'Rendimento'),'Confira os dados e salve para atualizar os totais.',(c,fechar)=>{
     const {form}=financeiroFormulario(c,[
-      {k:'data',t:'Data do recebimento',tipo:'date',req:true},
+      {k:'data',t:previsao?'Data prevista ou recebida':'Data do recebimento',tipo:'date',req:true},
       {k:'empresa',t:'Empresa / de onde veio',opcoes:empresasParaLancar(x.empresa),req:true},
-      {k:'valor',t:'Valor recebido (R$)',tipo:'moeda',req:true,naoZero:true,ajuda:'Valores negativos representam estornos ou ajustes.'},
+      {k:'valor',t:previsao?'Valor (R$)':'Valor recebido (R$)',tipo:'moeda',req:true,naoZero:true,ajuda:'Valores negativos representam estornos ou ajustes.'},
+      ...(temSituacao?[{k:'situacao',t:'Situação',opcoes:['Previsto','Registrado'],req:true,ajuda:'Ao receber, confira a data e o valor, selecione Registrado e salve.'}]:[]),
       {k:'tipo',t:'Tipo',ph:'Pró-labore, lucro, rendimento…',sugestoes:maisUsados(E.rendimentos,'tipo')},
       {k:'instituicao',t:'Instituição',ph:'Banco ou corretora',sugestoes:maisUsados(E.rendimentos,'instituicao',CFG('instituicoes')),ajuda:'Em Aplicação, este campo organiza os rendimentos por banco.'},
       {k:'obs',t:'Observações',tipo:'textarea',full:true},
-    ],x,(v,patch)=>{if(duplicado&&!confirmouDuplicado&&E.rendimentos.some(y=>y.id!==x.id&&y.data===v.data&&y.empresa===v.empresa&&+y.valor===+v.valor))throw new Error('Já existe um lançamento com esta empresa, data e valor. Altere os dados ou confirme a duplicação abaixo.');financeiroSalvarRegistro(E.rendimentos,x,v,patch);const q=v.instituicao;
-      if(q&&!CFG('instituicoes').some(o=>normaliza(o)===normaliza(q))){E.config.instituicoes=[...CFG('instituicoes'),q].sort((a,b)=>a.localeCompare(b));salvar()}},fechar);
+    ],x,(v,patch)=>{
+      const situacao=patch.situacao??x.situacao,data=patch.data??x.data;
+      if(situacao==='Registrado'&&data>hoje())throw Error('Confira a data do recebimento. Uma data futura precisa ficar como Previsto.');
+      if(duplicado&&!confirmouDuplicado&&E.rendimentos.some(y=>y.id!==x.id&&y.data===v.data&&y.empresa===v.empresa&&+y.valor===+v.valor))throw new Error('Já existe um lançamento com esta empresa, data e valor. Altere os dados ou confirme a duplicação abaixo.');
+      if(x.copiadoDeId&&!x.copiadoParaMes&&patch.data&&RendimentosModelo.data(x.data))patch.copiadoParaMes=x.data.slice(0,7);
+      const anteriores={...x},tamanho=E.rendimentos.length,mt=E._mt,instituicoes=E.config.instituicoes;
+      try{
+        const q=v.instituicao;
+        if(q&&!CFG('instituicoes').some(o=>normaliza(o)===normaliza(q)))E.config.instituicoes=[...CFG('instituicoes'),q].sort((a,b)=>a.localeCompare(b));
+        financeiroSalvarRegistro(E.rendimentos,x,v,patch);
+      }catch(falha){
+        for(const campo of Object.keys(patch)){if(Object.hasOwn(anteriores,campo))x[campo]=anteriores[campo];else delete x[campo]}
+        if(instituicoes===undefined)delete E.config.instituicoes;else E.config.instituicoes=instituicoes;
+        E.rendimentos.splice(tamanho);E._mt=mt;throw falha;
+      }
+    },fechar);
     if(duplicado){const aviso=el('<label class="ff-note"><input type="checkbox"> Confirmo criar outro lançamento com a mesma empresa, data e valor.</label>');aviso.querySelector('input').onchange=e=>confirmouDuplicado=e.target.checked;c.insertBefore(aviso,form)}
     if(!novo){const arquivos=el('<details class="ff-attachments"><summary>Comprovantes e documentos</summary></details>');arquivos.appendChild(areaArquivos('rendimento:'+x.id,'Recibo, extrato, contrato, nota'));c.insertBefore(arquivos,form);
       const acoes=el('<div class="ff-secondary"></div>');
-      const dup=el('<button class="btn ghost" type="button">↻ Preparar mês seguinte</button>');dup.onclick=()=>{const y={...x,id:uid(),data:mesSeguinte(x.data||hoje()),obs:''};fechar();modalRendimento(y,true)};
-      const del=el('<button class="btn ghost" type="button">Apagar rendimento</button>');del.onclick=async()=>{if(!confirm('Apagar este lançamento e seus arquivos?'))return;if(!await apagarAnexosDe('rendimento:'+x.id))return;E.rendimentos=E.rendimentos.filter(y=>y.id!==x.id);salvar();fechar()};acoes.append(dup,del);c.appendChild(acoes);
+      const copiar=RendimentosUI.acaoProximoMes(x);if(copiar)acoes.appendChild(copiar);
+      const del=el('<button class="btn ghost" type="button">Apagar rendimento</button>');del.onclick=async()=>{if(!confirm('Apagar este lançamento e seus arquivos?'))return;if(!await apagarAnexosDe('rendimento:'+x.id))return;E.rendimentos=E.rendimentos.filter(y=>y.id!==x.id);salvar();fechar()};acoes.appendChild(del);c.appendChild(acoes);
     }else c.appendChild(el('<p class="ff-note">Depois de salvar, abra o rendimento para anexar comprovantes.</p>'));
   });
 }
@@ -13046,7 +13067,8 @@ function vEmpresas(m){
   const conexoes=empresaBloco('🔗 Conexões da empresa','conexoes','Abra a origem da informação; cada dado continua no seu cadastro.');
   for(const p of planos)conexoes.lastElementChild.appendChild(empresaLinha('Planejamento '+p.ano,(p.encerrado?'Encerrado':'Em andamento')+' · histórico e apresentação em PDF','Abrir plano',()=>empresaAbrirPlano(emp,p)));
   conexoes.lastElementChild.appendChild(acao(planos.length?'Novo planejamento anual':'Planejar a empresa',()=>{empresaAbrirPlano(emp);if(planos.length)modalAnoEmpresa(emp)},'ghost mini'));
-  const rend=empresaRegistros(emp,'rendimentos');const porAno={};rend.forEach(x=>{const ano=String(x.data||'').slice(0,4);if(/^\d{4}$/.test(ano))porAno[ano]=(porAno[ano]||0)+(+x.valor||0)});
+  const dataHoje=hoje(),rend=empresaRegistros(emp,'rendimentos').filter(x=>!RendimentosModelo.previstoNaData(x,dataHoje));
+  const porAno={};rend.forEach(x=>{const ano=String(x.data||'').slice(0,4);if(/^\d{4}$/.test(ano))porAno[ano]=(porAno[ano]||0)+(+x.valor||0)});
   for(const ano of Object.keys(porAno).sort().reverse())conexoes.lastElementChild.appendChild(empresaLinha('Rendimentos · '+ano,brl(porAno[ano])+' · lançamentos registrados','Ver rendimentos',()=>{filtro.rendAno=Number(ano);filtro.rendEmp=emp.nome;irTela('rendimentos')}));
   if(!rend.length)conexoes.lastElementChild.appendChild(empresaLinha('Rendimentos','Consulte lançamentos e histórico desta empresa.','Abrir',()=>{filtro.rendEmp=emp.nome;irTela('rendimentos')}));
   for(const [col,t,bid] of [['contas','Contas de Caixa/VGV','cx-contas'],['empreend','Empreendimentos','cx-emp'],['casas','Casas','cx-casas'],['reservas','Reservas','cx-res']]){const itens=empresaRegistros(emp,col);if(itens.length)conexoes.lastElementChild.appendChild(empresaLinha(t,itens.map(x=>x.nome).filter(Boolean).join(' · '),'Consultar',()=>{abreBloco(bid);irTela('caixavgv')}))}
@@ -13514,7 +13536,8 @@ function vGastos(m){GastosUI.render(m,vGastosBase)}
 function vGastosBase(m,opcoes={}){
   m.classList.add('ff-gastos');
   const r=rr('gastos');
-  const meses=[...new Set([...E.gastos.map(g=>g.mes),...E.rendimentos.map(x=>(x.data||'').slice(0,7))])].filter(Boolean).sort();
+  const dataHoje=hoje(),recebidos=E.rendimentos.filter(r=>!RendimentosModelo.previstoNaData(r,dataHoje));
+  const meses=[...new Set([...E.gastos.map(g=>g.mes),...recebidos.map(x=>(x.data||'').slice(0,7))])].filter(Boolean).sort();
   if(!filtro.gastosMes) filtro.gastosMes=mesAtual();
   const mes=filtro.gastosMes, todos=mes==='todos';
   const doMes=opcoes.itens??(todos?E.gastos:E.gastos.filter(g=>g.mes===mes));
@@ -13525,8 +13548,7 @@ function vGastosBase(m,opcoes={}){
   const nMeses=competencias.length;
   const fixoPer=competencias.reduce((s,mm)=>s+fixoMensal(mm),0);
   const tot=varTot+fixoPer;
-  const rendMes=todos?E.rendimentos.reduce((s,x)=>s+(+x.valor||0),0)
-    :E.rendimentos.filter(x=>(x.data||'').startsWith(mes)).reduce((s,x)=>s+(+x.valor||0),0);
+  const rendMes=(todos?recebidos:recebidos.filter(x=>(x.data||'').startsWith(mes))).reduce((s,x)=>s+(+x.valor||0),0);
   const sobra=rendMes-tot;
   const rot=mm=>mm.split('-').reverse().join('/');
   const novoLanc=()=>({mes:todos?mesAtual():mes,classe:CFG('catGasto')[0],oque:'',valor:0,pago:''});

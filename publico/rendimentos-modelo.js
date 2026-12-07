@@ -3,9 +3,31 @@ const RendimentosModelo=(()=>{
  const numero=v=>v!==null&&v!==undefined&&String(v).trim()!==''&&Number.isFinite(Number(v))?Number(v):null;
  const data=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(v||''))return false;const d=new Date(v+'T12:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v};
  const mensal=x=>data(x.data)&&!/lançado em 31\/12/i.test(x.obs||'')&&x.granularidade!=='anual';
+ const previstoNaData=(x,hoje)=>x.situacao==='Previsto'||(mensal(x)&&x.data>hoje);
  const soma=xs=>xs.length?xs.reduce((s,x)=>s+x,0):null;
  const delta=(a,b)=>a==null||b==null?{valor:null,percentual:null}:{valor:a-b,percentual:b>0?(a-b)/b*100:null};
  const investimento=x=>/^investimentos?$/.test(String(x.tipo||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase());
+ const textoBusca=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ function valorBusca(termo,moeda=false){
+  let valor=null;
+  if(/^[+-]?(?:\d+|\d{1,3}(?:\.\d{3})+),\d{1,2}$/.test(termo))valor=Number(termo.replace(/\./g,'').replace(',','.'));
+  else if(/^[+-]?\d{1,3}(?:\.\d{3})+$/.test(termo))valor=Number(termo.replace(/\./g,''));
+  else if(/^[+-]?\d+\.\d{1,2}$/.test(termo)||moeda&&/^[+-]?\d+$/.test(termo))valor=Number(termo);
+  return Number.isFinite(valor)?valor:null;
+ }
+ function termosBusca(busca){
+  const partes=textoBusca(busca).trim().split(/\s+/).filter(Boolean),termos=[];
+  for(let i=0;i<partes.length;i++){
+   let texto=partes[i],moeda=false;
+   if(texto==='r$'&&valorBusca(partes[i+1]||'',true)!==null){texto=partes[++i];moeda=true}
+   else if(texto.startsWith('r$')&&valorBusca(texto.slice(2),true)!==null){texto=texto.slice(2);moeda=true}
+   termos.push({texto,valor:valorBusca(texto,moeda)});
+  }
+  return termos;
+ }
+ function jaCopiado(registros,idOrigem,destino){
+  return registros.some(x=>x.copiadoDeId===idOrigem&&(x.copiadoParaMes||x.data?.slice(0,7))===destino);
+ }
  function prepararCopia(registros,mes,existentes=registros){
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes))throw Error('Confira o mês de origem.');
   const [ano,m]=mes.split('-').map(Number),a=m===12?ano+1:ano,n=m===12?1:m+1;
@@ -14,9 +36,11 @@ const RendimentosModelo=(()=>{
   const fontes=registros.filter(x=>mensal(x)&&x.data.slice(0,7)===mes);
   const ignorados=[],itens=[];
   for(const x of fontes){
-   if(existentes.some(y=>y.copiadoDeId===x.id&&y.data?.slice(0,7)===destino)){ignorados.push(x);continue}
+   if(jaCopiado(existentes,x.id,destino)){ignorados.push(x);continue}
    const dia=Math.min(+x.data.slice(8,10),new Date(Date.UTC(a,n,0)).getUTCDate());
-   itens.push({origem:x,registro:{data:destino+'-'+String(dia).padStart(2,'0'),empresa:x.empresa||'',instituicao:x.instituicao||'',tipo:x.tipo||'',obs:x.obs||'',copiadoDeId:x.id}});
+   const registro={data:destino+'-'+String(dia).padStart(2,'0'),empresa:x.empresa||'',instituicao:x.instituicao||'',tipo:x.tipo||'',obs:x.obs||'',copiadoDeId:x.id,copiadoParaMes:destino};
+   if(x.empresaId)registro.empresaId=x.empresaId;
+   itens.push({origem:x,registro});
   }
   return{destino,itens,ignorados};
  }
@@ -26,14 +50,16 @@ const RendimentosModelo=(()=>{
   const anos=[...new Set([...(historico.anos||[]).map(Number),...validos.map(x=>+x.data.slice(0,4)),+hoje.slice(0,4)])].filter(a=>Number.isInteger(a)&&a>=1000&&a<=9999).sort((a,b)=>a-b);
   const nome=x=>x.empresa||'Sem empresa identificada';
   const empresas=[...new Set([...Object.keys(historico.empresas||{}),...validos.map(nome)])].sort((a,b)=>a.localeCompare(b));
-  const porAno=new Map(anos.map(a=>[a,validos.filter(x=>+x.data.slice(0,4)===a)]));
-  const previsto=x=>x.situacao==='Previsto'||(mensal(x)&&x.data>hoje);
+  const previsto=x=>previstoNaData(x,hoje);
+  const realizadosPorAno=new Map(anos.map(a=>[a,[]]));
+  for(const x of validos)if(!previsto(x))realizadosPorAno.get(+x.data.slice(0,4))?.push(x);
   function recorte({anos:selAnos=anos,empresas:selEmp=[],meses=[],de='',ate='',busca='',tipo='',situacao='Todos'}={}){
-   const q=String(busca).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-   return validos.filter(x=>selAnos.includes(+x.data.slice(0,4))&&(!selEmp.length||selEmp.includes(nome(x)))&&(!meses.length||(mensal(x)&&meses.includes(+x.data.slice(5,7))))&&(!de||(mensal(x)&&x.data>=de))&&(!ate||(mensal(x)&&x.data<=ate))&&(!tipo||x.tipo===tipo)&&(!q||[x.data,nome(x),x.instituicao,x.tipo,x.obs,x.valor].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(q))&&(situacao==='Todos'||(situacao==='Previstos'?previsto(x):situacao==='Ajustes'?+x.valor<0:!previsto(x))));
+   const termos=termosBusca(busca);
+   const corresponde=x=>{if(!termos.length)return true;const texto=textoBusca([x.data,x.data.slice(8,10)+'/'+x.data.slice(5,7)+'/'+x.data.slice(0,4),nome(x),x.instituicao,x.tipo,x.obs,x.valor].join(' '));return termos.every(t=>t.valor!==null?+x.valor===t.valor:texto.includes(t.texto))};
+   return validos.filter(x=>selAnos.includes(+x.data.slice(0,4))&&(!selEmp.length||selEmp.includes(nome(x)))&&(!meses.length||(mensal(x)&&meses.includes(+x.data.slice(5,7))))&&(!de||(mensal(x)&&x.data>=de))&&(!ate||(mensal(x)&&x.data<=ate))&&(!tipo||x.tipo===tipo)&&corresponde(x)&&(situacao==='Todos'||(situacao==='Previstos'?previsto(x):situacao==='Ajustes'?+x.valor<0:!previsto(x))));
   }
   function celula(ano,emp=[],meses=[],de='',ate=''){
-   const registrosAno=porAno.get(ano)||[];
+   const registrosAno=realizadosPorAno.get(ano)||[];
    const restrito=meses.length>0||de||ate;
    if(registrosAno.length){
     const itens=recorte({anos:[ano],empresas:emp,meses,de,ate}).filter(x=>!previsto(x));
@@ -53,7 +79,7 @@ const RendimentosModelo=(()=>{
    const rank=(emp.length?emp:empresas).map(e=>({nome:e,valor:soma(a.map(y=>celula(y,[e],meses,f.de,f.ate).valor).filter(v=>v!==null))})).filter(x=>x.valor!==null).sort((a,b)=>b.valor-a.valor);
    const baseRank=soma(rank.map(x=>x.valor));
    const residual=total===null?null:total-(baseRank||0);if(residual!==null&&Math.abs(residual)>.005)rank.push({nome:'Sem empresa no histórico',valor:residual,semEmpresa:true});
-   const conciliacao=a.map(ano=>{const i=(historico.anos||[]).map(Number).indexOf(ano),base=i<0?null:numero(historico.totalAno?.[i]);const list=(porAno.get(ano)||[]).filter(x=>!previsto(x));const atual=soma(list.map(x=>+x.valor));return{ano,base,atual,diferenca:base===null||atual===null?null:atual-base}});
+   const conciliacao=a.map(ano=>{const i=(historico.anos||[]).map(Number).indexOf(ano),base=i<0?null:numero(historico.totalAno?.[i]);const list=realizadosPorAno.get(ano)||[];const atual=soma(list.map(x=>+x.valor));return{ano,base,atual,diferenca:base===null||atual===null?null:atual-base}});
    return {cells,total,linhas,rank,media:mesesReais.size?reais.reduce((s,x)=>s+(+x.valor),0)/mesesReais.size:null,nMeses:mesesReais.size,previstos:linhas.filter(previsto),conciliacao,invalidos,semMes:cells.reduce((s,c)=>s+c.semMes,0)};
   }
   function comparar(a,b){
@@ -65,5 +91,5 @@ const RendimentosModelo=(()=>{
   }
   return{anos,empresas,validos,invalidos,mensal,previsto,nome,recorte,celula,analisar,comparar};
  }
- return{construir,delta,data,mensal,numero,investimento,prepararCopia};
+ return{construir,delta,data,mensal,numero,investimento,prepararCopia,jaCopiado,previstoNaData};
 })();

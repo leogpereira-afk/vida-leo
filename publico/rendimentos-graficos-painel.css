@@ -1,0 +1,87 @@
+/* Navegação dentro da página completa de Rendimentos. */
+.ra-app .db-indice {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--linha);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 3px 10px #20233e0d;
+}
+.ra-app .db-indice .ra-field {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+}
+.ra-app .db-indice .ra-field span { flex: none; font-weight: 650 }
+.ra-app .db-indice select { width: min(100%, 27rem); min-width: 0; text-overflow: ellipsis }
+.ra-app .db-atalho-copiar {
+  flex: 0 0 auto;
+  min-height: 40px;
+  border-color: var(--leo-ui, var(--marca));
+  color: var(--leo-ui, var(--marca));
+  font-weight: 650;
+}
+.ra-app .db-todos :is(h2, h3)[tabindex] { scroll-margin-top: 76px }
+.ra-app .db-todos :is(h2, h3)[tabindex]:focus-visible { outline: 2px solid var(--db-accent); outline-offset: 3px }
+.ra-app .db-todos-cab > div:last-child { align-items: center }
+.ra-app .db-todos-cab summary { cursor: pointer }
+.ra-app .db-todos .db-acoes { margin-left: auto }
+.ra-app .db-todos .db-acoes .btn { white-space: normal; font-size: 12px }
+.ra-app .db-figura > .ra-table-wrap { max-height: 270px }
+.db-leitura {
+  margin: 6px 0 0;
+  padding: 7px 10px;
+  border-left: 3px solid var(--db-accent, var(--leo-ui));
+  background: var(--leo-tint);
+  color: var(--tinta);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ra-app .db-dados td { font-variant-numeric: tabular-nums }
+.db-busca-registros { display: grid; gap: 5px; margin-bottom: 12px; font-weight: 600 }
+.db-busca-registros input { box-sizing: border-box; width: 100%; min-height: 44px }
+.db-lista-registros { list-style: none; padding: 0; margin: 0 }
+.db-lista-registros li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--linha);
+}
+.db-registro-info { display: grid; gap: 4px; min-width: 0; overflow-wrap: anywhere }
+.db-registro-info span, .db-registro-info small { color: var(--suave); font-size: 12px; line-height: 1.45 }
+.db-registro-valor { text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+.db-registro-acoes, .db-paginacao { display: flex; align-items: center; justify-content: end; gap: 6px; flex-wrap: wrap }
+.db-registro-acoes .btn { min-height: 38px; font-size: 12px }
+.db-paginacao { margin-top: 12px; justify-content: center }
+.db-paginacao span { padding: 0 6px; color: var(--suave); font-variant-numeric: tabular-nums }
+@media (max-width: 680px) {
+  .ra-app .db-indice { gap: 6px; padding: 6px 8px }
+  .ra-app .db-indice .ra-field { flex-direction: column; align-items: stretch; gap: 0 }
+  .ra-app .db-indice .ra-field span { font-size: 11px }
+  .ra-app .db-indice select { width: 100%; min-height: 44px; font-size: 16px }
+  .ra-app .db-indice .db-atalho-copiar { flex-basis: 104px; min-height: 44px; white-space: normal; font-size: 12px; line-height: 1.3 }
+  .ra-app .db-todos :is(h2, h3)[tabindex] { scroll-margin-top: 90px }
+  .ra-app .db-heading .db-acoes { max-width: 100%; flex-wrap: wrap }
+  .ra-app .db-card > header { gap: 6px }
+  .db-lista-registros li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px }
+  .db-registro-acoes { grid-column: 1 / -1 }
+  .db-registro-acoes .btn { min-height: 44px }
+}
+@media print {
+  .ra-app .db-indice, .db-leitura { display: none }
+}
