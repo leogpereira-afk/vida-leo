@@ -4172,6 +4172,7 @@ function vAviao(m){
   const viagem=(E.viagens||[]).filter(v=>v.aviaoId==='principal');
   const abaPedida=filtro.aviaoAba || new URLSearchParams(location.search).get('aba');
   const atualAba=secoesDoAviao.some(([id])=>id===abaPedida)?abaPedida:'visao';
+  filtro.aviaoAba=atualAba;
   const nav=el('<nav class="av-modulo-nav" aria-label="Seções do avião"></nav>');
   for(const [id,rotulo,icone] of secoesDoAviao){
     const b=el('<button type="button">'+LeonardoDesign.iconeLinha(icone)+'<span>'+rotulo+'</span></button>');

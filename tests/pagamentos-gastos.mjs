@@ -180,3 +180,25 @@ test('Atalho do avião abre Gastos filtrados e leva ao lançamento correto sem g
  assert.deepEqual(a.estado().gastos,antes);
  assert.equal(a.run("aviaoGastoVinculado('despesas','antigo')"),null);
 });
+
+test('link direto de Pagamentos retorna à mesma aba e mês depois de Ver em Gastos',async()=>{
+ const a=app();
+ await gravar(a,'despesas',registro('despesas','origem'));
+ const local=a.ctx.location;
+ function navegar(endereco){
+   const url=new URL(endereco,local.href);
+   Object.assign(local,{href:url.href,hash:url.hash,search:url.search});
+ }
+ navegar('https://central.example/?aba=gastos#aviao');
+ a.ctx.history={state:null,pushState(state,_titulo,endereco){this.state=state;navegar(endereco)}};
+ a.run("atual='aviao';filtro.aviaoGastosMes='2026-11';tela()");
+ const botao=nome=>[...a.document.querySelectorAll('#main button')].find(b=>b.textContent===nome);
+ botao('Ver em Gastos').click();
+ assert.equal(local.hash,'#gastos');
+ assert.match(a.document.querySelector('[role=dialog]').textContent,/Despesa de ensaio/);
+ a.document.querySelector('[aria-label="Fechar janela"]').click();
+ botao('Voltar ao avião').click();
+ assert.equal(local.hash,'#aviao');
+ assert.equal(a.document.querySelector('[data-aviao-aba][aria-current="page"]').dataset.aviaoAba,'gastos');
+ assert.equal(a.document.querySelector('[aria-label="Mês dos pagamentos"]').value,'2026-11');
+});
