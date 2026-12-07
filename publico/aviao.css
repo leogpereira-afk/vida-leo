@@ -277,3 +277,100 @@
 .aviao-sim-venda .aviao-sim-total{margin-top:12px}
 .aviao-sim-venda h4{margin:0 0 5px;font-size:14px}
 .aviao-sim-venda .aviao-sim-prejuizo{color:var(--vermelho)}
+
+/* Cabeçalho e navegação do módulo de aeronaves. */
+.aviao-layout {
+  --av-azul: #205d74;
+  --av-azul-cl: color-mix(in srgb, #77b5c3 13%, var(--card));
+  --av-acento: #225f70;
+}
+.av-modulo-cab,.av-modulo-nav {box-sizing:border-box}
+.av-modulo-cab {
+  position:relative;
+  color:#f6f7f7;
+  background:linear-gradient(110deg,#15282f 0%,#1b3841 68%,#23434b 100%);
+  border:1px solid #28464d;
+  border-radius:16px 16px 0 0;
+  padding:4px clamp(14px,2.1vw,28px) 16px;
+}
+.av-modulo-trilha,.av-modulo-linha,.av-modulo-identidade,.av-modulo-acoes,.av-modulo-nav button {
+  display:flex;
+  align-items:center;
+}
+.av-modulo-trilha,.av-modulo-linha {justify-content:space-between;gap:12px}
+.av-modulo-cab .av-modulo-trilha > button,.av-modulo-opcoes > summary {
+  border:0;background:transparent;color:#cbdcdb;padding:5px 0;
+  line-height:1.25;font-family:inherit;font-size:.77rem;font-weight:600;
+  min-height:32px;cursor:pointer;
+}
+.av-modulo-opcoes > summary {display:flex;align-items:center;gap:6px;list-style:none}
+.av-modulo-opcoes > summary::-webkit-details-marker {display:none}
+.av-modulo-opcoes > summary::after {content:'⌄';font-size:1em}
+.av-modulo-trilha > button:hover,.av-modulo-opcoes > summary:hover {color:white;text-decoration:underline}
+.av-modulo-opcoes {position:relative;z-index:3}
+.av-modulo-menu {
+  position:absolute;inset-inline-end:0;inset-block-start:100%;width:max-content;min-width:168px;
+  padding:5px;background:var(--card);color:var(--tinta);border:1px solid var(--linha);border-radius:10px;
+  box-shadow:0 8px 30px #0a192533;
+}
+.av-modulo-menu,.av-modulo-menu .holding-destinos {display:grid;gap:1px}
+.av-modulo-menu .holding-destinos {border-top:1px solid var(--linha);margin-top:3px;padding-top:3px}
+.av-modulo-cab .av-modulo-menu button {
+  display:flex;align-items:center;justify-content:start;text-align:start;background:transparent;color:var(--tinta);
+  width:100%;min-height:36px;border:0;border-radius:5px;padding:7px 10px;font:inherit;font-size:.86rem;cursor:pointer;
+}
+.av-modulo-cab .av-modulo-menu button:hover {background:var(--av-azul-cl)}
+.av-modulo-identidade {min-width:0;gap:13px}
+.av-modulo-identidade img {width:clamp(48px,5vw,64px);height:auto;flex:none}
+.av-modulo-identidade h1 {margin:0;color:white;font-size:clamp(1.26rem,2.2vw,1.85rem);line-height:1.13;letter-spacing:-.034em;overflow-wrap:anywhere}
+.av-modulo-identidade p {display:flex;flex-wrap:wrap;column-gap:9px;row-gap:1px;color:#d0dfdf;font-size:.8rem;line-height:1.45;margin:4px 0 0}
+.av-modulo-identidade p span {overflow-wrap:anywhere}
+.av-modulo-identidade p span+span::before {content:'·';margin-inline-end:8px;color:#a8bbbb}
+.av-modulo-acoes {gap:7px;flex-shrink:0}
+.av-modulo-cab .av-modulo-acoes button {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:39px;
+  border-radius:9px;border:1px solid #e1d5ad;background:#ece3cb;color:#222d2e;font-family:inherit;font-size:.83rem;font-weight:650;
+}
+.av-modulo-cab .av-modulo-acoes .ghost {border-color:#688087;background:transparent;color:white}
+.av-modulo-cab .av-modulo-acoes button:hover {filter:brightness(1.1)}
+.av-modulo-cab .av-modulo-acoes .ghost:hover {background:#2a4950}
+.av-modulo-acoes svg,.av-modulo-nav svg {flex:none}
+.av-modulo-nav {
+  display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px;padding:5px;
+  margin:0 0 16px;border:1px solid var(--linha);border-top:0;border-radius:0 0 14px 14px;background:var(--card);
+}
+.av-modulo-nav button {
+  justify-content:center;gap:7px;min-height:42px;min-width:0;padding:5px 4px;
+  background:transparent;color:var(--suave);border:0;border-radius:7px;cursor:pointer;
+  font-family:inherit;font-size:.84rem;font-weight:600;line-height:1.15;
+}
+.av-modulo-nav button.on {background:var(--av-azul-cl);color:var(--av-azul);box-shadow:inset 0 -2px var(--av-azul)}
+.av-modulo-nav button:hover {background:var(--av-azul-cl);color:var(--av-azul)}
+.aviao-layout .av-modulo-cab :focus-visible {outline:2px solid #f3d894;outline-offset:2px}
+.aviao-layout .av-modulo-menu :focus-visible {outline:2px solid var(--av-azul);outline-offset:-2px}
+.aviao-layout button {font-family:inherit}
+@media(max-width:1000px){
+  .av-modulo-nav button {gap:4px;font-size:.8rem}
+}
+@media(max-width:720px){
+  .av-modulo-cab {padding:0 13px 11px}
+  .av-modulo-linha {align-items:stretch;flex-direction:column;gap:9px}
+  .av-modulo-identidade {gap:9px}
+  .av-modulo-identidade img {width:46px}
+  .av-modulo-identidade p {font-size:.75rem}
+  .av-modulo-acoes {display:grid;grid-template-columns:1.15fr 1fr}
+  .av-modulo-cab .av-modulo-acoes button,.av-modulo-cab .av-modulo-menu button,.av-modulo-nav button {min-height:44px}
+  .av-modulo-trilha {min-height:44px}
+  .av-modulo-cab .av-modulo-trilha > button,.av-modulo-opcoes > summary {min-height:44px}
+  .av-modulo-nav {grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:12px}
+  .av-modulo-nav button {gap:5px;font-size:.79rem}
+  .av-modulo-nav svg {width:15px}
+}
+@media(max-width:360px){.av-modulo-nav button{gap:3px;font-size:.74rem}.av-modulo-acoes svg{display:none}}
+@media(prefers-color-scheme:dark){.aviao-layout{--av-azul:#94d4df;--av-azul-cl:#24383d;--av-acento:#94d4df}}
+body[data-leo-area="aviao"] .av-modulo-acoes .btn:not(.ghost) {
+  background:#e9daba;color:#233332;border-color:#e9daba;
+}
+@media (min-width:365px) and (max-width:720px) {
+  body[data-leo-area="aviao"] .av-modulo-acoes .btn {padding-inline:6px}
+}

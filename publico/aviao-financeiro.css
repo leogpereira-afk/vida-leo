@@ -1,0 +1,101 @@
+/* Extrato de pagamentos e livro de custos da aeronave. */
+.av-fin {
+  --av-fin-destaque:var(--av-azul);
+  --av-fin-fundo:var(--av-azul-cl);
+  display:grid;
+  gap:12px;
+  min-width:0;
+}
+.av-fin .av-fin-cab {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 20px}
+.av-fin-cab h2,.av-fin-painel h3 {margin:0;font-size:clamp(1.1rem,1.7vw,1.45rem);line-height:1.2;letter-spacing:-.025em}
+.av-fin-cab p,.av-fin-acumulado p,.av-fin-ajuda p {margin:5px 0 0;color:var(--suave);font-size:.82rem;line-height:1.45}
+.av-fin-periodo,.av-fin .av-fin-filtros {display:flex;align-items:end;flex-wrap:wrap;gap:8px 12px}
+.av-fin-periodo label,.av-fin .av-fin-filtros label,.av-fin-busca label {display:grid;gap:4px;color:var(--suave);font-size:.75rem;font-weight:600;min-width:0}
+.av-fin-periodo select,.av-fin .av-fin-filtros :is(input,select),.av-fin-busca :is(input,select) {
+  appearance:auto;width:100%;min-width:0;min-height:38px;padding:7px 10px;
+  border:1px solid var(--linha);border-radius:8px;background:var(--card);color:var(--tinta);font-family:inherit;font-size:.84rem;font-weight:500;line-height:1.2;
+}
+.av-fin > .av-fin-saldos {margin:0;gap:8px}
+.av-fin-saldos .av-pago-cartao {min-width:0;padding:12px 28px 13px 14px;gap:3px}
+.av-fin-saldos .av-pago-cartao small {font-size:.8rem;font-weight:650}
+.av-fin-saldos .av-pago-cartao strong {font-size:clamp(1.12rem,2.2vw,1.65rem);letter-spacing:-.035em;overflow-wrap:anywhere}
+.av-fin-saldos.av-pagos-destaque .av-pago-cartao:first-child {border:1px solid var(--av-fin-destaque);background:var(--av-fin-destaque);color:var(--card)}
+.av-fin-saldos.av-pagos-destaque .av-pago-cartao:first-child :is(small,span),.av-fin-saldos.av-pagos-destaque .av-pago-cartao:first-child::after {color:inherit}
+.av-fin-analises {display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:start}
+.av-fin-painel,.av-fin-acumulado {min-width:0;padding:15px 16px;border:1px solid var(--linha);border-radius:14px;background:var(--card)}
+.av-fin-painel h3 {font-size:1.01rem}
+.av-fin-chart {display:flex;align-items:stretch;gap:3px;min-height:125px;margin-top:12px;overflow-x:auto;scrollbar-width:thin}
+.av-fin button.av-fin-coluna {display:grid;flex:1 0 auto;grid-template-rows:68px auto auto;align-content:start;justify-items:center;min-width:57px;gap:3px;margin:0;padding:5px 1px;border:1px solid transparent;border-radius:6px;color:var(--tinta);background:transparent;font:inherit;cursor:pointer}
+.av-fin-coluna small {font-size:.67rem;color:var(--suave);font-variant-numeric:tabular-nums;white-space:nowrap}
+.av-fin-coluna b {font-size:.78rem}
+.av-fin-barra {position:relative;width:clamp(12px,53%,40px);height:100%;align-self:end;border-bottom:1px solid var(--linha)}
+.av-fin-barra i {position:absolute;bottom:0;left:0;width:100%;border-radius:4px 4px 0 0;background:var(--av-fin-destaque)}
+.av-fin button.av-fin-coluna:is(:focus-visible,:hover,[data-ativo=sim]) {border-color:var(--av-fin-destaque);background:var(--av-fin-fundo)}
+.av-fin-ranking {display:grid;align-content:start;margin-top:9px}
+.av-fin button.av-fin-categoria {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 12px;padding:7px 4px;background:transparent;border:0;border-radius:5px;text-align:left;color:var(--tinta);font:inherit;cursor:pointer}
+.av-fin-categoria span,.av-fin-categoria strong {font-size:.8rem;line-height:1.3;overflow-wrap:anywhere}
+.av-fin-categoria strong {font-variant-numeric:tabular-nums}
+.av-fin-categoria > i {grid-column:1/-1;display:block;height:5px;background:var(--av-fin-fundo);border-radius:4px;overflow:hidden}
+.av-fin-categoria i i {display:block;height:100%;background:var(--av-fin-destaque);border-radius:inherit}
+.av-fin button.av-fin-categoria:is(:hover,:focus-visible) {background:var(--av-fin-fundo)}
+.av-fin-extrato header,.av-fin-busca {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.av-fin-extrato header span,.av-fin-busca [role=status] {font-size:.76rem;color:var(--suave);font-variant-numeric:tabular-nums}
+.av-fin-lista {margin-top:6px}
+.av-fin-lista > .av-fin-movimento {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(75px,auto);align-items:center;gap:14px;padding:9px 0;border-top:1px solid var(--linha);font-size:.84rem;font-variant-numeric:tabular-nums}
+.av-fin-lista > .av-fin-movimento:first-child {border-top:0}
+.av-fin-movimento span {min-width:0;overflow-wrap:anywhere}
+.av-fin-lista .av-fin-movimento small {display:block;margin-top:3px;color:var(--suave);font-size:.73rem}
+.av-fin-lista .av-extrato-acoes {grid-column:auto}
+.av-fin-lista .av-extrato-acoes .btn {min-height:34px;font-size:.75rem;padding:5px 9px}
+.av-fin-acumulado summary {display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;cursor:pointer;font-size:.88rem}
+.av-fin-acumulado summary strong {margin-inline-start:auto;font-variant-numeric:tabular-nums}
+.av-fin-acumulado summary::after,.av-fin-mais summary::after {content:'⌄';font-weight:700;color:var(--av-fin-destaque)}
+.av-fin-acumulado[open] summary::after,.av-fin-mais[open] summary::after {transform:rotate(180deg)}
+.av-fin-acumulado summary::-webkit-details-marker,.av-fin-mais summary::-webkit-details-marker {display:none}
+.av-fin .av-fin-filtros {margin:0;border:1px solid var(--linha);background:var(--card);border-radius:12px;padding:10px 12px}
+.av-fin-filtros .btn {min-height:38px}
+.av-fin.aviao-custos-unificados .aviao-sheet-section {margin:0}
+.av-fin-busca {padding:10px 14px}
+.av-fin-busca {justify-content:start}
+.av-fin-busca label:first-child {min-width:min(250px,100%)}
+.av-fin-busca label:nth-child(2) {min-width:110px}
+.av-fin-busca [role=status] {margin-inline-start:auto}
+.av-fin .aviao-tabela th {color:var(--suave);background:var(--av-fin-fundo);font-weight:650}
+.av-fin .aviao-tabela tbody tr:nth-child(odd) {background:var(--card)}
+.av-fin .aviao-tabela tbody tr[hidden],.av-fin [hidden] {display:none}
+.av-fin .aviao-tabela tr[data-situacao=aberto] td:first-child {border-inline-start:3px solid #bd8d36}
+.av-fin .aviao-tabela .av-num {font-weight:650}
+.av-fin-mais {display:inline-block;max-width:100%;font-size:12px;vertical-align:middle}
+.av-fin-mais summary {display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:4px 6px;color:var(--av-fin-destaque);font-weight:600;cursor:pointer;list-style:none}
+.av-fin-mais[open] {display:block;margin-top:3px}
+.av-fin-mais > div {display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.av-fin .aviao-exclusao-status:empty,.av-fin .aviao-baixa-status:empty {display:none}
+.av-fin-ajuda {padding:9px 14px;border-top:1px solid var(--linha);font-size:.78rem;color:var(--suave)}
+.av-fin-ajuda summary {cursor:pointer}
+.av-fin .aviao-sheet-nota {margin:0;padding:6px 14px 12px}
+.av-fin-vazio {margin:12px 0;padding:6px 2px;color:var(--suave);font-size:.85rem}
+.av-fin-livro > .av-fin-vazio {padding-inline:14px}
+.av-fin-sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:830px){
+  .av-fin-analises {grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:600px){
+  .av-fin {gap:9px}
+  .av-fin .av-fin-cab {align-items:start}
+  .av-fin-periodo {width:100%;display:grid;grid-template-columns:1fr 1.25fr}
+  .av-fin .av-fin-filtros {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .av-fin-periodo select,.av-fin .av-fin-filtros :is(input,select),.av-fin-busca input,.av-fin-mais summary,.av-fin .av-fin-categoria {min-height:44px}
+  .av-fin .av-fin-saldos,.av-fin .aviao-custos-resumo {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .av-fin .aviao-custos-resumo .av-pago-cartao:last-child {grid-column:1/-1;grid-template-columns:1fr auto;align-items:center}
+  .av-fin .aviao-custos-resumo .av-pago-cartao:last-child span {display:none}
+  .av-fin-painel,.av-fin-acumulado {padding:12px}
+  .av-fin-lista > .av-fin-movimento {grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}
+  .av-fin-lista .av-extrato-acoes {grid-column:1/-1;justify-content:flex-start}
+  .av-fin-lista .av-extrato-acoes .btn {min-height:44px}
+  .av-fin-busca {padding:10px}
+  .av-fin-busca {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end}
+  .av-fin-busca label:first-child {min-width:0}
+  .av-fin-busca [role=status] {grid-column:1/-1;margin:0}
+  .av-fin .aviao-tabela tr[data-situacao=aberto] td:first-child {border-inline-start:0}
+  .av-fin .aviao-tabela tr[data-situacao=aberto] {border-inline-start:3px solid #bd8d36}
+}

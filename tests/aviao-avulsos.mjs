@@ -106,3 +106,62 @@ test('meses começam no primeiro pagamento e os detalhes anuais respeitam a data
  const detalhe=document.querySelector('.av-extrato');
  assert.match(detalhe.textContent,/Atual/);assert.doesNotMatch(detalhe.textContent,/Anterior|Futuro/);
 });
+
+test('mês selecionado concilia extrato e categorias e conserva os meses sem pagamento entre registros',()=>{
+  const {run,document}=setup();
+  run(`E.aviao.despesas=[
+    {id:'p1',descricao:'Seguro de exemplo',categoria:'Seguro',minhaCota:73.19,pagoEm:'2026-02-03',status:'Pago'},
+    {id:'p2',descricao:'Combustível de exemplo',categoria:'Combustível',minhaCota:15.48,pagoEm:'2026-04-02',status:'Pago'},
+    {id:'p3',descricao:'Outro abastecimento',categoria:'Combustível',minhaCota:10.22,pagoEm:'2026-04-03',status:'Pago'},
+    {id:'a',descricao:'Parcela em aberto',minhaCota:58,status:'Pendente',data:'2026-04-03'}];
+    filtro.aviaoGastosAno='2026';filtro.aviaoGastosMes='2026-04';vDashboardAviao(document.getElementById('main'))`);
+  const chart=[...document.querySelectorAll('.av-fin-coluna')];
+  assert.equal(chart.length,3);
+  assert.match(chart[1].getAttribute('aria-label'),/março de 2026.*0 pagamentos/);
+  const resumo=document.querySelector('.av-fin-saldos button').textContent;
+  assert.match(resumo,/abril de 2026.*25,70.*2 pagamentos/);
+  assert.match(document.querySelector('.av-fin-ranking').textContent,/Combustível.*25,70/);
+  const linhas=[...document.querySelectorAll('.av-fin-lista .av-fin-movimento b')].map(x=>x.textContent);
+  assert.deepEqual(linhas,['Outro abastecimento','Combustível de exemplo']);
+  chart[1].click();assert.match(document.querySelector('[role=dialog]').textContent,/Nenhum lançamento/);
+  run("filtro.aviaoGastosMes='2026-03';document.getElementById('main').replaceChildren();vDashboardAviao(document.getElementById('main'))");
+  const seletor=document.querySelector('[aria-label="Mês dos pagamentos"]');
+  assert.ok(seletor.querySelector('[value="2026-03"]').selected);
+  assert.ok(seletor.querySelector('[value="2026-04"]'));
+  assert.match(document.querySelector('.av-fin-saldos button').textContent,/março de 2026.*0,00/);
+  assert.match(document.querySelector('.av-fin-lista').textContent,/Nenhum pagamento/);
+});
+
+test('fila prioriza vencimentos em aberto e busca inclusive fornecedor sem acentos',()=>{
+  const {run,document}=setup();
+  run(`E.aviao.despesas=[
+    {id:'p1',descricao:'Custo pago',minhaCota:11,data:'2026-03-01',pagoEm:'2026-03-05',status:'Pago'},
+    {id:'a1',descricao:'Custo agendado',fornecedor:'Oficina São João',minhaCota:24,data:'2026-09-02',status:'Pendente'},
+    {id:'a2',descricao:'Custo anterior',minhaCota:27,data:'2026-06-02',status:'Pendente'}];
+    vPlanilhaAviao(document.getElementById('main'))`);
+  const rows=[...document.querySelectorAll('.av-fin-livro tbody tr')];
+  assert.match(rows[0].textContent,/Custo anterior/);
+  assert.equal(rows[0].querySelector('.aviao-apagar-custo').closest('details').hasAttribute('open'),false);
+  const search=document.querySelector('.av-fin-busca input');
+  search.value='sao joao';search.oninput();
+  assert.deepEqual(rows.map(row=>!row.hidden),[false,true,false]);
+  assert.equal(document.querySelector('.av-fin-busca [role=status]').textContent,'1 lançamento');
+  assert.match(document.querySelector('.av-fin-saldos').textContent,/62,00/);
+  search.value='Nenhuma oficina';search.oninput();
+  assert.equal(document.querySelector('.av-fin-livro > .av-fin-vazio').hidden,false);
+});
+
+test('histórico completo conserva pagamentos sem data e distingue o mesmo mês em anos diferentes',()=>{
+  const {run,document}=setup();
+  run(`E.aviao.despesas=[
+    {id:'p1',descricao:'Anterior',minhaCota:32,pagoEm:'2024-01-08',status:'Pago'},
+    {id:'p2',descricao:'Mais recente',minhaCota:43,pagoEm:'2026-01-08',status:'Pago'},
+    {id:'p3',descricao:'Antigo sem data',minhaCota:18,status:'Pago'}];
+    filtro.aviaoGastosAno='';vDashboardAviao(document.getElementById('main'))`);
+  const opcoes=document.querySelector('[aria-label="Mês dos pagamentos"]');
+  assert.equal(opcoes.querySelector('[value="2024-01"]').textContent,'janeiro de 2024');
+  assert.equal(opcoes.querySelector('[value="2026-01"]').textContent,'janeiro de 2026');
+  assert.match(document.querySelector('.av-fin-saldos button').textContent,/93,00.*3 pagamentos/);
+  assert.match(document.querySelector('.av-fin-lista').textContent,/Antigo sem data.*Sem data/);
+  assert.deepEqual([...document.querySelectorAll('.av-fin-coluna b')].map(x=>x.textContent),['2024','2025','2026']);
+});

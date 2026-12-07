@@ -677,8 +677,10 @@ tr:hover .lixo{opacity:1}
 <link rel="stylesheet" href="./saude-painel.css?v=bfc2a4973c32">
 <link rel="stylesheet" href="./saude-visual.css?v=81aa61302df9">
 <link rel="stylesheet" href="./rendimentos-graficos.css?v=a3bb6e46e66a">
-<link rel="stylesheet" href="./aviao.css?v=64d5d9132e23">
-<link rel="stylesheet" href="./aviao-viagens-simulador.css?v=5436d61fb90d">
+<link rel="stylesheet" href="./aviao.css?v=34b36e97c6f0">
+<link rel="stylesheet" href="./aviao-viagens-simulador.css?v=91612bd6e8f3">
+<link rel="stylesheet" href="./aviao-financeiro.css?v=54d0fd5dfea2">
+<link rel="stylesheet" href="./aviao-panorama.css?v=17bc5cbc6db6">
 <link rel="stylesheet" href="./holding.css?v=39b08bd412bd">
 <link rel="stylesheet" href="./holding-carteira.css?v=83713a7fb584">
 <link rel="stylesheet" href="./holding-resumo.css?v=42f98a13cd9a">
@@ -761,7 +763,7 @@ tr:hover .lixo{opacity:1}
 <script src="./holding-dashboard.js?v=2f9ca019d684"></script>
 <script src="./holding-ui.js?v=84e7ec40befb"></script>
 <script src="./pagamentos-gastos.js?v=a80eafb0a06c"></script>
-<script src="./aviao-simulador.js?v=fc52807854e7"></script>
+<script src="./aviao-simulador.js?v=33a6013c1c5c"></script>
 <script src="./holding-central.js?v=43eea7439391"></script>
 <script src="./inicio-google.js?v=75bfe0d51b19"></script>
 <script src="./marketing-direto.js?v=680abdbb7542"></script>
@@ -794,7 +796,7 @@ tr:hover .lixo{opacity:1}
 <script src="./fortemais-obras-dashboard.js?v=d8bd2eac5e6f"></script>
 <script src="openclaw-fila.js?v=066cb079a2b5"></script>
 <script src="./saude-comparacao.js?v=c7876474a532"></script>
-<script src="./leonardo-design.js?v=d6e67165e4c2"></script>
+<script src="./leonardo-design.js?v=f10733a06ede"></script>
 <script src="./rendimentos-modelo.js?v=ca801ec8698a"></script>
 <script src="./rendimentos-dashboards-modelo.js?v=0987eb11dd63"></script>
 <script src="./financeiro-graficos.js?v=493dcd6ca9b6"></script>
@@ -2741,7 +2743,14 @@ function abrirHashCentral(id,estado=null){
   // vizinhas à holding para desfazer Voltar ou Avançar sem cortar a pilha.
   const marcarPosicao=!window.navigation?.currentEntry&&(rotaDaHolding(atual)||rotaDaHolding(id))&&
     typeof history.replaceState==='function'&&Number.isInteger(history.length)&&history.length>0;
-  history.pushState(estado,'','#'+id);
+  let destino='#'+id;
+  if(location.href&&(atual==='aviao'||id==='aviao')){
+    const url=new URL(location.href);url.hash=id;
+    if(id==='aviao'&&filtro.aviaoAba)url.searchParams.set('aba',filtro.aviaoAba);
+    else url.searchParams.delete('aba');
+    destino=url.pathname+url.search+url.hash;
+  }
+  history.pushState(estado,'',destino);
   if(marcarPosicao)history.replaceState({...estado,centralPosicao:history.length-1},'');
 }
 function manterEnderecoHolding(){
@@ -2778,6 +2787,7 @@ function navegarHistoricoCentral(){
     if(id!==atual){manterEnderecoHolding();alert(impedimento)}
     return;
   }
+  if(id==='aviao')filtro.aviaoAba=history.state?.aviaoAba||new URLSearchParams(location.search).get('aba')||'visao';
   if(MODS.some(m=>m.id===id&&!m.url)){atual=id;indiceTelaCentral=indiceHistoricoCentral();atualizarVigiaSaidaHolding();menu();tela()}
 }
 window.addEventListener('popstate',navegarHistoricoCentral);
@@ -3607,68 +3617,208 @@ function secaoPlanilhaAviao(id,titulo,dica,conteudo,acaoTexto,adicionar){
     if(adicionar)sec.querySelector('header').appendChild(acao(acaoTexto,adicionar,'ghost'));
     sec.appendChild(conteudo);return sec;
 }
+function fichaCadastroAviao(id,titulo,editar,defs){
+  const a=E.aviao;
+  const sec=el('<section class="av-ficha-painel av-ficha-cadastro" data-bid="'+id+'"><header><h2>'+esc(titulo)+'</h2></header></section>');
+  const leitura=el('<div class="av-ficha-leitura"></div>');
+  const editor=el('<details class="av-ficha-expande"><summary></summary></details>');
+  editor.querySelector('summary').textContent=editar;
+  function atualizar(){
+    const pares=defs.filter(d=>String(a[d.k]??'').trim()).map(d=>[d.t,a[d.k]]);
+    leitura.replaceChildren(pares.length?dadosFichaAviao(pares):el('<p class="av-ficha-nota">Nenhuma informação cadastrada.</p>'));
+  }
+  const form=campos(a,defs,atualizar);
+  editor.append(form);
+  editor.addEventListener('toggle',()=>{leitura.hidden=editor.open;if(!editor.open)atualizar()});
+  atualizar();sec.append(leitura,editor);
+  return sec;
+}
+function painelFichaAviao(m){
+  const cadastro=el('<div class="av-ficha-dupla"></div>');
+  cadastro.append(fichaCadastroAviao('av-sobre','Identificação da aeronave','Editar ficha',[
+    {k:'nome',t:'Nome / modelo'},{k:'matricula',t:'Matrícula'},{k:'titularidade',t:'Titularidade'},{k:'base',t:'Base / hangar'},
+    {k:'uso',t:'Como você usa o avião',tipo:'textarea',full:true},{k:'historia',t:'A história do avião',tipo:'textarea',full:true}]),
+    fichaCadastroAviao('av-administracao','Administração e contatos','Editar contatos',[
+    {k:'administradora',t:'Administradora do avião'},{k:'responsavelAdmin',t:'Responsável / contato principal'},
+    {k:'telefoneAdmin',t:'Telefone / WhatsApp',tipo:'tel'},{k:'emailAdmin',t:'E-mail da administração',tipo:'email'},
+    {k:'contatosAdmin',t:'Outros contatos e observações',tipo:'textarea',full:true}]));
+  vParticipacaoAviao(m);
+  m.append(cadastro);
+  const fotos=el('<details class="av-ficha-painel av-ficha-arquivos" data-bid="av-fotos"><summary>Fotos e documentos</summary></details>');
+  fotos.append(galeriaAviao(),areaArquivos('aviao:principal','Adicionar fotos e documentos do avião'));m.append(fotos);
+}
+function painelPanoramaAviao(m,a,viagens){
+  const dataHoje=hoje(),mes=dataHoje.slice(0,7);
+  const custos=aviaoLinhasCustos(a);
+  const pagos=custos.filter(x=>x.status==='Pago'&&dataISOValida(x.pagoEm)&&x.pagoEm.startsWith(mes));
+  const abertos=custos.filter(x=>x.status!=='Pago'&&x.status!=='Cancelado');
+  const vencimentos=abertos.filter(x=>dataISOValida(x.dataVencimento)).sort((x,y)=>x.dataVencimento.localeCompare(y.dataVencimento));
+  const proximaViagem=ordenarViagensRotina(viagens).find(v=>['proximas','andamento'].includes(faseViagem({...v,volta:v.volta||v.ida},dataHoje)));
+  const referencia=new Date(dataHoje+'T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  const painel=el('<div class="av-pano"></div>');
+  if(!a.nome&&!a.matricula){
+    const vazio=el('<div class="av-pano-vazio"><p>Cadastre a aeronave para identificar seus pagamentos e viagens.</p></div>');
+    vazio.append(acao('Cadastrar aeronave',()=>abrirAbaAviao('sobre'),'ghost'));painel.append(vazio);
+  }
+  const faixa=el('<section class="av-pano-caixa"><header><h2>Movimento financeiro</h2><span>Minha parte</span></header><div class="av-pano-saldos"></div></section>');
+  const saldo=faixa.lastElementChild;
+  saldo.append(cartaoCustosAviao('Pago neste mês',pagos,referencia),cartaoCustosAviao('Custos em aberto',abertos,'Todos os vencimentos'));
+  const corpo=el('<div class="av-pano-dupla"></div>');
+  const agenda=el('<section class="av-pano-caixa av-pano-agenda"><header><h2>Na agenda</h2></header></section>');
+  const primeiro=vencimentos[0];
+  function evento(tipo,data,titulo,nota,abrir){
+    const b=el('<button type="button" class="av-pano-evento"><span class="av-pano-data"></span><span class="av-pano-descricao"><small></small><strong></strong><span></span></span><i aria-hidden="true">›</i></button>');
+    const marcador=b.firstElementChild;
+    if(data){
+      const d=new Date(data+'T12:00:00');
+      marcador.innerHTML='<b>'+d.getDate()+'</b><span>'+d.toLocaleDateString('pt-BR',{month:'short'}).replace('.','')+'</span>';
+      marcador.setAttribute('aria-label',fmtDataAno(data));
+    } else {marcador.textContent='—';marcador.setAttribute('aria-hidden','true')}
+    const linha=b.querySelector('.av-pano-descricao');
+    linha.children[0].textContent=tipo;linha.children[1].textContent=titulo;linha.children[2].textContent=nota;
+    b.onclick=abrir;agenda.append(b);return b;
+  }
+  if(primeiro){
+    const rotulo=primeiro.dataVencimento<dataHoje?'Vencimento em atraso':primeiro.dataVencimento===dataHoje?'Vence hoje':'Próximo vencimento';
+    const card=cartaoCustosAviao(rotulo,[primeiro],fmtDataAno(primeiro.dataVencimento));
+    const item=evento(rotulo,primeiro.dataVencimento,primeiro.descricao||primeiro.categoria,brl(primeiro.minhaCota),()=>card.click());
+    if(primeiro.dataVencimento<dataHoje)item.classList.add('av-pano-atraso');
+  }else{
+    evento('Vencimentos',null,abertos.length?'Há custos sem vencimento informado':'Sem vencimentos em aberto','Consultar custos',()=>abrirAbaAviao('custos'));
+  }
+  if(proximaViagem){
+    evento(proximaViagem.ida<=dataHoje?'Viagem em andamento':'Próxima viagem',proximaViagem.ida,proximaViagem.evento||proximaViagem.cidade||'Viagem',proximaViagem.evento?proximaViagem.cidade||'Abrir viagem':'Abrir viagem',()=>modalViagem(proximaViagem));
+  }else{
+    evento('Viagens',null,'Nenhuma viagem agendada','Ver viagens da aeronave',()=>abrirAbaAviao('viagens'));
+  }
+  corpo.append(faixa,agenda);painel.append(corpo,quadroDesembolsadoAviao(a,true));m.append(painel);
+}
+function dadosFichaAviao(pares,classe=''){
+  const lista=el('<dl class="av-ficha-dados"></dl>');
+  if(classe)lista.classList.add(classe);
+  for(const [rotulo,valor] of pares){
+    const item=el('<div><dt></dt><dd></dd></div>');
+    item.firstElementChild.textContent=rotulo;
+    item.lastElementChild.textContent=valor;
+    lista.append(item);
+  }
+  return lista;
+}
 function vParticipacaoAviao(m){
   const a=E.aviao,r=resumoPlanilhaAviao(a);
-  const dinheiro=v=>v==null?'—':brl(v),percentual=v=>v==null?'—':(v*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
-    const superior=el('<div class="aviao-sheet-top"></div>');
-    superior.appendChild(secaoPlanilhaAviao('av-aportes','Aquisição da minha cota','Pagamentos que compõem o valor investido.',
-      tabelaAviao(['Data','Forma de pagamento','Valor pago'],a.aportes,x=>[esc(fmtDataAno(x.data)),esc(x.forma||'—'),brl(x.valor)],x=>modalRegistroAviao('aportes',x),
-        {tipo:'aportes',nome:'Pagamento da aquisição',numericas:[2],rodape:['Total pago na cota','',brl(r.aporte)]}),'+ Pagamento',()=>modalRegistroAviao('aportes',null)));
-    const indicadores=el('<dl class="aviao-sheet-indicadores"></dl>');
-    for(const [t,v] of [
-      ['Participação societária',percentual(a.participacao)],['Valor de referência',dinheiro(a.valorReferencia)],
-      ['Valor atual da cota',dinheiro(a.valorCotaAtual)],['Cota base (aeronave)',dinheiro(a.cotaBaseAeronave)],
-      ['Ganho estimado sobre aporte',dinheiro(r.ganhoAporte)],['Ganho estimado sobre referência',dinheiro(r.ganhoReferencia)],
-      ['Retorno bruto sobre aporte',percentual(r.retornoAporte)],['Retorno bruto sobre referência',percentual(r.retornoReferencia)],
-      ['Minha manutenção mensal',dinheiro(a.manutencaoMinha)],['Custo mensal total atual',dinheiro(a.manutencaoTotalAtual)],
-      ['Custos pagos acumulados · minha parte',dinheiro(r.gastosPagos)],['Total desembolsado',dinheiro(r.desembolsado)],
-      ['Resultado líquido estimado sobre aporte',dinheiro(r.resultadoLiquidoAporte)],['Resultado líquido estimado sobre referência',dinheiro(r.resultadoLiquidoReferencia)]]){
-      indicadores.appendChild(el('<div><dt>'+esc(t)+'</dt><dd>'+v+'</dd></div>'));
-    }
-    const valores=secaoPlanilhaAviao('av-valores','Participação e valores','O resultado líquido estimado desconta os custos operacionais já pagos ao longo de todo o histórico.',indicadores,'Ajustar valores',modalValoresAviao);
-    painelVendaAviao(valores,a,r);
-    superior.appendChild(valores);
-    const sheet=el('<div class="aviao-planilha"></div>');sheet.appendChild(superior);m.appendChild(sheet);
+  const dinheiro=v=>v==null?'—':brl(v);
+  const percentual=v=>v==null?'—':(v*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
+  const valores=el('<section class="av-ficha-painel av-ficha-cota" data-bid="av-valores"><header><h2>Minha cota</h2></header></section>');
+  valores.firstElementChild.append(acao('Ajustar valores',modalValoresAviao,'ghost'));
+  valores.append(dadosFichaAviao([['Valor atual da cota',dinheiro(a.valorCotaAtual)],['Participação societária',percentual(a.participacao)],
+    ['Total desembolsado',dinheiro(r.desembolsado)],['Resultado líquido estimado sobre aporte',dinheiro(r.resultadoLiquidoAporte)]],'av-ficha-metricas'));
+  const comparacao=el('<details class="av-ficha-expande"><summary>Composição da cota e bases de comparação</summary></details>');
+  const referencia=el('<div class="av-ficha-grupos"></div>');
+  const grupos=[
+    ['Valor de referência e aquisição',[['Valor de referência',dinheiro(a.valorReferencia)],['Cota base (aeronave)',dinheiro(a.cotaBaseAeronave)],['Pago na aquisição',dinheiro(r.aporte)]]],
+    ['Custo de operação',[['Minha manutenção mensal',dinheiro(a.manutencaoMinha)],['Custo mensal total atual',dinheiro(a.manutencaoTotalAtual)],['Custos pagos acumulados · minha parte',dinheiro(r.gastosPagos)]]],
+    ['Retorno sobre o aporte',[['Ganho estimado sobre aporte',dinheiro(r.ganhoAporte)],['Retorno bruto sobre aporte',percentual(r.retornoAporte)]]],
+    ['Retorno sobre a referência',[['Ganho estimado sobre referência',dinheiro(r.ganhoReferencia)],['Retorno bruto sobre referência',percentual(r.retornoReferencia)],['Resultado líquido estimado sobre referência',dinheiro(r.resultadoLiquidoReferencia)]]]
+  ];
+  for(const [titulo,pares] of grupos){
+    const sec=el('<section><h3>'+esc(titulo)+'</h3></section>');
+    sec.append(dadosFichaAviao(pares));referencia.append(sec);
+  }
+  comparacao.append(referencia,el('<p class="av-ficha-nota">O resultado líquido estimado desconta os custos operacionais já pagos.</p>'));
+  const venda=el('<details class="av-ficha-expande av-ficha-venda"><summary>Simular venda da cota</summary></details>');
+  painelVendaAviao(venda,a,r);
+  valores.append(comparacao,venda);
+  const aquisicao=secaoPlanilhaAviao('av-aportes','Aquisição da minha cota','',
+    tabelaAviao(['Data','Forma de pagamento','Valor pago'],a.aportes,x=>[esc(fmtDataAno(x.data)),esc(x.forma||'—'),brl(x.valor)],x=>modalRegistroAviao('aportes',x),
+      {tipo:'aportes',nome:'Pagamento da aquisição',numericas:[2],rodape:['Total pago na cota','',brl(r.aporte)]}),'+ Pagamento',()=>modalRegistroAviao('aportes',null));
+  const historico=el('<details class="av-ficha-expande"><summary>Pagamentos da aquisição <span></span></summary></details>');
+  historico.querySelector('span').textContent=String(a.aportes.length);
+  historico.append(aquisicao);valores.append(historico);
+  m.append(valores);
 }
 function aviaoPainelMensalCustos(m){
   const mes=filtro.aviaoCustosMes||'',categoria=filtro.aviaoCustoCategoria||'';
   const r=aviaoResumoCustos(E.aviao,mes,categoria);
-  const filtros=el('<div class="aviao-custos-filtros"><label>Mês de referência<input type="month" aria-label="Mês dos custos"></label><label>Categoria<select aria-label="Categoria dos custos"><option value="">Todas as categorias</option></select></label></div>');
-  const input=filtros.querySelector('input');input.value=mes;input.onchange=()=>{filtro.aviaoCustosMes=input.value;tela()};
-  const historico=acao('Todo o histórico',()=>{filtro.aviaoCustosMes='';tela()},'ghost');historico.setAttribute('aria-pressed',String(!mes));
-  filtros.append(historico,acao('Mês atual',()=>{filtro.aviaoCustosMes=hoje().slice(0,7);tela()},'ghost'));
+  const filtros=el('<div class="aviao-custos-filtros av-fin-filtros"><label>Mês de referência<input type="month" aria-label="Mês dos custos"></label><label>Categoria<select aria-label="Categoria dos custos"><option value="">Todas as categorias</option></select></label></div>');
+  const input=filtros.querySelector('input');input.value=mes;
+  input.onchange=()=>{filtro.aviaoCustosMes=input.value;tela()};
   const select=filtros.querySelector('select');
-  for(const nome of [...new Set([...aviaoCategoriasCustos(),...aviaoLinhasCustos(E.aviao).map(x=>x.categoria)])]){const o=document.createElement('option');o.value=nome;o.textContent=nome;o.selected=nome===categoria;select.append(o)}
-  select.onchange=()=>{filtro.aviaoCustoCategoria=select.value;tela()};m.append(filtros);
-  const resumo=el('<div class="av-pagos-grade aviao-custos-resumo"></div>');
+  const categorias=new Set([...aviaoCategoriasCustos(),...aviaoLinhasCustos(E.aviao).map(x=>x.categoria)]);
+  for(const nome of categorias){
+    const o=document.createElement('option');o.value=nome;o.textContent=nome;o.selected=nome===categoria;select.append(o);
+  }
+  select.onchange=()=>{filtro.aviaoCustoCategoria=select.value;tela()};
+  const historico=acao('Todo o histórico',()=>{filtro.aviaoCustosMes='';tela()},'ghost');
+  historico.setAttribute('aria-pressed',String(!mes));
+  const atual=acao('Mês atual',()=>{filtro.aviaoCustosMes=hoje().slice(0,7);tela()},'ghost');
+  atual.setAttribute('aria-pressed',String(mes===hoje().slice(0,7)));
+  filtros.append(historico,atual);m.append(filtros);
   const ativos=r.linhas.filter(x=>x.status!=='Cancelado');
-  resumo.append(cartaoCustosAviao(mes?'Pago no mês':'Total pago',ativos.filter(x=>x.status==='Pago'),'Ver pagamentos'),
-    cartaoCustosAviao(mes?'Em aberto no mês':'Total em aberto',ativos.filter(x=>x.status!=='Pago'),'Ver lançamentos em aberto'),
+  const pagos=ativos.filter(x=>x.status==='Pago'),abertos=ativos.filter(x=>x.status!=='Pago');
+  const resumo=el('<div class="av-pagos-grade aviao-custos-resumo av-fin-saldos"></div>');
+  resumo.append(cartaoCustosAviao(mes?'Pago no mês':'Total pago',pagos,aviaoContarLinhas(pagos.length,'pagamento')),
+    cartaoCustosAviao(mes?'Em aberto no mês':'Total em aberto',abertos,aviaoContarLinhas(abertos.length,'cobrança')),
     cartaoCustosAviao('Total de custos',ativos,'Minha parte no período'));
   m.append(resumo);
-  const categorias=el('<div class="aviao-categorias" aria-label="Custo pago por categoria"></div>');
-  for(const x of r.categorias.filter(x=>x.pago||x.aberto||categoria===x.nome)){const btn=acao('',()=>{filtro.aviaoCustoCategoria=categoria===x.nome?'':x.nome;tela()},'ghost');btn.setAttribute('aria-pressed',String(categoria===x.nome));btn.innerHTML='<span>'+esc(x.nome)+'</span><strong>'+brl(x.pago)+' pago</strong><small>'+brl(x.aberto)+' em aberto</small>';categorias.append(btn)}
-  if(!categorias.children.length)categorias.append(el('<p class="aviao-muted">Nenhum custo ativo neste período.</p>'));
-  m.append(categorias,el('<p class="aviao-sheet-nota">Aquisição da cota separada. Pagos pela data de pagamento; em aberto pelo vencimento. Valores da minha parte.</p>'));
   return r;
 }
 function vPlanilhaAviao(m){
-  const sheet=el('<div class="aviao-planilha aviao-custos-unificados"></div>');
-  sheet.append(el('<header class="av-extrato-cab"><div><h2>Custos da aeronave</h2><p>Consulte os lançamentos por mês ou categoria.</p></div></header>'));
+  const sheet=el('<div class="aviao-planilha aviao-custos-unificados av-fin"></div>');
+  sheet.append(el('<header class="av-fin-cab"><div><h2>Custos da aeronave</h2><p>Confira os vencimentos e registre os pagamentos.</p></div></header>'));
   const r=aviaoPainelMensalCustos(sheet);
   const situacao=filtro.aviaoCustosSituacao||'';
-  const campo=el('<label>Situação <select aria-label="Situação dos custos"><option value="">Todas</option><option value="pago">Pagos</option><option value="aberto">Em aberto</option><option value="cancelado">Cancelados</option></select></label>');
-  const seletorSituacao=campo.querySelector('select');
-  for(const op of seletorSituacao.options)op.selected=op.value===situacao;
-  seletorSituacao.onchange=()=>{filtro.aviaoCustosSituacao=seletorSituacao.value;tela();document.querySelector('[aria-label="Situação dos custos"]')?.focus()};
-  sheet.querySelector('.aviao-custos-filtros').insertBefore(campo,sheet.querySelector('.aviao-custos-filtros button'));
-  const linhas=r.linhas.filter(x=>!situacao||situacao===(x.status==='Pago'?'pago':x.status==='Cancelado'?'cancelado':'aberto')).sort((a,b)=>(a.dataVencimento||'').localeCompare(b.dataVencimento||''));
-  const tabela=tabelaAviao(['Vencimento','Categoria','Descrição','Minha parte','Situação','Pagamento'],linhas,
-    x=>[esc(fmtDataAno(x.dataVencimento)),esc(x.categoria),esc(x.descricao)+(x.obs?'<small class="aviao-recorrente">'+esc(x.obs)+'</small>':'')+(x.quantidade?'<small class="aviao-recorrente">Recorrente · '+x.numero+'/'+x.quantidade+'</small>':x.colecao==='mensalidades'?'<small class="aviao-recorrente">Mensal</small>':''),brl(x.minhaCota),'<span class="av-status '+(x.status==='Pago'?'av-pago':x.status==='Cancelado'?'av-cancelado':'av-pendente')+'">'+esc(x.status||'Pendente')+'</span>',esc(x.pagoEm?fmtDataAno(x.pagoEm):'—')],
+  const campo=el('<label>Situação<select aria-label="Situação dos custos"><option value="">Todas</option><option value="aberto">Em aberto</option><option value="pago">Pagos</option><option value="cancelado">Cancelados</option></select></label>');
+  const seletor=campo.querySelector('select');
+  for(const op of seletor.options)op.selected=op.value===situacao;
+  seletor.onchange=()=>{filtro.aviaoCustosSituacao=seletor.value;tela();document.querySelector('[aria-label="Situação dos custos"]')?.focus()};
+  function grupo(x){return x.status==='Pago'?'pago':x.status==='Cancelado'?'cancelado':'aberto'}
+  const ordem={aberto:0,pago:1,cancelado:2};
+  const linhas=r.linhas.filter(x=>!situacao||situacao===grupo(x)).sort((a,b)=>{
+    const grupoA=grupo(a),grupoB=grupo(b);
+    if(grupoA!==grupoB)return ordem[grupoA]-ordem[grupoB];
+    if(grupoA==='aberto')return (a.dataVencimento||'9999').localeCompare(b.dataVencimento||'9999');
+    return (b.pagoEm||b.dataVencimento||'').localeCompare(a.pagoEm||a.dataVencimento||'');
+  });
+  const colunas=['Vencimento','Categoria','Descrição','Minha parte','Situação','Pagamento'];
+  const tabela=tabelaAviao(colunas,linhas,
+    x=>[esc(fmtDataAno(x.dataVencimento)),esc(x.categoria),'<b>'+esc(x.descricao||x.categoria)+'</b>'+(x.obs?'<small class="aviao-recorrente">'+esc(x.obs)+'</small>':'')+(x.quantidade?'<small class="aviao-recorrente">Parcela '+x.numero+' de '+x.quantidade+'</small>':x.colecao==='mensalidades'?'<small class="aviao-recorrente">Mensal</small>':''),brl(x.minhaCota),'<span class="av-status '+(grupo(x)==='pago'?'av-pago':grupo(x)==='cancelado'?'av-cancelado':'av-pendente')+'">'+esc(x.status||'Pendente')+'</span>',esc(x.pagoEm?fmtDataAno(x.pagoEm):'—')],
     x=>modalRegistroAviao(x.colecao,E.aviao[x.colecao].find(y=>y.id===x.id)),{nome:'Custo da aeronave',numericas:[3],pagamentoRapido:true});
-  for(const row of tabela.querySelectorAll('tbody tr'))[...row.children].forEach((cell,i)=>cell.dataset.label=['Vencimento','Categoria','Descrição','Minha parte','Situação','Pagamento','Ações'][i]);
-  sheet.append(secaoPlanilhaAviao('av-custos','Lançamentos','Pagamento rápido registra o valor da linha como pago hoje. Para outra data ou valor, use Editar.',tabela,'+ Custo / recorrência',()=>modalRegistroAviao('despesas',null,'avulso')));
-  m.append(sheet);
+  const rows=[...tabela.querySelectorAll('tbody tr')];
+  const termos=[];
+  rows.forEach((row,i)=>{
+    const x=linhas[i];
+    termos.push(normalizar([x.descricao,x.categoria,x.obs,x.fornecedor].filter(Boolean).join(' ')));
+    [...row.children].forEach((cell,j)=>cell.dataset.label=colunas[j]||'Ações');
+    row.dataset.situacao=grupo(x);
+    const acoes=row.lastElementChild;
+    const mais=el('<details class="av-fin-mais"><summary>Opções</summary><div></div></details>');
+    mais.querySelector('summary').setAttribute('aria-label','Mais opções para '+(x.descricao||x.categoria));
+    for(const controle of [...acoes.children]){
+      if(controle.matches('[aria-label^="Marcar como pago"],.aviao-baixa-status')||controle.textContent==='Ver em Gastos')continue;
+      mais.lastElementChild.append(controle);
+    }
+    if(mais.lastElementChild.children.length)acoes.append(mais);
+  });
+  const conteudo=el('<div class="av-fin-livro"></div>');
+  const busca=el('<div class="av-fin-busca"><label>Buscar lançamento<input type="search" placeholder="Descrição, categoria ou fornecedor"></label><span role="status" aria-live="polite"></span></div>');
+  const input=busca.querySelector('input'),contador=busca.querySelector('[role=status]');
+  busca.insertBefore(campo,contador);
+  input.value=filtro.aviaoCustosBusca||'';
+  const vazio=el('<p class="av-fin-vazio" hidden>Nenhum lançamento corresponde à busca.</p>');
+  function normalizar(s){return s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()}
+  function pesquisar(){
+    const termo=normalizar(input.value);
+    let count=0;
+    rows.forEach((row,i)=>{row.hidden=!termos[i].includes(termo);if(!row.hidden)count++});
+    contador.textContent=aviaoContarLinhas(count,'lançamento');
+    vazio.hidden=!rows.length||count>0;
+  }
+  input.oninput=()=>{filtro.aviaoCustosBusca=input.value;pesquisar()};pesquisar();
+  conteudo.append(busca,tabela,vazio);
+  const nota=el('<p class="aviao-sheet-nota">Aquisição da cota separada. O mês considera a data de pagamento dos custos pagos e o vencimento dos demais.</p>');
+  const secao=secaoPlanilhaAviao('av-custos','Lançamentos','Em aberto por vencimento, seguidos dos pagamentos mais recentes.',conteudo);
+  const instrucoes=el('<details class="av-fin-ajuda"><summary>Como funciona o pagamento rápido?</summary><p>Pagamento rápido registra a sua parte com a data de hoje. Em Opções, use Editar para informar outra data ou valor.</p></details>');
+  secao.append(instrucoes,nota);sheet.append(secao);m.append(sheet);
 }
 // Todos os indicadores usam centavos e somente a parte do proprietário.
 function gastosDashboardAviao(a,ano=''){
@@ -3691,84 +3841,159 @@ function gastosDashboardAviao(a,ano=''){
 }
 function quadroDesembolsadoAviao(a,mostrarDiferenca=false){
   const r=gastosDashboardAviao(a);
-  return secaoPlanilhaAviao('av-desembolsado','Total desembolsado na aeronave','Todo o histórico, independentemente do filtro de ano. Somente valores pagos; despesas em aberto ficam fora.',
-    el('<div class="aviao-sheet-resumo"><div><small>Aquisição da minha cota</small><strong>'+brl(r.aquisicao)+'</strong><span>Pagamentos da aquisição</span></div><div><small>Gastos pagos</small><strong>'+brl(r.gastosPagosHistorico)+'</strong><span>Mensalidades + viagens + avulsos</span></div><div><small>Total desembolsado</small><strong>'+brl(r.desembolsado)+'</strong><span>Aquisição + gastos pagos</span></div>'+(mostrarDiferenca?'<div><small>Diferença estimada sobre o total desembolsado</small><strong style="color:'+(r.diferencaAtual==null?'inherit':r.diferencaAtual<0?'var(--vermelho)':'var(--verde)')+'">'+(r.diferencaAtual==null?'—':brl(r.diferencaAtual))+'</strong><span><b>'+(r.percentualDiferenca==null?'Percentual indisponível':r.percentualDiferenca.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'% sobre o total desembolsado')+'</b></span><br><span>Valor atual da cota − total desembolsado. Não é lucro realizado.</span></div>':'')+'</div>'));
+  const sec=el('<section class="av-pano-caixa av-pano-investimento" data-bid="av-desembolsado"><header><h2>Investimento na aeronave</h2></header></section>');
+  sec.firstElementChild.append(acao('Ver minha cota',()=>abrirAbaAviao('sobre'),'ghost'));
+  const corpo=el('<div class="av-pano-invest-grid"></div>');
+  const coluna=el('<div class="av-pano-capital"><small>Total desembolsado</small><strong>'+brl(r.desembolsado)+'</strong></div>');
+  if(r.desembolsado>0&&r.gastosPagosHistorico>=0&&r.aquisicao>=0){
+    const barra=el('<div class="av-pano-barra" aria-hidden="true"><i></i></div>');
+    barra.firstElementChild.style.width=(100*r.aquisicao/r.desembolsado)+'%';
+    coluna.append(barra);
+  }
+  coluna.append(dadosFichaAviao([['Aquisição da cota',brl(r.aquisicao)],['Custos operacionais pagos',brl(r.gastosPagosHistorico)]],'av-pano-legenda'));
+  corpo.append(coluna);
+  if(mostrarDiferenca){
+    const coluna=el('<div class="av-pano-estimativa"><small>Diferença estimada sobre o total desembolsado</small><strong></strong><span></span><p></p></div>');
+    const valor=coluna.querySelector('strong');
+    valor.textContent=r.diferencaAtual==null?'—':brl(r.diferencaAtual);
+    if(r.diferencaAtual!=null&&r.diferencaAtual!==0)valor.className=r.diferencaAtual<0?'av-pano-negativo':'av-pano-positivo';
+    coluna.querySelector('span').textContent=r.percentualDiferenca==null?'Percentual indisponível':r.percentualDiferenca.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'% sobre o total desembolsado';
+    coluna.querySelector('p').textContent=a.valorCotaAtual==null?'Informe o valor atual em Minha cota para ver a estimativa. Não é lucro realizado.':'Valor atual da cota '+brl(a.valorCotaAtual)+' menos o total desembolsado. Não é lucro realizado.';
+    corpo.append(coluna);
+  }
+  sec.append(corpo);return sec;
+}
+function aviaoContarLinhas(n,nome){return n+' '+nome+(n===1?'':'s')}
+function aviaoCentavosLinhas(linhas){return linhas.reduce((s,x)=>s+Math.round((+x.minhaCota||0)*100),0)}
+function dataExtratoAviao(x){return x.status==='Pago'?x.pagoEm:x.dataVencimento}
+function linhaExtratoAviao(x,fechar){
+  const data=dataExtratoAviao(x);
+  const item=el('<div class="av-fin-movimento"><span><b></b><small></small></span><strong></strong></div>');
+  item.querySelector('b').textContent=x.descricao||x.categoria;
+  item.querySelector('small').textContent=[x.categoria,x.status||'Pendente',data?fmtDataAno(data):'Sem data'].join(' · ');
+  item.querySelector('strong').textContent=brl(x.minhaCota);
+  if(!x.id)return item;
+  const acoes=el('<div class="av-extrato-acoes"></div>');
+  acoes.append(acao('Editar',()=>{
+    const atual=E.aviao[x.colecao]?.find(y=>y.id===x.id);
+    if(atual){fechar?.();modalRegistroAviao(x.colecao,atual)}
+  },'ghost'));
+  if(aviaoGastoVinculado(x.colecao,x.id))acoes.append(acao('Ver em Gastos',()=>{
+    fechar?.();abrirDespesasDoAviao(x.colecao,x.id);
+  },'ghost'));
+  item.append(acoes);return item;
+}
+function extratoOrdenadoAviao(linhas){
+  return linhas.slice().sort((a,b)=>(dataExtratoAviao(b)||'').localeCompare(dataExtratoAviao(a)||''));
 }
 function cartaoCustosAviao(titulo,linhas,nota){
-  const valor=linhas.reduce((s,x)=>s+Math.round((+x.minhaCota||0)*100),0)/100;
+  const valor=aviaoCentavosLinhas(linhas)/100;
   const b=acao('',()=>abrirModal(esc(titulo),esc(nota),(corpo,fechar)=>{
     const lista=el('<div class="av-extrato"></div>');
-    for(const x of linhas.slice().sort((a,b)=>(data(b)||'').localeCompare(data(a)||''))){
-      const item=el('<div></div>');
-      item.innerHTML='<span><b>'+esc(x.descricao||x.categoria)+'</b><small>'+esc(x.categoria)+' · '+esc(x.status||'Pendente')+' · '+esc(data(x)?fmtDataAno(data(x)):'Sem data')+'</small></span><strong>'+brl(x.minhaCota)+'</strong>';
-      const editar=acao('Editar',()=>{
-        const atual=E.aviao[x.colecao]?.find(y=>y.id===x.id);
-        if(atual){fechar();modalRegistroAviao(x.colecao,atual)}
-      },'ghost');
-      const acoes=el('<div class="av-extrato-acoes"></div>');
-      if(x.id)acoes.append(editar);
-      if(x.id&&aviaoGastoVinculado(x.colecao,x.id))acoes.append(acao('Ver em Gastos',()=>{
-        fechar();abrirDespesasDoAviao(x.colecao,x.id);
-      },'ghost'));
-      item.append(acoes);lista.append(item);
-    }
+    for(const x of extratoOrdenadoAviao(linhas))lista.append(linhaExtratoAviao(x,fechar));
     if(!linhas.length)lista.append(el('<p class="vazio">Nenhum lançamento neste recorte.</p>'));
     corpo.append(el('<h3>'+brl(valor)+'</h3>'),lista);
   },null,{recarregar:false}),'ghost');
-  function data(x){return x.status==='Pago'?x.pagoEm:x.dataVencimento}
   b.classList.add('av-pago-cartao');
   b.innerHTML='<small>'+esc(titulo)+'</small><strong>'+brl(valor)+'</strong><span>'+esc(nota)+'</span>';
   return b;
 }
 function vDashboardAviao(m){
-  const painel=el('<div class="aviao-planilha aviao-dashboard"></div>');
+  const painel=el('<div class="aviao-planilha aviao-dashboard av-fin"></div>');
   const pagos=aviaoLinhasCustos(E.aviao).filter(x=>x.status==='Pago');
   const datados=pagos.filter(x=>dataISOValida(x.pagoEm));
   const meses=[...new Set(datados.map(x=>x.pagoEm.slice(0,7)))].sort();
-  const anos=[...new Set(meses.map(x=>x.slice(0,4)))].reverse();
+  const anos=[];
+  const primeiro=meses[0],ultimoMes=meses.at(-1);
+  if(primeiro)for(let a=Number(ultimoMes.slice(0,4));a>=Number(primeiro.slice(0,4));a--)anos.push(String(a).padStart(4,'0'));
   const ano=filtro.aviaoGastosAno??(anos[0]||'');
-  const periodo=ano?datados.filter(x=>x.pagoEm.startsWith(ano+'-')):pagos;
-  const rotulo=mes=>new Date(mes+'-15T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
-  const cab=el('<header class="av-extrato-cab"><div><h2>Pagamentos da aeronave</h2><p></p></div></header>');
-  cab.querySelector('p').textContent=meses.length?'Primeiro pagamento registrado em '+rotulo(meses[0])+'. Valores da minha parte.':'Valores pagos da minha parte.';
-  const label=el('<label>Ano dos pagamentos <select aria-label="Ano dos gastos"><option value="">Todo o histórico</option></select></label>');
-  const select=label.querySelector('select');
-  for(const a of anos){const op=el('<option></option>');op.value=a;op.textContent=a;select.append(op)}
-  for(const op of select.options)op.selected=op.value===ano;select.onchange=()=>{filtro.aviaoGastosAno=select.value;tela()};
-  cab.append(label);painel.append(cab);
-  const topo=el('<div class="av-pagos-grade av-pagos-destaque"></div>');
-  const hojeMes=hoje().slice(0,7);
-  const anoAnterior=ano && !hojeMes.startsWith(ano+'-');
-  const mesDestaque=anoAnterior?meses.filter(m=>m.startsWith(ano+'-')).at(-1):hojeMes;
-  topo.append(cartaoCustosAviao(ano?'Pago em '+ano:'Total pago',periodo,'Abrir extrato'));
-  if(mesDestaque)topo.append(cartaoCustosAviao(anoAnterior?'Último mês com pagamento':'Pago neste mês',
-    datados.filter(x=>x.pagoEm.startsWith(mesDestaque)),rotulo(mesDestaque)));
-  painel.append(topo);
-  function grupo(titulo,itens){
-    const sec=el('<section class="aviao-visao-secao"><h3>'+titulo+'</h3></section>');
-    const grade=el('<div class="av-pagos-grade"></div>');
-    const somas=itens.map(([,linhas])=>linhas.reduce((s,x)=>s+Math.round((+x.minhaCota||0)*100),0));
-    const maior=Math.max(1,...somas);
-    for(const [i,[nome,linhas]] of itens.entries()){
-      const cartao=cartaoCustosAviao(nome,linhas,linhas.length===1?'1 pagamento':linhas.length+' pagamentos');
-      if(somas[i]>0)cartao.append(el('<i class="av-pago-barra" aria-hidden="true"><i style="width:'+(100*somas[i]/maior)+'%"></i></i>'));
-      grade.append(cartao);
+  const mesesDoAno=[];
+  for(const a of ano?[ano]:anos.slice().reverse()){
+    for(let n=1;n<=12;n++){
+      const chave=a+'-'+String(n).padStart(2,'0');
+      if(primeiro&&chave>=primeiro&&chave<=ultimoMes)mesesDoAno.push(chave);
     }
-    if(!itens.length)grade.append(el('<p class="vazio">Nenhum pagamento registrado.</p>'));
-    sec.append(grade);painel.append(sec);
   }
-  const porMes=meses.filter(m=>!ano||m.startsWith(ano+'-')).map(m=>[rotulo(m),periodo.filter(x=>x.pagoEm?.startsWith(m))]);
-  const semData=periodo.filter(x=>!dataISOValida(x.pagoEm));
-  if(semData.length)porMes.push(['Sem data de pagamento',semData]);
-  grupo('Pagamentos por mês',porMes);
-  grupo('Pagamentos por categoria',[...new Set(periodo.map(x=>x.categoria))].sort().map(c=>[c,periodo.filter(x=>x.categoria===c)]));
+  const mes=mesesDoAno.includes(filtro.aviaoGastosMes)?filtro.aviaoGastosMes:'';
+  const doAno=ano?datados.filter(x=>x.pagoEm.startsWith(ano+'-')):pagos;
+  const periodo=mes?doAno.filter(x=>x.pagoEm?.startsWith(mes)):doAno;
+  const rotulo=(mes,formato='long')=>new Date(mes+'-15T12:00:00').toLocaleDateString('pt-BR',{month:formato,year:'numeric'});
+  const cab=el('<header class="av-fin-cab"><div><h2>Pagamentos da aeronave</h2><p></p></div><div class="av-fin-periodo"></div></header>');
+  cab.querySelector('p').textContent=meses.length?'Primeiro pagamento registrado em '+rotulo(meses[0])+'.':'Pagamentos registrados da minha parte.';
+  function campoPeriodo(nome,aria,todos,itens,ativo,alterar){
+    const label=el('<label></label>');label.textContent=nome;const sel=document.createElement('select');sel.setAttribute('aria-label',aria);
+    for(const [chave,titulo] of [['',todos],...itens]){
+      const op=document.createElement('option');op.value=chave;op.textContent=titulo;op.selected=chave===ativo;sel.append(op);
+    }
+    sel.onchange=()=>{alterar(sel.value);tela();document.querySelector('[aria-label="'+aria+'"]')?.focus()};
+    label.append(sel);cab.querySelector('.av-fin-periodo').append(label);
+  }
+  campoPeriodo('Ano','Ano dos gastos','Todo o histórico',anos.map(a=>[a,a]),ano,a=>{filtro.aviaoGastosAno=a;filtro.aviaoGastosMes=''});
+  campoPeriodo('Mês','Mês dos pagamentos','Todos os meses',mesesDoAno.map(key=>[key,rotulo(key)]),mes,key=>{filtro.aviaoGastosMes=key});
+  painel.append(cab);
+  const topo=el('<div class="av-pagos-grade av-pagos-destaque av-fin-saldos"></div>');
+  topo.append(cartaoCustosAviao(mes?'Pago em '+rotulo(mes):ano?'Pago em '+ano:'Total pago',periodo,aviaoContarLinhas(periodo.length,'pagamento')+' · minha parte'));
+  const ultimo=extratoOrdenadoAviao(periodo.filter(x=>dataISOValida(x.pagoEm)))[0];
+  if(ultimo)topo.append(cartaoCustosAviao('Último pagamento', [ultimo],(ultimo.descricao||ultimo.categoria)+' · '+fmtDataAno(ultimo.pagoEm)));
+  painel.append(topo);
+  if(doAno.length||mesesDoAno.length){
+    const analises=el('<div class="av-fin-analises"></div>');
+    const anual=!ano&&anos.length>1;
+    const tempo=el('<section class="av-fin-painel"><h3></h3><div class="av-fin-chart" tabindex="0" role="region"></div></section>');
+    tempo.querySelector('h3').textContent=(anual?'Pagamentos por ano':'Pagamentos por mês')+(ano?' · '+ano:'');
+    const chart=tempo.querySelector('.av-fin-chart');chart.setAttribute('aria-label',tempo.querySelector('h3').textContent);
+    const barras=[];
+    if(anual){
+      for(const anoPago of anos.slice().reverse())barras.push({chave:anoPago,nome:anoPago,curto:anoPago,linhas:datados.filter(x=>x.pagoEm.startsWith(anoPago+'-'))});
+    }else if(mesesDoAno.length){
+      const inicio=mesesDoAno[0],fim=mesesDoAno.at(-1);
+      for(let i=Number(inicio.slice(5));i<=Number(fim.slice(5));i++){
+        const chave=inicio.slice(0,5)+String(i).padStart(2,'0');
+        const curto=new Date(chave+'-15T12:00:00').toLocaleDateString('pt-BR',{month:'short'}).replace('.','');
+        barras.push({chave,nome:rotulo(chave),curto,linhas:doAno.filter(x=>x.pagoEm?.startsWith(chave))});
+      }
+    }
+    const maior=Math.max(1,...barras.map(b=>aviaoCentavosLinhas(b.linhas)));
+    for(const b of barras){
+      const valor=aviaoCentavosLinhas(b.linhas);
+      const btn=cartaoCustosAviao(b.nome,b.linhas,aviaoContarLinhas(b.linhas.length,'pagamento'));
+      btn.className='av-fin-coluna';btn.setAttribute('aria-label',b.nome+' · '+brl(valor/100)+' · '+aviaoContarLinhas(b.linhas.length,'pagamento'));
+      if(b.chave===mes)btn.dataset.ativo='sim';
+      btn.innerHTML='<span class="av-fin-sr">'+esc(b.nome)+'</span><span class="av-fin-barra" aria-hidden="true"><i></i></span><b>'+esc(b.curto)+'</b><small>'+brl(valor/100)+'</small>';
+      btn.querySelector('i').style.height=(100*Math.max(0,valor)/maior)+'%';chart.append(btn);
+    }
+    if(!barras.length)chart.append(el('<p class="av-fin-vazio">Os pagamentos deste período estão sem data.</p>'));
+    const cats=el('<section class="av-fin-painel"><h3>Pagamentos por categoria</h3><div class="av-fin-ranking"></div></section>');
+    const grupos=new Map();
+    for(const x of periodo){if(!grupos.has(x.categoria))grupos.set(x.categoria,[]);grupos.get(x.categoria).push(x)}
+    if(!grupos.size)cats.lastElementChild.append(el('<p class="av-fin-vazio">Nenhum pagamento neste período.</p>'));
+    const categorias=[...grupos].map(([nome,linhas])=>({nome,linhas,valor:aviaoCentavosLinhas(linhas)})).sort((a,b)=>b.valor-a.valor||a.nome.localeCompare(b.nome,'pt-BR'));
+    const maximo=Math.max(1,...categorias.map(c=>c.valor));
+    for(const c of categorias){
+      const btn=cartaoCustosAviao(c.nome,c.linhas,aviaoContarLinhas(c.linhas.length,'pagamento'));
+      btn.className='av-fin-categoria';btn.innerHTML='<span>'+esc(c.nome)+'</span><strong>'+brl(c.valor/100)+'</strong><i aria-hidden="true"><i></i></i>';
+      btn.querySelector('i i').style.width=(100*Math.max(0,c.valor)/maximo)+'%';cats.lastElementChild.append(btn);
+    }
+    analises.append(tempo,cats);painel.append(analises);
+  }
+  const extrato=el('<section class="av-fin-painel av-fin-extrato"><header><h3>Extrato de pagamentos</h3><span></span></header><div class="av-fin-lista"></div></section>');
+  extrato.querySelector('header span').textContent=aviaoContarLinhas(periodo.length,'pagamento');
+  const lista=extrato.querySelector('.av-fin-lista');
+  const porData=extratoOrdenadoAviao(periodo);
+  for(const x of porData.slice(0,5))lista.append(linhaExtratoAviao(x));
+  if(!periodo.length)lista.append(el('<p class="av-fin-vazio">Nenhum pagamento registrado neste período.</p>'));
+  if(periodo.length>5){
+    const todos=cartaoCustosAviao('Extrato de pagamentos',periodo,mes?rotulo(mes):ano||'Todo o histórico');
+    todos.className='btn ghost';todos.textContent='Ver os '+periodo.length+' pagamentos';extrato.append(todos);
+  }
+  painel.append(extrato);
   const aquisicao=(E.aviao.aportes||[]).map(x=>({...x,colecao:'aportes',categoria:'Aquisição da cota',descricao:x.forma||'Pagamento da cota',pagoEm:x.data,status:'Pago',minhaCota:x.valor}));
-  const total=el('<div class="av-pagos-grade"></div>');
-  total.append(cartaoCustosAviao('Aquisição da minha cota',aquisicao,'Ver aportes'),
+  const total=el('<details class="av-fin-acumulado" data-bid="av-desembolsado"><summary><span>Total desembolsado na aeronave</span><strong></strong></summary><p>Todo o histórico, independentemente do filtro de ano ou mês.</p><div class="av-pagos-grade"></div></details>');
+  total.querySelector('summary strong').textContent=brl((aviaoCentavosLinhas(aquisicao)+aviaoCentavosLinhas(pagos))/100);
+  total.lastElementChild.append(cartaoCustosAviao('Aquisição da minha cota',aquisicao,'Ver aportes'),
     cartaoCustosAviao('Gastos pagos',pagos,'Ver histórico de custos'),
     cartaoCustosAviao('Total desembolsado',[...aquisicao,...pagos],'Aquisição e custos pagos'));
-  painel.append(secaoPlanilhaAviao('av-desembolsado','Total desembolsado na aeronave','Todo o histórico, independentemente do filtro de ano.',total));
-  m.append(painel);
+  painel.append(total);m.append(painel);
 }
 function vincularViagemAviao(){
   const estadoLido=E;
@@ -3820,169 +4045,146 @@ function galeriaAviao(){
   const todo=el('<div></div>');todo.append(cx,recarregar);return todo;
 }
 function painelViagensAviao(m,viagens){
-  const hojeViagem=hoje();
-  const proximas=viagens.filter(v=>v.status!=='Cancelado'&&dataISOValida(v.ida)&&(v.volta||v.ida)>=hojeViagem);
-  const programadas=new Set(proximas);
-  const historico=viagens.filter(v=>!programadas.has(v));
-  const valorViagem=new Map(viagens.map(v=>[v,custoViagem(v)]));
-  const total=viagens.filter(v=>v.status!=='Cancelado')
-    .reduce((s,v)=>s+Math.round(valorViagem.get(v)*100),0)/100;
+  const hojeViagem=hoje(),fases=new Map(),valores=new Map();
+  for(const v of viagens){
+    const fase=faseViagem({...v,volta:v.volta||v.ida},hojeViagem);
+    fases.set(v,fase);
+    const lancamentos=viagemLinhasGastos(v);
+    valores.set(v,lancamentos.reduce((s,x)=>s+Math.round(x.valor*100),0));
+  }
   const painel=el('<section class="av-viagens-painel" data-bid="av-viagens"></section>');
-  const cabecalho=el('<header class="av-viagens-cab"><h2>Viagens neste avião</h2></header>');
-  const acoes=el('<div class="aviao-pontes"></div>');
-  acoes.append(acao('Vincular viagem existente',vincularViagemAviao,'ghost'),
-    acao('+ Nova viagem no avião',()=>novaViagemRotina(true)));
-  cabecalho.append(acoes);
-  painel.append(cabecalho);
+  const cab=el('<header class="av-viagens-cab"><div><h2>Viagens neste avião</h2></div><div class="aviao-pontes"></div></header>');
+  cab.querySelector('.aviao-pontes').append(acao('Vincular viagem existente',vincularViagemAviao,'ghost'),acao('+ Nova viagem no avião',()=>novaViagemRotina(true)));
+  painel.append(cab);m.append(painel);
   if(!viagens.length){
-    painel.append(el('<p class="vazio">Nenhuma viagem vinculada.</p>'));
-    m.append(painel);
+    painel.append(el('<div class="av-viagens-vazio"><h3>Nenhuma viagem vinculada</h3><p>Vincule uma viagem da sua agenda ou crie a primeira viagem neste avião.</p></div>'));
     return;
   }
-  const totais=el('<dl class="av-viagens-resumo"></dl>');
-  for(const [nome,valor] of [
-    ['Próximas viagens',String(proximas.length)],
-    ['Viagens vinculadas',String(viagens.length)],
-    ['Custos das viagens vinculadas',brl(total)]
-  ]){
-    totais.append(el('<div><dt>'+nome+'</dt><dd>'+valor+'</dd></div>'));
-  }
-  painel.append(totais);
-  function grupo(titulo,itens,ordem){
-    if(!itens.length)return;
-    const sec=el('<section class="av-viagens-grupo"><h3>'+titulo+'</h3></section>');
-    const lista=el('<ul class="av-viagens-lista"></ul>');
-    const ordenadas=itens.slice().sort((a,b)=>ordem*(a.ida||'').localeCompare(b.ida||''));
-    for(const v of ordenadas){
-      const nome=v.evento||v.cidade||'Viagem';
-      const periodo=dataISOValida(v.ida)?fmtDataAno(v.ida)+(dataISOValida(v.volta)&&v.volta!==v.ida?' a '+fmtDataAno(v.volta):''):'Data a definir';
-      const linha=el('<li class="aviao-viagem"><div class="av-viagem-identificacao"><h4></h4><small></small></div></li>');
-      linha.querySelector('h4').textContent=nome;
-      linha.querySelector('small').textContent=[periodo,v.cidade!==nome?v.cidade:''].filter(Boolean).join(' · ');
-      if(v.status){
-        const status=el('<span class="av-viagem-status"></span>');
-        status.textContent=v.status;
-        status.classList.toggle('av-viagem-cancelada',v.status==='Cancelado');
-        linha.querySelector('.av-viagem-identificacao').append(status);
-      }
-      const detalhes=el('<button type="button" class="viagem-valor-detalhar"><small>Ver gastos</small><strong></strong></button>');
-      detalhes.setAttribute('aria-label','Ver gastos de '+nome+' · '+brl(valorViagem.get(v)));
-      detalhes.querySelector('strong').textContent=brl(valorViagem.get(v));
-      detalhes.onclick=()=>modalGastosViagem(v);
-      const acoes=el('<div class="aviao-viagem-acoes"></div>');
-      if(v.status!=='Cancelado'){
-        const adicionar=acao('+ Gasto',()=>modalGastoViagemAviao(v));
-        adicionar.setAttribute('aria-label','Adicionar gasto · '+nome);
-        acoes.append(adicionar);
-      }
-      acoes.append(acao('Abrir viagem',()=>modalViagem(v),'ghost'));
-      linha.append(detalhes,acoes);
-      lista.append(linha);
+  const grupos=[['agenda','Agenda'],['historico','Histórico'],['todas','Todas']];
+  const naAgenda=v=>['proximas','andamento'].includes(fases.get(v));
+  if(!grupos.some(([k])=>k===filtro.aviaoViagensGrupo))filtro.aviaoViagensGrupo=viagens.some(naAgenda)?'agenda':viagens.some(v=>fases.get(v)==='historico')?'historico':'todas';
+  const controles=el('<div class="av-viagens-filtros"><div role="group" aria-label="Viagens por situação"></div><label>Ano <select></select></label></div>');
+  const anos=[...new Set(viagens.flatMap(v=>[v.ida,v.volta]).filter(dataISOValida).map(d=>d.slice(0,4)))].sort().reverse();
+  const select=controles.querySelector('select');
+  select.append(el('<option value="">Todos os anos</option>'));
+  for(const ano of anos)select.append(el('<option value="'+ano+'">'+ano+'</option>'));
+  if(!anos.includes(filtro.aviaoViagensAno))filtro.aviaoViagensAno='';
+  if(filtro.aviaoViagensAno)select.querySelector('[value="'+filtro.aviaoViagensAno+'"]').selected=true;
+  const botoes=grupos.map(([chave,rotulo])=>{
+    const b=acao(rotulo,()=>{filtro.aviaoViagensGrupo=chave;desenhar();},'ghost');
+    controles.firstElementChild.append(b);return b;
+  });
+  select.onchange=()=>{filtro.aviaoViagensAno=select.value;desenhar();};
+  const resumo=el('<div class="av-viagens-balanco" role="status"><span></span><span></span></div>');
+  const corpo=el('<div class="av-viagens-agenda"></div>');
+  painel.append(controles,resumo,corpo);
+  const titulos={andamento:'Em andamento',proximas:'Próximas viagens',historico:'Histórico de viagens',conferir:'Datas a conferir',canceladas:'Canceladas'};
+  function linhaViagem(v){
+    const nome=v.evento||v.cidade||'Viagem',temData=dataISOValida(v.ida);
+    const linha=el('<li class="aviao-viagem"><div class="av-viagem-data" aria-hidden="true"><b></b><span></span></div><div class="av-viagem-identificacao"><h4></h4><small></small></div><div class="aviao-viagem-acoes"></div></li>');
+    linha.querySelector('.av-viagem-data b').textContent=temData?v.ida.slice(8):'—';
+    linha.querySelector('.av-viagem-data span').textContent=temData?['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][Number(v.ida.slice(5,7))-1]:'';
+    const abrir=el('<button type="button" class="av-viagem-abrir"></button>');
+    abrir.textContent=nome;abrir.onclick=()=>modalViagem(v);
+    abrir.setAttribute('aria-label','Abrir viagem · '+nome);
+    linha.querySelector('h4').append(abrir);
+    const periodo=temData?fmtDataAno(v.ida)+(dataISOValida(v.volta)&&v.volta!==v.ida?' a '+fmtDataAno(v.volta):''):'Data da ida a definir';
+    linha.querySelector('.av-viagem-identificacao small').textContent=[v.cidade!==nome?v.cidade:'',periodo,v.status,+v.gastos>0?'Orçamento '+brl(v.gastos):''].filter(Boolean).join(' · ');
+    const detalhes=el('<button type="button" class="viagem-valor-detalhar"><small>Ver gastos</small><strong></strong></button>');
+    detalhes.setAttribute('aria-label','Ver gastos de '+nome+' · '+brl(valores.get(v)/100));
+    detalhes.querySelector('strong').textContent=brl(valores.get(v)/100);detalhes.onclick=()=>modalGastosViagem(v);
+    const acoes=linha.querySelector('.aviao-viagem-acoes');acoes.append(detalhes);
+    if(v.status!=='Cancelado'){
+      const adicionar=acao('+ Gasto',()=>modalGastoViagemAviao(v),'ghost');
+      adicionar.setAttribute('aria-label','Adicionar gasto · '+nome);acoes.append(adicionar);
     }
-    sec.append(lista);
-    painel.append(sec);
+    return linha;
   }
-  grupo('Próximas e em andamento',proximas,1);
-  grupo('Histórico',historico,-1);
-  m.append(painel);
+  function desenhar(){
+    const grupo=filtro.aviaoViagensGrupo,ano=filtro.aviaoViagensAno;
+    grupos.forEach(([chave],i)=>botoes[i].setAttribute('aria-pressed',String(chave===grupo)));
+    const lista=viagens.filter(v=>(!ano||viagemNoAno(v,ano))&&(grupo==='todas'||(grupo==='agenda'?naAgenda(v):fases.get(v)==='historico')));
+    resumo.firstElementChild.textContent=lista.length+(lista.length===1?' viagem':' viagens');
+    const ativas=lista.filter(v=>v.status!=='Cancelado');
+    resumo.lastElementChild.textContent=ativas.length?'Gastos lançados · '+brl(ativas.reduce((s,v)=>s+valores.get(v),0)/100):'';
+    corpo.replaceChildren();
+    for(const [fase,titulo] of Object.entries(titulos)){
+      const itens=lista.filter(v=>fases.get(v)===fase);
+      if(!itens.length)continue;
+      const sec=el('<section class="av-viagens-grupo"><h3></h3><ul class="av-viagens-lista"></ul></section>');
+      sec.querySelector('h3').textContent=titulo;
+      const ordem=['proximas','andamento'].includes(fase)?1:-1;
+      itens.sort((a,b)=>ordem*(a.ida||'').localeCompare(b.ida||'')).forEach(v=>sec.querySelector('ul').append(linhaViagem(v)));
+      corpo.append(sec);
+    }
+    if(!lista.length)corpo.append(el('<p class="av-viagens-vazio">Nenhuma viagem neste período e situação.</p>'));
+  }
+  desenhar();
 }
+const secoesDoAviao=[
+  ['visao','Visão geral','chart'],['gastos','Pagamentos','wallet'],['custos','Lançamentos','table'],
+  ['viagens','Viagens','globe'],['simular','Simular viagem','compass'],['sobre','Ficha e cota','file']
+];
 function abrirAbaAviao(id){
+  if(!secoesDoAviao.some(([chave])=>chave===id))return;
+  if(location.hash==='#aviao' && location.href && document.querySelector('[data-aviao-aba].on')?.dataset.aviaoAba!==id){
+    const url=new URL(location.href);
+    url.searchParams.set('aba',id);
+    history.pushState({...history.state,aviaoAba:id},'',url);
+    indiceTelaCentral=indiceHistoricoCentral();
+  }
   filtro.aviaoAba=id;
   tela();
   const aba=document.querySelector('[data-aviao-aba="'+id+'"]');
-  const foco=aba?.getClientRects().length?aba:document.querySelector('[aria-label="Seções do avião · celular"]');
-  foco?.focus({preventScroll:true});
+  aba?.focus({preventScroll:true});
+  if(aba?.getBoundingClientRect().bottom<0)aba.scrollIntoView({block:'start'});
+}
+function cabecalhoDoAviao(a){
+  const cab=el('<header class="av-modulo-cab"><div class="av-modulo-trilha"></div><div class="av-modulo-linha"><div class="av-modulo-identidade"><img src="./central-3d/aviao.webp" alt="" width="68" height="68"><div><h1></h1><p></p></div></div><div class="av-modulo-acoes"></div></div></header>');
+  const trilha=cab.firstElementChild;
+  const voltar=acao('← Universo Holding',()=>irTela('universo-holding'),'ghost');
+  voltar.setAttribute('aria-label','Universo Holding · Resumo do patrimônio');
+  const opcoes=el('<details class="av-modulo-opcoes"><summary>Opções</summary><div class="av-modulo-menu"></div></details>');
+  const arquivo=el('<input type="file" accept=".xlsx,.json" hidden>');
+  arquivo.onchange=()=>{const f=arquivo.files?.[0];if(f)importarAviao(f);arquivo.value=''};
+  const opMenu=opcoes.lastElementChild;
+  opMenu.append(acao('Importar arquivo',()=>arquivo.click(),'ghost'),acao('Colar do Excel',colarPlanilhaAviao,'ghost'),arquivo);
+  const holdingNav=holdingCabecalho('aviao').querySelector('.holding-destinos');
+  holdingNav.querySelector('[aria-current="page"]')?.remove();
+  opMenu.append(holdingNav);
+  opcoes.onkeydown=e=>{if(e.key==='Escape'){opcoes.open=false;opcoes.querySelector('summary').focus()}};
+  opcoes.addEventListener('focusout',e=>{if(e.relatedTarget&&!opcoes.contains(e.relatedTarget))opcoes.open=false});
+  trilha.append(voltar,opcoes);
+  cab.querySelector('h1').textContent=a.nome||'Avião';
+  const meta=cab.querySelector('.av-modulo-identidade p');
+  const participacao=a.participacao==null?'':'Cota de '+(a.participacao*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
+  for(const info of [a.matricula,a.base,a.titularidade,participacao].filter(Boolean)){
+    const texto=document.createElement('span');texto.textContent=info;meta.append(texto);
+  }
+  if(!meta.childElementCount)meta.remove();
+  const despesas=acao('Despesas em Gastos',()=>abrirDespesasDoAviao(),'ghost');
+  despesas.insertAdjacentHTML('afterbegin',LeonardoDesign.iconeLinha('wallet'));
+  cab.querySelector('.av-modulo-acoes').append(despesas,acao('+ Nova despesa',()=>modalRegistroAviao('despesas',null,'avulso')));
+  return cab;
 }
 function vAviao(m){
-  m.classList.add('aviao-layout');const a=E.aviao,t=totaisAviao(a);
-  const inp=el('<input type="file" accept=".xlsx,.json" hidden>');
-  inp.onchange=()=>{const f=inp.files?.[0];if(f)importarAviao(f);inp.value=''};
-  const marcaHolding=el('<div class="holding-area"></div>');
-  marcaHolding.append(holdingCabecalho('aviao'));m.append(marcaHolding);
+  m.classList.add('aviao-layout');const a=E.aviao;
   const viagem=(E.viagens||[]).filter(v=>v.aviaoId==='principal');
-  const identificacao=[a.matricula,a.base,a.titularidade].filter(Boolean).map(esc).join(' · ');
-  const participacao=a.participacao==null?'':(a.participacao*100).toLocaleString('pt-BR',{maximumFractionDigits:2})+'%';
-  const topo=el('<header class="aviao-cabecalho"><div>'+(a.nome?'<p>Avião</p>':'')+'<h1>'+esc(a.nome||'Avião')+'</h1>'+
-    (identificacao?'<p>'+identificacao+'</p>':'')+(participacao?'<p><b>'+participacao+'</b> de participação na aeronave</p>':'')+
-    '</div><div class="aviao-cab-acoes"></div></header>');
-  const ferramentas=el('<details class="aviao-opcoes"><summary>Importar dados</summary><div></div></details>');
-  ferramentas.lastElementChild.append(acao('Importar arquivo',()=>inp.click(),'ghost'),acao('Colar do Excel',colarPlanilhaAviao,'ghost'),inp);
-  topo.lastElementChild.append(ferramentas,acao('Despesas em Gastos',()=>abrirDespesasDoAviao(),'ghost'),
-    acao('+ Nova despesa',()=>modalRegistroAviao('despesas',null,'avulso')));
-  m.append(topo);
-  const abas=[['visao','Visão geral'],['sobre','Sobre o avião'],['simular','Simular viagem'],['gastos','Gastos'],['custos','Custos da aeronave'],['viagens','Viagens']];
   const abaPedida=filtro.aviaoAba || new URLSearchParams(location.search).get('aba');
-  const atualAba=abas.some(([id])=>id===abaPedida)?abaPedida:'visao';
-  const nav=el('<nav class="aviao-abas" aria-label="Seções do avião"></nav>');
-  for(const [id,rotulo] of abas){
-    const b=el('<button type="button">'+rotulo+'</button>');b.dataset.aviaoAba=id;
+  const atualAba=secoesDoAviao.some(([id])=>id===abaPedida)?abaPedida:'visao';
+  const nav=el('<nav class="av-modulo-nav" aria-label="Seções do avião"></nav>');
+  for(const [id,rotulo,icone] of secoesDoAviao){
+    const b=el('<button type="button">'+LeonardoDesign.iconeLinha(icone)+'<span>'+rotulo+'</span></button>');
+    b.dataset.aviaoAba=id;
     if(id===atualAba){b.classList.add('on');b.setAttribute('aria-current','page')}
     b.onclick=()=>abrirAbaAviao(id);
     nav.append(b);
   }
-  m.append(nav);
-  const historicoRemovidos=aviaoHistoricoRegistros();if(historicoRemovidos)m.appendChild(historicoRemovidos);
-  if(atualAba==='sobre'){
-    const ficha=el('<div class="aviao-ficha"></div>');
-    const dados=el('<div class="corpo"></div>');
-    dados.appendChild(campos(a,[
-      {k:'nome',t:'Nome / modelo'},{k:'matricula',t:'Matrícula'},
-      {k:'titularidade',t:'Titularidade'},{k:'base',t:'Base / hangar'},
-      {k:'uso',t:'Como você usa o avião',tipo:'textarea',full:true},
-      {k:'historia',t:'A história do avião',tipo:'textarea',full:true},
-    ]));
-    ficha.append(secaoPlanilhaAviao('av-sobre','Ficha da aeronave','',dados));
-    const administracao=el('<div class="corpo"></div>');
-    administracao.appendChild(campos(a,[
-      {k:'administradora',t:'Administradora do avião'},
-      {k:'responsavelAdmin',t:'Responsável / contato principal'},
-      {k:'telefoneAdmin',t:'Telefone / WhatsApp',tipo:'tel'},
-      {k:'emailAdmin',t:'E-mail da administração',tipo:'email'},
-      {k:'contatosAdmin',t:'Outros contatos e observações',tipo:'textarea',full:true},
-    ]));
-    ficha.append(secaoPlanilhaAviao('av-administracao','Administração e contatos','',administracao));
-    m.append(ficha);
-    const fotos=el('<div class="corpo"></div>');
-    fotos.appendChild(galeriaAviao());
-    fotos.appendChild(areaArquivos('aviao:principal','Adicionar fotos e documentos do avião'));
-    m.append(secaoPlanilhaAviao('av-fotos','Fotos e documentos','',fotos));
-    vParticipacaoAviao(m);
-    return;
-  }
-  if(atualAba==='visao'&&!a.matricula&&!a.nome){
-    m.append(el('<p class="aviao-vazio">Cadastre a aeronave em Sobre o avião ou importe a planilha.</p>'));
-  }
-  if(atualAba==='visao'){
-    const hojeISO=hoje(), mes=hojeISO.slice(0,7);
-    const custos=aviaoLinhasCustos(a);
-    const pagosNoMes=custos.filter(x=>x.status==='Pago'&&x.pagoEm?.startsWith(mes));
-    const pendencias=custos.filter(x=>x.status!=='Pago'&&x.status!=='Cancelado');
-    const mensalidades=pendencias.filter(x=>x.colecao==='mensalidades'&&dataISOValida(x.dataVencimento))
-      .sort((x,y)=>x.dataVencimento.localeCompare(y.dataVencimento));
-    const proxima=mensalidades[0];
-    const operacao=el('<section class="aviao-visao-secao"><h2>Custos e pagamentos</h2></section>');
-    const grade=el('<div class="av-pagos-grade av-pagos-destaque"></div>');
-    const referencia=new Date(mes+'-15T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
-    grade.append(cartaoCustosAviao('Pago neste mês',pagosNoMes,referencia),
-      cartaoCustosAviao('Custos em aberto',pendencias,'Ver lançamentos pendentes'));
-    if(proxima)grade.append(cartaoCustosAviao(proxima.dataVencimento<hojeISO?'Mensalidade pendente desde':'Próxima mensalidade',
-      [proxima],fmtDataAno(proxima.dataVencimento)));
-    operacao.append(grade);
-    const atalhos=el('<div class="aviao-atalhos"></div>');
-    atalhos.append(acao('Histórico de pagamentos',()=>abrirAbaAviao('gastos'),'ghost'),
-      acao('Custos da aeronave',()=>abrirAbaAviao('custos'),'ghost'),acao('Ver viagens ('+viagem.length+')',()=>abrirAbaAviao('viagens'),'ghost'));
-    operacao.append(atalhos);m.append(operacao);
-    const cota=el('<section class="aviao-visao-secao"><header><h2>Minha cota</h2></header></section>');
-    cota.querySelector('header').append(acao('Ajustar valores',modalValoresAviao,'ghost'));
-    const valores=el('<dl class="aviao-visao-valores"></dl>');
-    for(const [label,valor] of [['Pago na aquisição',t.aportado],['Valor atual estimado da cota',a.valorCotaAtual],['Minha mensalidade cadastrada',a.manutencaoMinha]]){
-      valores.append(el('<div><dt>'+esc(label)+'</dt><dd>'+(valor==null?'—':brl(valor))+'</dd></div>'));
-    }
-    cota.append(valores);
-    if(a.manutencaoTotalAtual!=null)cota.append(el('<p class="aviao-sheet-nota">Custo mensal total da aeronave: '+brl(a.manutencaoTotalAtual)+'. A sua mensalidade é o valor cadastrado.</p>'));
-    m.append(cota,quadroDesembolsadoAviao(a,true));
-    return;
-  }
+  m.append(cabecalhoDoAviao(a),nav);
+  const historicoRemovidos=aviaoHistoricoRegistros();
+  if(historicoRemovidos&&['sobre','custos'].includes(atualAba))m.appendChild(historicoRemovidos);
+  if(atualAba==='sobre'){painelFichaAviao(m);return}
+  if(atualAba==='visao'){painelPanoramaAviao(m,a,viagem);return}
   if(atualAba==='simular'){painelSimuladorAviao(m,a);return}
   if(atualAba==='gastos'){vDashboardAviao(m);return}
   if(atualAba==='custos'){vPlanilhaAviao(m);return}

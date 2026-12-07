@@ -19,6 +19,11 @@ function tarifaHoraAviao(tarifas) {
 function estimarVooAviao(tarifas, dados) {
   const hora = tarifaHoraAviao(tarifas);
   if (hora === null) return null;
+  return calcularTrechosAviao(hora, tarifas.pousoCentavos, tarifas.hangaragemCentavos, dados);
+}
+
+function calcularTrechosAviao(hora, faixaPouso, faixaHangar, dados) {
+  if (!Number.isSafeInteger(hora) || hora < 0) return null;
   const inteiros = [dados.hIda, dados.mIda, dados.hVolta, dados.mVolta, dados.pousos, dados.pernoites, dados.extras];
   if (!inteiros.every(n => Number.isSafeInteger(n) && n >= 0) || dados.mIda > 59 || dados.mVolta > 59) return null;
   if (![dados.unitPouso, dados.unitHangar].every(n => n === null || (Number.isSafeInteger(n) && n >= 0))) return null;
@@ -26,8 +31,8 @@ function estimarVooAviao(tarifas, dados) {
   if (!minutos || !Number.isSafeInteger(hora * minutos)) return null;
   const voo = Math.round(hora * minutos / 60);
   const porOcorrencia = (qtd, faixa, unitario) => faixa.map(n => qtd * (unitario ?? n));
-  const pousos = porOcorrencia(dados.pousos, tarifas.pousoCentavos, dados.unitPouso);
-  const hangar = porOcorrencia(dados.pernoites, tarifas.hangaragemCentavos, dados.unitHangar);
+  const pousos = porOcorrencia(dados.pousos, faixaPouso, dados.unitPouso);
+  const hangar = porOcorrencia(dados.pernoites, faixaHangar, dados.unitHangar);
   const total = pousos.map((p, i) => voo + p + hangar[i] + dados.extras);
   return total.every(Number.isSafeInteger) ? {minutos, voo, pousos, hangar, total} : null;
 }
@@ -40,27 +45,21 @@ function linhaSimulacaoAviao(dl, rotulo, valor) {
 function painelSimuladorAviao(container, cadastro) {
   const tarifas = cadastro.tarifasVoo;
   const hora = tarifaHoraAviao(tarifas);
-  if (hora === null) {
-    container.appendChild(el('<section class="aviao-simulador aviao-simulador-vazio"><header><h2>Simular viagem</h2><p>Cadastre as tarifas da aeronave para calcular o orçamento de voo.</p></header></section>'));
-    return;
-  }
+  const cotacaoManual = hora === null;
   const moeda = valor => brl(valor / 100);
   const faixa = valores => valores[0] === valores[1] ? moeda(valores[0]) : moeda(valores[0]) + ' a ' + moeda(valores[1]);
-  const painel = el('<section class="aviao-simulador" aria-label="Simulador financeiro de viagem"></section>');
-  const cabecalho = el('<header><h2>Simular viagem</h2><p>Estime o custo total da aeronave para esta rota.</p></header>');
-  const ref = el('<details class="aviao-sim-ref"><summary></summary><dl></dl><p></p></details>');
-  ref.querySelector('summary').textContent = moeda(hora) + ' por hora de voo · Ver composição';
-  const dl = ref.querySelector('dl');
-  parcelasHoraAviao.forEach(([k, rotulo]) => linhaSimulacaoAviao(dl, rotulo, moeda(tarifas.horaCentavos[k]) + '/h'));
-  linhaSimulacaoAviao(dl, 'Tarifa por pouso', faixa(tarifas.pousoCentavos));
-  linhaSimulacaoAviao(dl, 'Hangaragem por atendimento ou pernoite', faixa(tarifas.hangaragemCentavos));
-  ref.querySelector('p').textContent = tarifas.fonte ? 'Referência: ' + tarifas.fonte : 'Referência do cadastro da aeronave.';
+  const painel = el('<section class="aviao-simulador av-sim-rota" aria-label="Simulador financeiro de viagem"></section>');
+  const cabecalho = el('<header><h2>Simular viagem</h2><p>Calcule quanto custa voar esta rota, incluindo escalas e taxas.</p></header>');
   const form = el('<form class="aviao-sim-form" novalidate></form>');
   const campos = {};
   if (!filtro.aviaoSimulacao || filtro.aviaoSimulacao.matricula !== cadastro.matricula)
     filtro.aviaoSimulacao = {matricula: cadastro.matricula, pousos: '1', pernoites: '0'};
   const draft = filtro.aviaoSimulacao;
-  function grupo(titulo, itens) {
+  const rota = el('<fieldset class="av-sim-itinerario"><legend>Itinerário</legend><div class="aviao-sim-grade"><label>Origem<input name="origem" placeholder="Cidade ou sigla" maxlength="120"></label><label>Destino<input name="destino" placeholder="Cidade ou sigla" maxlength="120"></label></div></fieldset>');
+  form.append(rota);
+  const origem = rota.querySelector('[name="origem"]'), destino = rota.querySelector('[name="destino"]');
+  origem.value = draft.origem || ''; destino.value = draft.destino || '';
+  function grupo(titulo, itens, pai = form) {
     const fieldset = document.createElement('fieldset'), legend = document.createElement('legend');
     legend.textContent = titulo; fieldset.appendChild(legend);
     const grade = el('<div class="aviao-sim-grade"></div>');
@@ -69,38 +68,62 @@ function painelSimuladorAviao(container, cadastro) {
       label.textContent = rotulo; inp.type = 'number'; inp.name = nome; inp.min = '0';
       inp.step = monetario ? '0.01' : '1'; inp.inputMode = monetario ? 'decimal' : 'numeric';
       if (max !== undefined) inp.max = String(max);
-      inp.value = draft[nome] ?? ''; inp.placeholder = nome.startsWith('unit') ? 'Usar faixa' : '0';
+      inp.value = draft[nome] ?? '';
+      inp.placeholder = nome.startsWith('unit') ? (cotacaoManual ? 'Informe a tarifa' : 'Faixa do cadastro') : '0';
       campos[nome] = inp; label.appendChild(inp); grade.appendChild(label);
     });
-    fieldset.appendChild(grade); form.appendChild(fieldset);
+    fieldset.appendChild(grade); pai.appendChild(fieldset);
+    return fieldset;
   }
-  grupo('Tempo de voo', [
-    ['hIda','Horas de ida'], ['mIda','Minutos de ida', false, 59],
-    ['hVolta','Horas de volta'], ['mVolta','Minutos de volta', false, 59]
-  ]);
-  grupo('Cobranças da rota', [
-    ['pousos','Pousos cobrados'],
-    ['pernoites','Atendimentos ou pernoites cobrados']
-  ]);
-  grupo('Cotações e despesas extras', [
-    ['unitPouso','Por pouso (R$)', true],
-    ['unitHangar','Por atendimento ou pernoite (R$)', true],
-    ['extras','Outras despesas (R$)', true]
-  ]);
-  form.appendChild(el('<p class="aviao-muted">Inclua as escalas no tempo de voo. Se atendimento e pernoite estiverem na mesma tarifa, conte uma cobrança. Campos de cotação em branco usam as faixas do cadastro.</p>'));
-  const resultado = el('<section class="aviao-sim-total" aria-live="polite" aria-atomic="true"><h3>Total estimado da viagem</h3><strong></strong><dl></dl></section>');
+  const direcao = el('<div class="av-sim-direcao" role="group" aria-label="Trechos da viagem"><button type="button">Somente ida</button><button type="button">Ida e volta</button></div>');
+  const botoes = [...direcao.querySelectorAll('button')];
+  form.append(direcao);
+  grupo('Duração da ida', [['hIda','Horas de ida'], ['mIda','Minutos de ida',false,59]]);
+  const volta = grupo('Duração da volta', [['hVolta','Horas de volta'], ['mVolta','Minutos de volta',false,59]]);
+  const tarifasRota = el('<details class="av-sim-opcionais"><summary>Taxas e despesas extras</summary></details>');
+  form.append(tarifasRota);
+  if(cotacaoManual) {
+    tarifasRota.open = true;
+    grupo('Cotação para esta simulação', [['unitHora','Hora de voo (R$)',true]], tarifasRota);
+  }
+  grupo('Cobranças da rota', [['pousos','Pousos cobrados'], ['pernoites','Atendimentos ou pernoites']], tarifasRota);
+  grupo('Valores por ocorrência', [
+    ['unitPouso','Por pouso (R$)',true], ['unitHangar','Por atendimento ou pernoite (R$)',true],
+    ['extras','Outras despesas (R$)',true]
+  ], tarifasRota);
+  tarifasRota.append(el('<p class="aviao-muted">'+(cotacaoManual?'Use a cotação do operador. Informe zero se a cobrança for gratuita.':'Campos de cotação vazios usam as faixas do cadastro.')+'</p>'));
+  const resultado = el('<section class="aviao-sim-total" aria-live="polite" aria-atomic="true"><h3>Total estimado da aeronave</h3><strong></strong><p class="av-sim-rota-legenda"></p><dl></dl></section>');
   const total = resultado.querySelector('strong'), linhas = resultado.querySelector('dl');
+  function definirVolta(ativa) {
+    draft.comVolta = ativa;
+    volta.hidden = !ativa;
+    for (const [i,botao] of botoes.entries()) botao.setAttribute('aria-pressed',String(i === Number(ativa)));
+    atualizar();
+  }
+  botoes.forEach((botao, i) => { botao.onclick = () => definirVolta(i === 1); });
   function atualizar() {
     linhas.replaceChildren();
+    draft.origem = origem.value; draft.destino = destino.value;
+    const caption = resultado.querySelector('.av-sim-rota-legenda');
+    caption.textContent = [origem.value.trim(), destino.value.trim()].filter(Boolean).join(' → ');
+    resultado.classList.add('aguarda');
     const dados = {};
     for (const [nome, inp] of Object.entries(campos)) {
       draft[nome] = inp.value;
-      if (inp.validity && !inp.validity.valid) { total.textContent = 'Confira os valores e use minutos de 0 a 59.'; return; }
+      if (!draft.comVolta && (nome === 'hVolta' || nome === 'mVolta')) { dados[nome] = 0; continue; }
+      if (inp.validity && !inp.validity.valid) { total.textContent = 'Confira o campo “' + inp.parentNode.textContent + '”.'; return; }
       if (inp.step === '0.01') dados[nome] = inp.value === '' && nome.startsWith('unit') ? null : Math.round(Number(inp.value) * 100);
       else dados[nome] = Number(inp.value);
     }
-    const calc = estimarVooAviao(tarifas, dados);
-    if (!calc) { total.textContent = 'Informe a duração do voo para calcular.'; return; }
+    if (![dados.hIda,dados.mIda,dados.hVolta,dados.mVolta].some(n => n > 0)) {
+      total.textContent = 'Informe a duração do voo.'; return;
+    }
+    if (cotacaoManual && dados.unitHora === null) { total.textContent = 'Informe a cotação da hora de voo.'; return; }
+    if (cotacaoManual && dados.pousos > 0 && dados.unitPouso === null) { total.textContent = 'Informe a tarifa por pouso.'; return; }
+    if (cotacaoManual && dados.pernoites > 0 && dados.unitHangar === null) { total.textContent = 'Informe a tarifa de hangaragem.'; return; }
+    const calc = cotacaoManual ? calcularTrechosAviao(dados.unitHora,[0,0],[0,0],dados) : estimarVooAviao(tarifas, dados);
+    if (!calc) { total.textContent = 'Confira a duração e os valores da rota.'; return; }
+    resultado.classList.remove('aguarda');
     total.textContent = faixa(calc.total);
     const duracao = Math.floor(calc.minutos / 60) + 'h' + String(calc.minutos % 60).padStart(2,'0');
     linhaSimulacaoAviao(linhas, 'Voo · ' + duracao, moeda(calc.voo));
@@ -110,9 +133,19 @@ function painelSimuladorAviao(container, cadastro) {
   }
   form.addEventListener('input', atualizar);
   form.addEventListener('submit', e => {e.preventDefault(); atualizar();});
-  atualizar();
+  definirVolta(draft.comVolta ?? (Number(draft.hVolta || 0) + Number(draft.mVolta || 0) > 0));
   const quadro = el('<div class="aviao-sim-quadro"></div>');
-  quadro.append(resultado, ref);
+  quadro.append(resultado);
+  if (!cotacaoManual) {
+    const ref = el('<details class="aviao-sim-ref"><summary></summary><dl></dl><p></p></details>');
+    ref.querySelector('summary').textContent = moeda(hora) + ' por hora de voo · Ver composição';
+    const dl = ref.querySelector('dl');
+    parcelasHoraAviao.forEach(([k, rotulo]) => linhaSimulacaoAviao(dl, rotulo, moeda(tarifas.horaCentavos[k]) + '/h'));
+    linhaSimulacaoAviao(dl, 'Tarifa por pouso', faixa(tarifas.pousoCentavos));
+    linhaSimulacaoAviao(dl, 'Hangaragem por atendimento ou pernoite', faixa(tarifas.hangaragemCentavos));
+    ref.querySelector('p').textContent = tarifas.fonte ? 'Fonte: ' + tarifas.fonte : 'Tarifas do cadastro da aeronave.';
+    quadro.append(ref);
+  }
   painel.append(cabecalho, form, quadro);
   container.appendChild(painel);
 }

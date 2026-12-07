@@ -100,7 +100,7 @@ test('Agenda: somente mensalidades não pagas aparecem no vencimento próprio',(
 test('painel: seções de visão, custos, viagens e fotos são acessíveis',()=>{
   const {run,document}=setup();
   run("E.aviao.nome='Avião de teste';E.aviao.matricula='PS-ABC';E.aviao.participacao=.20;atual='aviao';vAviao(document.getElementById('main'))");
-  assert.match(document.getElementById('main').textContent,/participação na aeronave/);
+  assert.match(document.querySelector('.av-modulo-identidade').textContent,/Cota de 20%/);
   run("document.getElementById('main').replaceChildren();filtro.aviaoAba='sobre';vAviao(document.getElementById('main'))");
   assert.match(document.getElementById('main').textContent,/A história do avião/);
   assert.match(document.getElementById('main').textContent,/Adicionar fotos e documentos/);

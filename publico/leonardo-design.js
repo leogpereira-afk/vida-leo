@@ -96,6 +96,9 @@ const LeonardoDesign = (() => {
     }
     alternar.onclick=()=>{todas=!todas;pintar()};busca.oninput=pintar;pintar();return secao;
   }
+  function iconeLinha(nome){
+    return '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[nome]+'</svg>';
+  }
   function aplicar(id,pagina){
     const [accent,light,hero,icon]=areas[id]||areas.inicio;
     document.body.dataset.leoArea=id;
@@ -106,5 +109,5 @@ const LeonardoDesign = (() => {
     }
     if(pagina)pagina.dataset.leoArea=id;
   }
-  return {areas,imagens,descricoes,icone,atalhos,aplicar};
+  return {areas,imagens,descricoes,icone,iconeLinha,atalhos,aplicar};
 })();

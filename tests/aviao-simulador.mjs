@@ -89,3 +89,55 @@ test('simulação de venda recalcula e conserva o rascunho sem criar lançamento
   assert.equal(document.querySelector('.aviao-sim-venda input[name="precoVenda"]').value,'1.200,00');
   assert.equal(run('JSON.stringify(E)'),dados);
 });
+
+test('sem tarifa cadastrada exige os custos aplicáveis e simula sem criar uma despesa',()=>{
+  const {run,document}=setup();
+  run("filtro.aviaoAba='simular';vAviao(document.getElementById('main'))");
+  const antes=run('JSON.stringify(E)');
+  const painel=document.querySelector('.av-sim-rota'), resultado=painel.querySelector('.aviao-sim-total strong');
+  function digitar(campo,valor){
+    const input=painel.querySelector('[name="'+campo+'"]');
+    input.value=valor;input.dispatchEvent(new document.defaultView.Event('input',{bubbles:true}));
+  }
+  digitar('origem','Cidade A');digitar('destino','Cidade B');
+  digitar('hIda','2');
+  assert.match(resultado.textContent,/hora de voo/);
+  digitar('unitHora','50');
+  assert.match(resultado.textContent,/tarifa por pouso/);
+  digitar('unitPouso','10');
+  assert.match(resultado.textContent,/110,00/);
+  digitar('pernoites','1');
+  assert.match(resultado.textContent,/hangaragem/);
+  digitar('unitHangar','0');
+  const trecho=[...painel.querySelectorAll('.av-sim-direcao button')];
+  trecho[1].click();digitar('hVolta','1');
+  assert.match(resultado.textContent,/160,00/);
+  trecho[0].click();
+  assert.match(resultado.textContent,/110,00/);
+  assert.equal(painel.querySelector('.av-sim-rota-legenda').textContent,'Cidade A → Cidade B');
+  assert.equal(run('JSON.stringify(E)'),antes);
+});
+
+test('agenda do avião separa próximas, realizadas, sem data e canceladas e abre a ficha certa',()=>{
+  const {run,document}=setup();
+  run(`E.viagens=[
+    {id:'a',evento:'Futura',gastos:240,ida:'2090-06-21',volta:'2090-06-24',status:'Confirmado',aviaoId:'principal'},
+    {id:'b',evento:'Realizada',ida:'2000-12-31',volta:'2001-01-01',status:'Realizado',aviaoId:'principal'},
+    {id:'c',evento:'Sem previsão',status:'Em Planejamento',aviaoId:'principal'},
+    {id:'d',evento:'Desmarcada',ida:'2090-07-10',status:'Cancelado',aviaoId:'principal'}];
+    filtro.aviaoAba='viagens';vAviao(document.getElementById('main'));modalViagem=v=>globalThis.fichaAberta=v.id`);
+  const area=document.querySelector('.av-viagens-painel');
+  const nomes=()=>[...area.querySelectorAll('h4 button')].map(b=>b.textContent);
+  const mostrar=rotulo=>[...area.querySelectorAll('[role=group] button')].find(b=>b.textContent===rotulo).click();
+  assert.deepEqual(nomes(),['Futura']);
+  assert.match(area.querySelector('.av-viagens-balanco').textContent,/Gastos lançados.*0,00/);
+  assert.match(area.querySelector('.av-viagem-identificacao').textContent,/Orçamento.*240,00/);
+  mostrar('Histórico');
+  assert.deepEqual(nomes(),['Realizada']);
+  area.querySelector('h4 button').click();assert.equal(run('fichaAberta'),'b');
+  mostrar('Todas');
+  assert.equal(nomes().length,4);
+  assert.match(area.textContent,/Datas a conferir/);assert.match(area.textContent,/Canceladas/);
+  const ano=area.querySelector('select');ano.querySelector('[value="2001"]').selected=true;ano.onchange();
+  assert.deepEqual(nomes(),['Realizada']);
+});
