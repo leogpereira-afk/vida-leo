@@ -172,7 +172,7 @@
     }
     delete g.categoria;
     const extra = {};
-    for(const k of ['account','owner','sub','cycle','subscription','parts','ref','doc','key','installment']) {
+    for(const k of ['account','owner','sub','cycle','subscription','parts','ref','doc','key','installment','purchaseDate','purchaseDayMonth','statementMonth']) {
       if(r[k]!==undefined)extra[k]=r[k];
     }
     g.detalheGastos=extra;

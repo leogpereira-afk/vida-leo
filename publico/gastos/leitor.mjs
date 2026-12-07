@@ -187,16 +187,30 @@ async function lerPDF(bytes,tipo) {
   try {
     const doc=await task.promise;
     if(doc.numPages>MAX_PAGES) throw Error('Use um PDF de até 100 páginas.');
-    const linhas=[];
+    const linhas=[],paginasBTG=[];
+    let moduloBTG=null, capa=null;
     for(let n=1;n<=doc.numPages;n++) {
       const page=await doc.getPage(n);
       const {items}=await page.getTextContent();
       const pagina=organizarLinhas(items);
       if(!pagina.length) throw Error('PDF com página sem texto. Use um CSV ou OFX.');
+      if(n===1 && /btg pactual/i.test(pagina.join(' '))){
+        const leitor=await import('./btg-fatura.mjs?v=31ec093eaf2e');
+        if(leitor.faturaBTG(pagina)){
+          if(tipo!=='cartao')throw Error('Esta é uma fatura de cartão BTG. Selecione um cartão de crédito.');
+          moduloBTG=leitor;capa=pagina;
+        }
+      }
+      if(moduloBTG){
+        const centro=(page.view[0]+page.view[2])/2;
+        paginasBTG.push([organizarLinhas(items.filter(i=>i.str?.trim()&&i.transform[4]<centro)),
+          organizarLinhas(items.filter(i=>i.str?.trim()&&i.transform[4]>=centro))]);
+      }
       for(const l of pagina) linhas.push(l);
       if(linhas.length>60000) throw Error('PDF muito extenso. Use um CSV ou OFX.');
       page.cleanup();
     }
+    if(moduloBTG)return moduloBTG.lerFaturaBTG(capa,paginasBTG);
     const periodo=periodoPDF(linhas);
     const rows=[];
     for (const l of linhas) {
@@ -216,7 +230,7 @@ async function lerPDF(bytes,tipo) {
       const amount=m[4]?(m[4].toUpperCase()==='D'?1:-1)*Math.abs(valor):valor*(tipo==='banco'?-1:1);
       rows.push(movimento(dataPDF(m[1],periodo),m[2],amount));
     }
-    return rows;
+    return validar(rows);
   } catch (e) {
     if(e.name==='PasswordException') throw Error('PDF protegido. Exporte uma cópia desbloqueada ou use CSV/OFX.');
     throw e;
@@ -227,9 +241,14 @@ export async function lerArquivo(file,tipoConta) {
   if(!['cartao','banco'].includes(tipoConta)) throw Error('Selecione uma conta de banco ou cartão.');
   if(!file?.size || file.size>MAX_BYTES) throw Error('Selecione um arquivo de até 8 MB.');
   const ext=file.name.toLowerCase().split('.').at(-1);
-  if(!['csv','ofx','pdf'].includes(ext)) throw Error('Selecione CSV, OFX ou PDF com texto.');
+  if(!['csv','ofx','pdf','xls'].includes(ext)) throw Error('Selecione CSV, OFX, PDF com texto ou o XLS do BTG.');
   const bytes=new Uint8Array(await file.arrayBuffer());
-  if(ext==='pdf') return validar(await lerPDF(bytes,tipoConta));
+  if(ext==='xls'){
+    if(tipoConta!=='banco') throw Error('Selecione uma conta bancária para o extrato XLS do BTG.');
+    const {lerExtratoBTG}=await import('./btg-extrato.mjs?v=53d5f21504c7');
+    return lerExtratoBTG(bytes);
+  }
+  if(ext==='pdf') return lerPDF(bytes,tipoConta);
   const texto=decodificar(bytes);
   return validar(ext==='ofx'?lerOFX(texto):lerCSV(texto,tipoConta));
 }

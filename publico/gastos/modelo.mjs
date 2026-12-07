@@ -1,3 +1,4 @@
+import {sugerirCategoriaBtg} from './sugestoes-btg.mjs?v=98df593bedb6';
 export const PEND='A classificar';
 export const catalogo={
   'Alimentação':['Supermercado','Restaurante','Delivery','Café'],
@@ -211,7 +212,21 @@ export function sugestao(db, row) {
   const rule = (db.rules || []).find(x => x.key === desc && x.owner === row.owner && x.account === row.account);
   if (rule && db.cats?.[rule.cat]) return {cat:rule.cat,sub:rule.sub,cycle:rule.cycle,subscription:rule.subscription};
   const match = sugestoes.find(([regex,cat]) => regex.test(desc) && db.cats?.[cat]);
-  return match ? {cat:match[1],sub:match[2],cycle:match[3],subscription:match[4]} : {cat:PEND,sub:'',cycle:'Avulsa'};
+  if (match && row.kind==='compra')return {cat:match[1],sub:match[2],cycle:match[3],subscription:match[4]};
+  if (row.bankType && row.kind === 'compra' && row.bankCategory) {
+    const categoria = Object.keys(db.cats || {}).find(cat => norm(cat) === norm(row.bankCategory));
+    if (categoria && categoria !== PEND) return {cat:PEND, sub:'', cycle:'Avulsa',
+      proposta:{cat:categoria, confianca:'media', motivo:'Categoria informada no extrato do BTG. Confira a finalidade.'}};
+  }
+  if (row.statementMonth) {
+    const proposta = sugerirCategoriaBtg(row);
+    if (proposta && (proposta.cat === PEND || Object.hasOwn(db.cats || {}, proposta.cat))) {
+      const auto = proposta.confianca === 'alta';
+      return {cat:auto ? proposta.cat : PEND,sub:auto ? proposta.sub || '' : '',
+        cycle:proposta.cycle || 'Avulsa',subscription:proposta.subscription,proposta};
+    }
+  }
+  return {cat:PEND,sub:'',cycle:'Avulsa'};
 }
 
 export function preparar(db, doc, input) {
@@ -224,7 +239,11 @@ export function preparar(db, doc, input) {
   const fingerprint = row => JSON.stringify([dataISO(row.date),row.amount,norm(row.desc)]);
   const monthFingerprint = row => JSON.stringify([mes(row.date),row.amount,norm(row.desc)]);
   const naoVinculados = new Set(), naoVinculadosPorMes = new Set();
+  const faturasConferidasBtg = new Set();
   for (const existing of db.rows || []) {
+    if (existing.account==='fatura:conferida:btg' && existing.purchaseDate) {
+      faturasConferidasBtg.add(fingerprint({...existing,date:existing.purchaseDate}));
+    }
     if (sourceId(existing.account) !== account.id) {
       // A origem de muitos lançamentos antigos nunca foi informada. Ofereça
       // conferência, sem impedir que duas compras legítimas sejam importadas.
@@ -263,8 +282,9 @@ export function preparar(db, doc, input) {
     const sameRef = row.ref && priorRefs.some(v => dataISO(v.date) === row.date && v.amount === row.amount);
     const key = JSON.stringify(row.ref ? [account.id,'ref',row.ref,row.date,row.amount] : [account.id,'doc',doc.hash,fp,count]);
     const dup = Boolean(sameRef || keys.has(key));
-    const refsAtFingerprint = matches.get(fp);
-    const similar = !dup && Boolean(priorRefs.length || naoVinculados.has(fp) || naoVinculadosPorMes.has(monthFingerprint(row)) ||
+    const compraOriginal = row.purchaseDate ? fingerprint({...row,date:row.purchaseDate}) : fp;
+    const refsAtFingerprint = matches.get(fp) || matches.get(compraOriginal);
+    const similar = !dup && Boolean((row.statementMonth && faturasConferidasBtg.has(compraOriginal)) || priorRefs.length || naoVinculados.has(fp) || naoVinculados.has(compraOriginal) || naoVinculadosPorMes.has(monthFingerprint(row)) ||
       (refsAtFingerprint && (!row.ref || refsAtFingerprint.has('') || refsAtFingerprint.has(row.ref))));
     keys.add(key);
     // Identical lines without IDs may be separate purchases in this file.

@@ -1,5 +1,5 @@
-import {PEND,naturezas,money,pct,dataISO,mes,shift,ultimo,nomeMes,norm,soma,consumo,assinatura,parcelas,contas,conta,uuid,meses,mesesHistorico,coverage,filterRows,categorias,preparar,setContas,catalogo} from './modelo.mjs?v=31a7963f92aa';
-import {lerArquivo} from './leitor.mjs?v=b9ae85a93f3c';
+import {PEND,naturezas,money,pct,dataISO,mes,shift,ultimo,nomeMes,norm,soma,consumo,assinatura,parcelas,contas,conta,uuid,meses,mesesHistorico,coverage,filterRows,categorias,preparar,setContas,catalogo} from './modelo.mjs?v=0f87fe3882a1';
+import {lerArquivo} from './leitor.mjs?v=98d43b3184a8';
 const $=s=>document.querySelector(s);
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const opt=(v,t,selected)=>'<option value="'+e(v)+'" '+(v===selected?'selected':'')+'>'+e(t)+'</option>';
@@ -513,43 +513,152 @@ function novaFonte(depois){
 function importer(preferida){
  staged=[];
  const fontes=contas.filter(fonteImportavel);
- const selected=preferida||account;
- modal('Importar extrato ou fatura','<form id="upload">'+field('Conta ou cartão deste arquivo','<select id="source" required><option value="">Selecione a origem</option>'+fontes.map(a=>opt(a.id,a.name+' · '+dono(a.owner),selected)).join('')+'</select>')
+ const seletor=(id,escolhida)=>'<select id="'+id+'"><option value="">Selecione a origem</option>'+fontes.map(a=>opt(a.id,a.name+' · '+dono(a.owner),escolhida)).join('')+'</select>';
+ const arquivos='<input type="file" multiple accept=".csv,.ofx,.pdf,.xls"';
+ modal('Importar extrato ou fatura','<form id="upload">'
+   +field('Conta ou cartão deste arquivo',seletor('source',preferida||account))
    +button('Cadastrar conta ou cartão','addSource','','textbtn')
-   +'<div class="upload">'+field('Arquivos da mesma conta · CSV, OFX ou PDF com texto','<input id="files" type="file" multiple required accept=".csv,.ofx,.pdf">')+'</div>'
-   +'<small>A leitura acontece no seu aparelho. Confira os valores e as categorias antes de salvar os lançamentos na conta.</small><div class="actions"><button class="primary">Conferir arquivos</button></div></form>'+(parent.abrirFaturaConferidaDaConta?button('Importar CSV de faturas conferidas por obra','faturaConferida','','textbtn'):''));
+   +'<div class="upload">'+field('CSV, OFX, fatura PDF ou extrato XLS do BTG',arquivos+' id="files" required>')+'</div>'
+   +'<details class="second-source"><summary>Conferir junto com outra conta ou cartão</summary>'
+   +field('Origem do segundo arquivo',seletor('source2',''))+field('Arquivo da segunda origem',arquivos+' id="files2">')+'</details>'
+   +field('Mês do extrato XLS sem fatura','<input id="bank-month" type="month" value="'+e(m)+'">')
+   +'<small>Quando os dois arquivos BTG são enviados juntos, a fatura define o mês do extrato. A prévia abre antes da gravação.</small>'
+   +'<div class="actions"><button class="primary">Conferir arquivos</button></div></form>'
+   +(parent.abrirFaturaConferidaDaConta?button('Importar CSV de faturas conferidas por obra','faturaConferida','','textbtn'):''));
  $('#upload').onsubmit=async ev=>{
    ev.preventDefault();
-   const form=ev.target,files=[...$('#files').files],acc=$('#source').value;
-   if(!files.length||!fontes.some(a=>a.id===acc))return note('Escolha a conta e pelo menos um arquivo.');
+   const form=ev.target;
+   const items=[];
+   for(const n of ['','2']){
+     const files=[...$('#files'+n).files],acc=$('#source'+n).value;
+     if(n==='2'&&!files.length&&!acc)continue;
+     if(!files.length||!fontes.some(a=>a.id===acc))return note('Selecione a origem e o arquivo de cada grupo.');
+     if(n==='2'&&acc===$('#source').value)return note('Escolha origens diferentes para os dois grupos.');
+     items.push(...files.map(file=>({file,account:acc})));
+   }
    const submit=form.querySelector('button.primary');submit.disabled=true;submit.textContent='Lendo arquivos…';
-   try{await readFiles(files.map(file=>({file,account:acc})),form)}
-   finally{submit.disabled=false;submit.textContent='Conferir arquivos'}
+   try{await readFiles(items,form,$('#bank-month').value)}finally{submit.disabled=false;submit.textContent='Conferir arquivos'}
  };
 }
-async function readFiles(items,form){if(items.length>20)return note('Selecione até 20 arquivos por lote.');
- const temp={...db,rows:[...db.rows]};staged=[];const errors=[];
- for(const {file,account:acc} of items){try{
- const result=await lerArquivo(file,conta(acc).type);
- const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
- const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
- const dates=result.rows.map(r=>r.date).sort();
- const doc={id:uuid(),name:file.name,account:acc,hash,from:dates[0],to:dates.at(-1)};
- const lines=preparar(temp,doc,result.rows);for(const r of lines){r.include=!r.dup&&!r.similar;if(r.ref&&!r.dup&&temp.rows.some(v=>v.key===r.key)){r.dup=true;r.include=false}if(r.include)temp.rows.push(r)}
- staged.push({doc,lines});
- }catch(ex){errors.push(file.name+' · '+ex.message)}}
- if(!form.isConnected||!$('#modal').open)return;
- if(!staged.length){modal('Arquivos para revisar','<p>'+errors.map(e).join('<br>')+'</p>'+button('Escolher arquivos','import'));return}review(errors);
+async function readFiles(items,form,bankMonth){
+ if(items.length>20)return note('Selecione até 20 arquivos por lote.');
+ const sources=[];
+ try{
+   for(const {file,account} of items){
+     let result;
+     try{result=await lerArquivo(file,conta(account).type)}
+     catch(err){throw Error(file.name+' · '+err.message)}
+     if(!form.isConnected||!$('#modal').open)return;
+     const bytes=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+     const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
+     sources.push({account,name:file.name,hash,...result});
+   }
+   const months=new Set(sources.filter(s=>s.statement?.type==='btg-card').map(s=>s.statement.month));
+   const temp={...db,rows:[...db.rows]};
+   const next=[];
+   for(const source of sources){
+     const {statement}=source;
+     let rows=source.rows,hash=source.hash,periodo='';
+     if(statement?.type==='btg-bank'){
+       if(months.size>1)throw Error('Confira um mês de fatura por vez ao combinar com o extrato.');
+       periodo=months.size?[...months][0]:bankMonth;
+       if(!periodo)throw Error('Escolha o mês que deseja conferir no extrato XLS.');
+       rows=rows.filter(row=>mes(row.date)===periodo);
+       if(!rows.length)throw Error('O extrato não traz movimentos em '+nomeMes(periodo)+'. Confira o mês e o arquivo.');
+       hash+=':'+periodo;
+     }
+     const dates=rows.map(r=>r.date).sort();
+     const doc={id:uuid(),name:source.name,account:source.account,hash,from:dates[0],to:dates.at(-1)};
+     const lines=preparar(temp,doc,rows);
+     for(const r of lines){
+       r.include=!r.dup&&!r.similar;
+       if(r.include)temp.rows.push(r);
+     }
+     next.push({doc,lines,statement,periodo});
+   }
+   if(!form.isConnected||!$('#modal').open)return;
+   staged=next;
+   review();
+ }catch(err){
+   if(form.isConnected&&$('#modal').open)note(err.message);
+ }
 }
-function review(errors){const flat=staged.flatMap(s=>s.lines);const dup=flat.filter(r=>r.dup).length,sim=flat.filter(r=>r.similar).length;
- modal('Conferir importação','<div class="notice">'+flat.length+' movimentos lidos · '+dup+' já importados · '+sim+' possíveis duplicados</div>'+errors.map(x=>'<p>'+e(x)+'</p>').join('')+'<form id="commit">'+staged.map(({doc,lines},si)=>'<section><strong>'+e(doc.name)+'</strong> · '+e(conta(doc.account).name)+'<div class="scroll"><table class="list"><thead><tr><th>Incluir</th><th>Descrição / categoria</th><th>Natureza</th><th class="num">Valor</th></tr></thead><tbody>'+lines.map((r,ri)=>'<tr><td><input aria-label="Incluir '+e(r.desc)+'" type="checkbox" data-inc="'+si+'-'+ri+'" '+(r.include?'checked ':'')+(r.dup?'disabled':'')+'></td><td>'+e(r.desc)+'<span class="sub">'+e(r.date)+' · '+(r.dup?'Já importado':r.similar?'Possível duplicado':'')+'</span><select aria-label="Categoria da importação" data-categ="'+si+'-'+ri+'">'+cats(r.cat)+'</select></td><td><select aria-label="Natureza da importação" data-kind="'+si+'-'+ri+'">'+Object.entries(naturezas).map(([v,t])=>opt(v,t,r.kind)).join('')+'</select></td><td class="num">'+money(r.amount)+'</td></tr>').join('')+'</tbody></table></div><details><summary>Informar período completo do documento</summary><p class="muted">Confirme o intervalo coberto por este extrato ou fatura para incluí-lo nas médias.</p><div class="flex"><input aria-label="Data inicial" type="date" id="from'+si+'" value="'+e(doc.from)+'"><input aria-label="Data final" type="date" id="to'+si+'" value="'+e(doc.to)+'"><label class="pick"><input id="confirm'+si+'" type="checkbox">Confirmo a cobertura</label></div></details></section>').join('')+'<div class="actions">'+button('Cancelar','close')+'<button class="primary">Confirmar importação</button></div></form>');
+function resumoDocumentos(){
+ const blocks=[];
+ for(const {statement:s,periodo,lines,doc} of staged){
+   if(s?.type==='btg-card'){
+     blocks.push('<p><b>Fatura de '+e(nomeMes(s.month))+'</b> · '+money(s.purchases)+' em compras e '+money(Math.abs(s.credits))+' em créditos. Total do documento: <strong>'+money(s.total)+'</strong>.</p>');
+     const candidatos=staged.filter(x=>x.statement?.type==='btg-bank'&&conta(x.doc.account).owner===conta(doc.account).owner).flatMap(x=>x.lines).filter(r=>r.kind==='fatura'&&r.amount===s.total);
+     const exatos=candidatos.filter(r=>r.date===s.dueDate);
+     if(staged.some(x=>x.statement?.type==='btg-bank'&&conta(x.doc.account).owner===conta(doc.account).owner)){
+       const aviso=exatos.length===1?'Um pagamento no extrato corresponde ao valor e ao vencimento da fatura em '+diaDoRegistro(exatos[0])+'. Ele fica fora do consumo.'
+         :candidatos.length?'Há pagamentos com o mesmo valor. Confira as datas antes de confirmar.':'O extrato selecionado não mostra um pagamento de fatura nesse valor.';
+       blocks.push('<p>'+e(aviso)+'</p>');
+     }
+   }
+   if(s?.type==='btg-bank'){
+     const saldo=s.months?.[periodo];
+     blocks.push('<p><b>Extrato de '+e(nomeMes(periodo))+'</b> · '+lines.length+' movimentos. Entradas '+money(soma(lines.filter(r=>r.amount<0),r=>-r.amount))+' · Saídas '+money(soma(lines.filter(r=>r.amount>0),r=>r.amount))+'.</p>');
+     if(saldo && Number.isSafeInteger(saldo.difference))blocks.push('<p>Saldo calculado '+money(saldo.calculatedBalance)+' · Saldo no extrato '+money(saldo.closingBalance)+' · Diferença <strong>'+money(saldo.difference)+'</strong>.</p>');
+     else blocks.push('<p>Saldo inicial ou final indisponível para conciliar este mês.</p>');
+   }
+ }
+ return blocks.join('');
+}
+function saldoDaSelecao(){
+ const catsMap=new Map();
+ let compras=0,estornos=0,faturas=0,quantidade=0;
+ for(const {lines} of staged){
+   for(const r of lines){
+     if(!r.include)continue;
+     quantidade++;
+     if(r.kind==='fatura')faturas+=r.amount;
+     if(!consumo(r))continue;
+     if(r.kind==='estorno')estornos+=r.amount;else compras+=r.amount;
+     catsMap.set(r.cat,(catsMap.get(r.cat)||0)+r.amount);
+   }
+ }
+ const ranks=[...catsMap].sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
+ return '<p><strong>'+quantidade+' selecionados</strong> · Compras '+money(compras)+' · Estornos '+money(estornos)+' · Consumo líquido '+money(compras+estornos)+' · Pagamentos de fatura fora do consumo '+money(faturas)+'.</p>'
+ +'<details><summary>Categorias da seleção</summary><dl class="import-categories">'+ranks.map(([cat,valor])=>'<div><dt>'+e(cat)+'</dt><dd>'+money(valor)+'</dd></div>').join('')+'</dl></details>';
+}
+function linhaDeRevisao(r,key){
+ const prop=r.proposta;
+ const sugestao=prop ? '<small class="sub">'+(prop.cat!==PEND?'Sugestão: '+e(prop.cat)+' · ':'')+e(prop.motivo||'')+(prop.alternativas?.length?' Opções: '+e(prop.alternativas.join(' / '))+'.':'')+(prop.pergunta?' '+e(prop.pergunta):'')+'</small>' : '';
+ const original=r.purchaseDate?diaDoRegistro({date:r.purchaseDate}):r.purchaseDayMonth;
+ const datas=r.statementMonth?(original?'Compra '+e(original)+' · ':'')+'Competência '+e(nomeMes(r.statementMonth)):e(diaDoRegistro(r));
+ const info=[r.installment?'Parcela '+e(r.installment):'',r.dup?'Já importado':r.similar?'Possível duplicado':''].filter(Boolean).join(' · ');
+ return '<tr><td><input aria-label="Incluir '+e(r.desc)+'" type="checkbox" data-inc="'+key+'" '+(r.include?'checked ':'')+(r.dup?'disabled':'')+'></td><td>'+e(r.desc)
+   +'<span class="sub">'+datas+(info?' · '+info:'')+'</span>'+sugestao+'<select aria-label="Categoria da importação" data-categ="'+key+'">'+cats(r.cat)+'</select></td>'
+   +'<td><select aria-label="Natureza da importação" data-kind="'+key+'">'+Object.entries(naturezas).map(([v,t])=>opt(v,t,r.kind)).join('')+'</select></td><td class="num">'+money(r.amount)+'</td></tr>';
+}
+function review(){
+ const flat=staged.flatMap(s=>s.lines);
+ const docView=({doc,lines},si)=>'<section><h3>'+e(doc.name)+'</h3><small>'+e(conta(doc.account).name)+'</small><div class="scroll"><table class="list"><thead><tr><th>Incluir</th><th>Descrição / categoria</th><th>Natureza</th><th class="num">Valor</th></tr></thead><tbody>'+lines.map((r,ri)=>linhaDeRevisao(r,si+'-'+ri)).join('')+'</tbody></table></div>'
+   +'<details><summary>Informar período completo do documento</summary><p class="muted">Confira o intervalo coberto antes de incluí-lo nas médias.</p><div class="flex"><input aria-label="Data inicial" type="date" id="from'+si+'" value="'+e(doc.from)+'"><input aria-label="Data final" type="date" id="to'+si+'" value="'+e(doc.to)+'"><label class="pick"><input id="confirm'+si+'" type="checkbox">Confirmo a cobertura</label></div></details></section>';
+ modal('Conferir importação','<div class="notice">'+flat.length+' movimentos lidos · '+flat.filter(r=>r.dup).length+' já importados · '+flat.filter(r=>r.similar).length+' possíveis duplicados</div>'
+   +resumoDocumentos()+'<form id="commit"><div id="review-totals" aria-live="polite">'+saldoDaSelecao()+'</div>'+staged.map(docView).join('')+'<div class="actions">'+button('Cancelar','close')+'<button class="primary">Confirmar importação</button></div></form>');
+ $('#commit').onchange=ev=>{
+   const t=ev.target,key=t.dataset.inc||t.dataset.categ||t.dataset.kind;
+   if(!key)return;
+   const [si,ri]=key.split('-').map(Number),r=staged[si].lines[ri];
+   if(t.dataset.inc)r.include=t.checked&&!r.dup;
+   if(t.dataset.kind)r.kind=t.value;
+   if(t.dataset.categ){r.cat=t.value;r.sub=r.cat===r.proposta?.cat?r.proposta.sub||'':''}
+   const aberto=$('#review-totals details')?.open;
+   $('#review-totals').innerHTML=saldoDaSelecao();
+   if(aberto)$('#review-totals details').open=true;
+ };
  $('#commit').onsubmit=ev=>{ev.preventDefault();const accepted=[],documents=[];for(const [si,{doc,lines}] of staged.entries()){
  const from=$('#from'+si).value,to=$('#to'+si).value,confirmed=$('#confirm'+si).checked;
  if(confirmed&&(!from||!to||from>to||from>doc.from||to<doc.to||to>now))return note('Confira o intervalo e as datas das compras.');
- const included=[];for(const [ri,r] of lines.entries()){const key=si+'-'+ri;if(!$('[data-inc="'+key+'"]').checked||r.dup)continue;
- const kind=$('[data-kind="'+key+'"]').value,cat=$('[data-categ="'+key+'"]').value;
- if(kind==='compra'&&r.amount<0||kind==='estorno'&&r.amount>0)return note('Confira o sinal do lançamento e sua natureza.');
- included.push({...r,kind,cat,sub:cat===r.cat?r.sub:'',doc:doc.id});}
+ const included=[];
+ for(const r of lines){
+   if(!r.include||r.dup)continue;
+   if(r.kind==='compra'&&r.amount<0||r.kind==='estorno'&&r.amount>0)return note('Confira o sinal do lançamento e sua natureza.');
+   const {proposta,bankCategory,bankType,bankTime,...row}=r;
+   included.push({...row,doc:doc.id});
+ }
  const existing=[...db.docs,...documents].find(v=>v.account===doc.account&&v.hash===doc.hash);
  if(existing)included.forEach(r=>r.doc=existing.id);
  if(included.length||confirmed)documents.push({...doc,id:existing?.id||doc.id,from:confirmed?from:doc.from,to:confirmed?to:doc.to,confirmed});
