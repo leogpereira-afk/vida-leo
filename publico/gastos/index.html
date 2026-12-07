@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f6f6fa">
+  <title>Gastos · Central do Léo</title>
+  <link rel="stylesheet" href="./estilo.css?v=ba2152f617a9">
+</head>
+<body>
+  <main>
+    <div class="intro">
+      <h1>Gastos</h1>
+      <nav id="tabs" aria-label="Seções de Gastos"></nav>
+      <div class="actions">
+        <button data-a="novo" aria-label="Novo gasto">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          <span class="wide-label">Novo gasto</span><span class="short-label">Novo</span>
+        </button>
+        <button data-a="import" class="primary" aria-label="Importar extrato ou fatura">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          <span class="wide-label">Importar extrato ou fatura</span><span class="short-label">Importar</span>
+        </button>
+      </div>
+    </div>
+    <section id="controls" aria-label="Filtros"></section>
+    <div class="actions account-tools"><span id="sync-status" role="status"></span><button type="button" data-a="refresh">Sincronizar</button><button type="button" data-a="legacy">Cadastros e exportações</button></div>
+    <div id="page" aria-live="polite">Carregando os gastos da conta…</div>
+  </main>
+  <dialog id="modal" aria-label="Detalhes de Gastos"><div id="form"></div></dialog>
+  <div id="msg" role="status"></div>
+  <script type="module" src="./app.mjs?v=0a6bb1ef7903"></script>
+</body>
+</html>

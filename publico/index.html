@@ -800,6 +800,7 @@ tr:hover .lixo{opacity:1}
 <script src="./rendimentos-dashboards.js?v=584e2abab5d7"></script>
 <script src="./rendimentos-avancado.js?v=e0f0c51cc606"></script>
 <script src="./gastos-modelo.js?v=140c20dfd008"></script>
+<script src="./gastos-conta.js?v=195a93e1b589"></script>
 <script src="./gastos-painel.js?v=388d2e5df87f"></script>
 <script src="./saude-modelo.js?v=f4466fcfb8e5"></script>
 <script src="./saude-documentos.js?v=0607d7cf9d4a"></script>
@@ -2533,6 +2534,7 @@ function abaDoBlocoFinanceiro(id,secao){
   return 'resumo';
 }
 function organizarFinanceiro(pagina,secao,alvo){
+  if(pagina.querySelector('[data-gastos-app]'))return;
   if(pagina.classList.contains('ra-app'))return;
   pagina.classList.add('financeiro');
   const opcoes=secao==='rendimentos'
@@ -2674,6 +2676,11 @@ function organizarPainelCompacto(pagina,secao){
 }
 
 function tela(opcoes={}){
+  const quadroGastos=atual==='gastos'&&document.querySelector('#main [data-gastos-app]');
+  if(quadroGastos&&!_alvoBloco&&!gastosCadastros&&temSessao()){
+    quadroGastos.contentWindow?.atualizarGastosDaCentral?.();
+    return false;
+  }
   if(atual==='fortemais'&&opcoes.baseRemota!==true&&!fmPodeNavegar())return false;
   const edicaoHolding=rotaDaHolding(atual)&&document.querySelector('#main .holding-area .holding-dialog[open],#main .holding-area [data-holding-rascunho],#main .holding-area [aria-busy="true"],#main .holding-dialog[open]');
   if(edicaoHolding){
@@ -2689,7 +2696,10 @@ function tela(opcoes={}){
   if(typeof LeonardoDesign!=='undefined')LeonardoDesign.aplicar(atual,pagina);
   const alvo=_alvoBloco;_alvoBloco=null;
   if(atual==='rendimentos'&&typeof RendimentosUI!=='undefined')RendimentosUI.destino(alvo);
-  if(atual==='gastos'&&typeof GastosUI!=='undefined')GastosUI.destino(alvo);
+  if(atual==='gastos'&&typeof GastosUI!=='undefined'){
+    if(alvo)gastosCadastros=true;
+    GastosUI.destino(alvo);
+  }
   const mod=MODS.find(x=>x.id===atual&&!x.url);document.title=mod.nome+' · Central do Léo';
   const finalizar=()=>{if(!pagina.isConnected)return;if(['gastos','rendimentos'].includes(atual))organizarFinanceiro(pagina,atual,alvo);else if(atual==='saude')organizarSaude(pagina,alvo);else if(atual==='agenda')organizarAgenda(pagina,alvo);else if(atual==='caixavgv')organizarCaixaVGV(pagina,alvo);else if(atual==='config')organizarConfig(pagina,alvo);else if(atual==='demandas')organizarDemandasTopo(pagina);else indiceDaTela(pagina);prepararTabelas(pagina);if(typeof docIntegrarTela==='function')docIntegrarTela(pagina,atual);organizarPainelCompacto(pagina,atual);if(typeof prepararCentralMobile==='function')prepararCentralMobile(pagina);if(alvo)rolaAlvo(pagina,alvo)};
   const falhou=()=>{if(pagina.isConnected)pagina.appendChild(el('<p class="aviso" role="alert">Não foi possível concluir o carregamento. Abra esta seção novamente.</p>'))};
@@ -2739,6 +2749,7 @@ function manterEnderecoHolding(){
   }
 }
 function irTela(id){
+  if(id==='gastos')gastosCadastros=!!_alvoBloco;
   if(atual==='fortemais'&&!fmPodeNavegar())return;
   if(id==='guia'&&_alvoBloco==='gu-bancos'){id='bancos';_alvoBloco=null}
   if(id==='guia'&&_alvoBloco==='gu-empresas'){id='empresas';_alvoBloco=null}
@@ -13519,7 +13530,23 @@ function financeiroRepetirGastos(itens,mes){
     const escolhidos=new Set(),lista=el('<div class="ff-repeat-list"></div>'),status=el('<p class="ff-note" role="status" aria-live="polite"></p>'),btn=el('<button class="btn" type="button">Adicionar selecionados</button>');
     const atualizar=()=>{const vis=itens.filter(x=>escolhidos.has(x.id));status.textContent=vis.length+' selecionados · '+brl(vis.reduce((a,x)=>a+(+x.valor||0),0));btn.disabled=!vis.length};
     itens.forEach(g=>{const l=el(`<label class="ff-repeat-row"><input type="checkbox"><span>${esc(g.oque||'Sem descrição')}<small>${esc(g.classe||'Sem categoria')}</small></span><b>${brl(+g.valor||0)}</b></label>`);l.querySelector('input').onchange=ev=>{ev.target.checked?escolhidos.add(g.id):escolhidos.delete(g.id);atualizar()};lista.appendChild(l)});
-    btn.onclick=()=>{if(btn.disabled)return;btn.disabled=true;itens.filter(g=>escolhidos.has(g.id)).forEach(g=>E.gastos.push({...g,id:uid(),mes,data:'',vencimento:'',pagoEm:'',situacao:'Não informado',origemRef:''}));salvar();fechar()};c.append(lista,status,btn);atualizar();
+    btn.onclick=()=>{
+      if(btn.disabled)return;
+      btn.disabled=true;
+      for(const g of itens.filter(g=>escolhidos.has(g.id))){
+        const novo={...g,id:uid(),mes,data:'',vencimento:'',pagoEm:'',situacao:'Não informado',origemRef:''};
+        if(g.detalheGastos){
+          novo.detalheGastos=Object.fromEntries(['account','owner','sub','cycle','subscription','parts'].filter(k=>k in g.detalheGastos).map(k=>[k,structuredClone(g.detalheGastos[k])]));
+        }
+        if(g.idImportacaoFatura||g.importacaoFatura||/ID de conferência:/i.test(g.obs||'')){
+          delete novo.idImportacaoFatura;
+          delete novo.importacaoFatura;
+          novo.obs=(novo.obs||'').replace(/(?:\s*·\s*)?ID de conferência:\s*[a-f0-9]{16}\b/gi,'').trim();
+        }
+        E.gastos.push(novo);
+      }
+      salvar();fechar();
+    };c.append(lista,status,btn);atualizar();
   });
 }
 function financeiroFiltroTabela(bloco,lista,campos,valor){
@@ -13532,7 +13559,50 @@ function financeiroFiltroTabela(bloco,lista,campos,valor){
     bloco.querySelectorAll('[data-ff-gasto]').forEach(el=>el.hidden=!vis.some(x=>x.id===el.dataset.ffGasto));};inp.oninput=pintar;alvo.prepend(filtros);pintar();
 }
 
-function vGastos(m){GastosUI.render(m,vGastosBase)}
+let gastosCadastros=false;
+function abrirFaturaConferidaDaConta(){
+  if(atual==='gastos'&&naNuvem())GastosImportacao.abrir(()=>tela({baseRemota:true}));
+}
+async function sincronizarGastosDaConta(){
+  if(atual!=='gastos'||!naNuvem())throw Error('Entre na conta para sincronizar.');
+  await puxarNuvem();
+  return document.getElementById('stSync')?.textContent.replace(/^☁\s*/,'')||'Consulte o estado da sincronização no menu da Central.';
+}
+function abrirGastosCadastros(classico){
+  gastosCadastros=classico;
+  tela();
+}
+function vGastos(m){
+  if(typeof GastosConta==='undefined'||!naNuvem()){
+    GastosUI.render(m,vGastosBase);return;
+  }
+  if(gastosCadastros){
+    GastosUI.render(m,vGastosBase);
+    m.prepend(acao('‹ Voltar para Gastos',()=>abrirGastosCadastros(false),'ghost'));
+    return;
+  }
+  if(!window.CentralGastos){
+    window.CentralGastos=GastosConta.criar({
+      estado:()=>E, autorizado:()=>naNuvem()&&atual==='gastos',
+      bancos:()=>bancosReunidos(E.bancos||[],bancosFonte.contas),
+      confirmarBase:async()=>{
+        if(!_tabBase&&!await conferirBaseInicial())throw Error('Reabra a Central para confirmar os dados da sua conta.');
+        await bancosCarregar();
+      },
+      persistir:async()=>{
+        try{salvar()}catch(erro){erro.gravacaoLocalFalhou=true;throw erro}
+        if(!await enviarNuvem())throw Error('Alteração pendente de sincronização. Confira o estado da conta antes de repetir.');
+      },
+      vinculado:g=>gastoVinculado(g)
+    });
+  }
+  const quadro=document.createElement('iframe');
+  quadro.title='Gastos · lançamentos e dashboards';
+  quadro.dataset.gastosApp='';
+  quadro.src='./gastos/index.html?v=4cf7771d924c';
+  quadro.style.cssText='display:block;width:100%;height:calc(100dvh - 70px);min-height:450px;border:0;background:transparent;';
+  m.appendChild(quadro);
+}
 function vGastosBase(m,opcoes={}){
   m.classList.add('ff-gastos');
   const r=rr('gastos');
