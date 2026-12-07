@@ -191,3 +191,83 @@
 .aviao-custos-unificados .aviao-custos-filtros{padding:12px;background:var(--card);border:1px solid var(--linha);border-radius:12px}
 @media(min-width:761px){.aviao-custos-unificados tbody td{padding-block:8px}.aviao-custos-unificados .pagamento-comprovante{display:flex;align-items:center;gap:4px;flex-wrap:wrap}}
 @media(max-width:600px){.av-pagos-grade{grid-template-columns:repeat(2,minmax(0,1fr))}.av-extrato-cab{padding:13px;gap:8px}.av-pagos-grade .av-pago-cartao{padding:11px 18px 11px 10px}.av-pago-cartao strong{font-size:1rem}}
+
+.aviao-cabecalho {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  margin:14px 0 12px;
+  padding:16px 20px;
+  border:1px solid var(--linha);
+  border-inline-start:4px solid var(--av-azul);
+  border-radius:16px;
+  background:var(--card);
+}
+.aviao-cabecalho h1 {margin:3px 0;font-size:clamp(21px,2.4vw,30px);line-height:1.18;overflow-wrap:anywhere}
+.aviao-cabecalho p {margin:3px 0;color:var(--suave);font-size:.85rem}
+.aviao-cab-acoes,.aviao-atalhos {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.aviao-opcoes {position:relative}
+.aviao-opcoes summary {font-size:.82rem;color:var(--tinta);cursor:pointer;padding:8px}
+.aviao-opcoes > div {
+  position:absolute;
+  inset-inline-start:0;
+  top:100%;
+  z-index:3;
+  display:grid;
+  gap:5px;
+  min-width:max-content;
+  padding:8px;
+  border:1px solid var(--linha);
+  border-radius:10px;
+  background:var(--card);
+  box-shadow:var(--sombra);
+}
+.aviao-abas {
+  margin:0 0 16px;
+  padding:5px;
+  border:1px solid var(--linha);
+  border-radius:12px;
+  background:var(--card);
+  scrollbar-width:thin;
+}
+.aviao-abas button {border:0;border-radius:8px;padding:9px 13px}
+.aviao-abas button.on {background:var(--av-azul-cl);color:var(--av-azul)}
+.aviao-abas button:focus-visible {outline-offset:-2px}
+.aviao-visao-secao {
+  padding:15px;
+  margin:0 0 12px;
+  border:1px solid var(--linha);
+  border-radius:14px;
+  background:var(--card);
+}
+.aviao-visao-secao h2,.aviao-visao-secao h3 {margin:0;font-size:1rem}
+.aviao-visao-secao header {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.aviao-visao-secao .av-pagos-grade {margin-bottom:0}
+.aviao-visao-secao .aviao-atalhos {margin-top:12px}
+.aviao-visao-valores,.aviao-ficha {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:12px}
+.aviao-visao-valores {margin:12px 0}
+.aviao-visao-valores > div {padding:12px;border-radius:10px;background:var(--av-azul-cl);min-width:0}
+.aviao-visao-valores dt {font-size:.8rem;color:var(--suave)}
+.aviao-visao-valores dd {margin:.25rem 0 0;font-weight:700;font-size:1.08rem;overflow-wrap:anywhere}
+.aviao-ficha {grid-template-columns:repeat(auto-fit,minmax(min(390px,100%),1fr));align-items:start}
+.aviao-layout .aviao-sheet-section > header {
+  border-bottom:1px solid var(--linha);
+  color:var(--tinta);
+  background:var(--card);
+}
+.aviao-layout .aviao-sheet-section > header p {color:var(--suave);font-size:.78rem}
+.aviao-layout .aviao-sheet-section > header .btn {border-color:var(--linha);color:var(--av-azul);background:var(--av-azul-cl)}
+.aviao-dashboard .aviao-sheet-section > .av-pagos-grade {margin:12px}
+.av-pago-barra {height:4px;background:var(--av-azul-cl);border-radius:4px;margin-top:4px}
+.av-pago-barra > i {display:block;height:100%;border-radius:4px;background:var(--av-azul)}
+.av-extrato > div {display:grid;grid-template-columns:minmax(0,1fr) auto}
+.av-extrato-acoes {grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+@media(max-width:600px) {
+  .aviao-cabecalho {padding:13px;margin-top:10px}
+  .aviao-cab-acoes {width:100%}
+  .aviao-abas button,.aviao-cab-acoes .btn,.aviao-opcoes summary {min-height:44px}
+  .aviao-cab-acoes .btn {flex:1 1 auto}
+  .aviao-visao-secao {padding:12px}
+}

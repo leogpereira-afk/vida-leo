@@ -143,3 +143,38 @@ test('Todos os pagamentos do avião recebem ação para anexar; pendentes não s
   assert.equal(a.document.querySelectorAll('[data-estado-comprovante=ausente]').length,expected);
  }
 });
+
+test('Atalho do avião abre Gastos filtrados e leva ao lançamento correto sem gravar',async()=>{
+ const a=app();
+ await gravar(a,'despesas',registro('despesas','custo'));
+ a.run(`E.gastos.push({id:'fora',mes:'2026-11',oque:'Despesa pessoal alheia',valor:500});atual='aviao';`);
+ const antes=a.estado().gastos;
+ const entradas=[{hash:'#aviao',state:null}];let i=0;
+ const selecionar=()=>{const item=entradas[i];a.ctx.location.hash=item.hash;};
+ a.ctx.history={
+   get state(){return entradas[i].state;},
+   get length(){return entradas.length;},
+   pushState(state,_titulo,hash){entradas.splice(++i,Infinity,{state,hash});selecionar();},
+   replaceState(state){entradas[i].state=state;}
+ };
+ selecionar();
+ a.run('abrirDespesasDoAviao()');
+ assert.equal(a.ctx.location.hash,'#gastos');
+ const lista=()=>a.document.querySelector('#main [data-gastos-aviao]');
+ assert.match(lista().textContent,/Despesa de ensaio.*125,23/);
+ assert.doesNotMatch(lista().textContent,/Despesa pessoal alheia/);
+ i--;selecionar();a.run('navegarHistoricoCentral()');
+ assert.equal(lista(),null);
+ i++;selecionar();a.run('navegarHistoricoCentral()');
+ assert.match(lista().textContent,/Gastos da aeronave/);
+ const buscar=(nome)=>[...a.document.querySelectorAll('button')].find(b=>b.textContent===nome);
+ buscar('Ver todos os Gastos').click();
+ assert.equal(lista(),null);
+ assert.equal(a.ctx.history.state.gastosAviao,false);
+ a.run("abrirDespesasDoAviao('despesas','custo')");
+ const ficha=a.document.querySelector('[role=dialog]');
+ assert.match(ficha.textContent,/Despesa de ensaio/);
+ assert.match(ficha.textContent,/Abrir registro do avião/);
+ assert.deepEqual(a.estado().gastos,antes);
+ assert.equal(a.run("aviaoGastoVinculado('despesas','antigo')"),null);
+});

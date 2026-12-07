@@ -14,6 +14,45 @@ function gastoReferenciaOrigem(g) {
   const tipo=g.holdingParcelaId?'parcela':g.holdingDespesaId?'despesa':'pagamento';
   return HoldingUI.refAnexos(g.holdingImovelId,tipo,g.holdingParcelaId||g.holdingDespesaId||g.holdingPagamentoId);
 }
+function gastosDaAeronave() {
+  return GastosUI.gastosVisiveis(E).filter(g=>g?.aviaoTipo && gastoVinculado(g));
+}
+function aviaoGastoVinculado(tipo,id) {
+  const valores=gastosDaAeronave().filter(g=>g.aviaoTipo===tipo && g.aviaoRegistroId===id);
+  return valores.length===1?valores[0]:null;
+}
+function abrirDespesasDoAviao(tipo,id) {
+  irTela('gastos',{gastosAviao:true});
+  if(atual!=='gastos'||!history.state?.gastosAviao||!tipo||!id)return;
+  const gasto=aviaoGastoVinculado(tipo,id);
+  if(gasto)modalLancamentoGasto(gasto);
+}
+function vGastosAeronave(m) {
+  m.dataset.gastosAviao='';
+  const gastos=gastosDaAeronave().sort((a,b)=>
+    String(b.pagoEm||b.data||b.mes||'').localeCompare(String(a.pagoEm||a.data||a.mes||'')));
+  const topo=cab('Gastos da aeronave','Pagamentos vinculados ao livro de Gastos.');
+  topo.append(acao('Voltar ao avião',()=>irTela('aviao'),'ghost'),
+    acao('Ver todos os Gastos',()=>irTela('gastos'),'ghost'));
+  m.append(topo);
+  const lista=el('<section class="gasto-categoria" aria-label="Pagamentos da aeronave"></section>');
+  const total=gastos.reduce((s,g)=>s+Math.round((+g.valor||0)*100),0)/100;
+  lista.append(el('<h2>'+brl(total)+'</h2>'));
+  const tipos={aportes:'Aquisição da cota',mensalidades:'Mensalidade',despesas:'Despesa da aeronave'};
+  for(const gasto of gastos){
+    const quando=gasto.pagoEm||gasto.data;
+    const data=dataISOValida(quando)?fmtDataAno(quando):gasto.mes||'Sem data';
+    const linha=el('<div class="finance-expense-row"></div>');
+    const botao=el('<button type="button" class="finance-expense-open"></button>');
+    botao.onclick=()=>modalLancamentoGasto(gasto);
+    botao.innerHTML='<span>'+esc(gasto.oque||'Pagamento da aeronave')+
+      '<small>'+esc((tipos[gasto.aviaoTipo]||'Pagamento')+' · '+data)+'</small></span>'+
+      '<b>'+brl(gasto.valor)+' ›</b>';
+    linha.append(botao);lista.append(linha);
+  }
+  if(!gastos.length)lista.append(el('<p class="vazio">Os pagamentos vinculados na ficha da aeronave aparecem aqui.</p>'));
+  m.append(lista);
+}
 const refCompraSaudeValida=ref=>typeof ref==='string' && ref.startsWith('saude:compra:') && ref.length>'saude:compra:'.length;
 function pagamentoReferenciaCompartilhada(ref) {
   if(refCompraSaudeValida(ref))return ref;

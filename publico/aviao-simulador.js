@@ -36,13 +36,13 @@ function painelSimuladorAviao(container, cadastro) {
   const tarifas = cadastro.tarifasVoo;
   const hora = tarifaHoraAviao(tarifas);
   if (hora === null) {
-    container.appendChild(el('<p class="aviao-contexto">As tarifas por hora e por ocorrência ainda precisam ser cadastradas para esta aeronave.</p>'));
+    container.appendChild(el('<section class="aviao-simulador aviao-simulador-vazio"><header><h2>Simular viagem</h2><p>Cadastre as tarifas da aeronave para calcular o orçamento de voo.</p></header></section>'));
     return;
   }
   const moeda = valor => brl(valor / 100);
   const faixa = valores => valores[0] === valores[1] ? moeda(valores[0]) : moeda(valores[0]) + ' a ' + moeda(valores[1]);
   const painel = el('<section class="aviao-simulador" aria-label="Simulador financeiro de viagem"></section>');
-  const cabecalho = el('<header><h2>Simular viagem</h2><p>Informe os tempos previstos de voo e as cobranças da rota. O resultado mostra o custo da aeronave inteira.</p></header>');
+  const cabecalho = el('<header><h2>Simular viagem</h2><p>Estime o custo total da aeronave para esta rota.</p></header>');
   const ref = el('<details class="aviao-sim-ref"><summary></summary><dl></dl><p></p></details>');
   ref.querySelector('summary').textContent = moeda(hora) + ' por hora de voo · Ver composição';
   const linha = (dl, rotulo, valor) => {
@@ -73,17 +73,21 @@ function painelSimuladorAviao(container, cadastro) {
     });
     fieldset.appendChild(grade); form.appendChild(fieldset);
   }
-  grupo('Duração prevista de cada trecho', [
+  grupo('Tempo de voo', [
     ['hIda','Horas de ida'], ['mIda','Minutos de ida', false, 59],
     ['hVolta','Horas de volta'], ['mVolta','Minutos de volta', false, 59]
   ]);
-  grupo('Despesas fora da hora de voo', [
-    ['pousos','Pousos cobrados'], ['pernoites','Atendimentos / pernoites cobrados'],
-    ['unitPouso','Valor cotado por pouso (R$)', true], ['unitHangar','Valor cotado por atendimento / pernoite (R$)', true],
-    ['extras','Outras despesas da viagem (R$)', true]
+  grupo('Cobranças da rota', [
+    ['pousos','Pousos cobrados'],
+    ['pernoites','Atendimentos ou pernoites cobrados']
   ]);
-  form.appendChild(el('<p class="aviao-muted">Some os trechos com escalas nos tempos de ida e volta. Conte todos os pousos cobrados, inclusive no retorno. Se a tarifa já cobre atendimento e pernoite juntos, conte uma cobrança. Sem cotação, usamos a faixa de referência.</p>'));
-  const resultado = el('<section class="aviao-sim-total" aria-live="polite" aria-atomic="true"><h3>Estimativa da viagem</h3><strong></strong><dl></dl></section>');
+  grupo('Cotações e despesas extras', [
+    ['unitPouso','Por pouso (R$)', true],
+    ['unitHangar','Por atendimento ou pernoite (R$)', true],
+    ['extras','Outras despesas (R$)', true]
+  ]);
+  form.appendChild(el('<p class="aviao-muted">Inclua as escalas no tempo de voo. Se atendimento e pernoite estiverem na mesma tarifa, conte uma cobrança. Campos de cotação em branco usam as faixas do cadastro.</p>'));
+  const resultado = el('<section class="aviao-sim-total" aria-live="polite" aria-atomic="true"><h3>Total estimado da viagem</h3><strong></strong><dl></dl></section>');
   const total = resultado.querySelector('strong'), linhas = resultado.querySelector('dl');
   function atualizar() {
     linhas.replaceChildren();
@@ -106,6 +110,8 @@ function painelSimuladorAviao(container, cadastro) {
   form.addEventListener('input', atualizar);
   form.addEventListener('submit', e => {e.preventDefault(); atualizar();});
   atualizar();
-  painel.append(cabecalho, ref, form, resultado);
+  const quadro = el('<div class="aviao-sim-quadro"></div>');
+  quadro.append(resultado, ref);
+  painel.append(cabecalho, form, quadro);
   container.appendChild(painel);
 }
