@@ -114,7 +114,7 @@
       const monthOnly = !dia(gasto.data) || !gasto.data.startsWith(month+'-');
       const cat = texto(gasto.classe||gasto.categoria);
       const row = {...more,id:texto(gasto.id),desc:texto(gasto.oque||gasto.descricao||gasto.obs)||'Despesa sem descrição',
-        date:monthOnly?month+'-01':gasto.data,monthOnly,amount,
+        date:monthOnly?month+'-01':gasto.data,monthOnly,amount,situacaoPagamento:texto(gasto.situacao),
         kind:amount<0?'estorno':'compra',cat:!cat||cat==='Sem categoria'?PENDENTE:cat,sub:more.sub||'',
         owner,account:source(fonte||SEM_FONTE,owner),cycle:more.cycle||'Avulsa',
         ...(dia(fatura?.dataCompra)?{purchaseDate:fatura.dataCompra}:{}),
@@ -122,7 +122,9 @@
         locked: Boolean(projeto||gasto.idImportacaoFatura||vinculado)};
       // A permissão deriva do livro original a cada leitura, nunca dos metadados importados.
       delete row.classificacaoEditavel;
-      if(texto(gasto.idImportacaoFatura)&&emissor&&!vinculado&&gasto.escopoGasto!=='obra'&&!texto(gasto.projetoObra)&&!more.parts?.length){
+      const compraConferida=texto(gasto.idImportacaoFatura)&&emissor&&!vinculado;
+      const custoAviao=Boolean(texto(gasto.aviaoRegistroId)&&['mensalidades','despesas'].includes(gasto.aviaoTipo));
+      if((compraConferida||custoAviao)&&gasto.escopoGasto!=='obra'&&!texto(gasto.projetoObra)&&!more.parts?.length){
         row.classificacaoEditavel=true;
       }
       // Uma edição do livro original pode ter alterado o total ou a categoria.
@@ -264,7 +266,7 @@
       if(original?.classificacaoEditavel){
         const esperado={...original,cat:r.cat,sub:r.sub};
         if(!igual(esperado,r)||typeof r.cat!=='string'||!r.cat.trim()||typeof r.sub!=='string'){
-          throw Error('Nesta fatura, edite somente a categoria e a subcategoria.');
+          throw Error('Neste lançamento vinculado, edite somente a categoria e a subcategoria.');
         }
         const gasto=gastos.get(r.id);
         const novo={...gasto};

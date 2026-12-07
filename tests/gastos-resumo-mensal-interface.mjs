@@ -12,10 +12,16 @@ test('Gastos do mês mostra lançamento, previsão e total por categoria antes d
   dialog.close = () => {dialog.open=false};
   const db = bancoDeGastosVazio();
   const month = new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}).slice(0,7);
-  db.accounts = [{id:'cartao',name:'Cartão de teste',type:'cartao',owner:'pessoal'}];
+  db.accounts = [{id:'cartao',name:'Cartão de teste',type:'cartao',owner:'pessoal'},
+    {id:'banco',name:'Banco de teste',type:'banco',owner:'pessoal'}];
+  db.docs = [{id:'extrato',account:'banco',from:month+'-01',to:month+'-01'}];
   db.owners = [{id:'pessoal',name:'Pessoal'}];
   db.rows = Array.from({length:6},(_,i)=>({id:'r'+i,desc:'Compra '+i,account:'cartao',owner:'pessoal',
     cat:'Categoria '+i,date:month+'-01',kind:'compra',amount:1001*(i+1)}));
+  db.rows[0].situacaoPagamento = 'Pago';
+  Object.assign(db.rows[1],{account:'banco',doc:'extrato'});
+  db.rows[2].situacaoPagamento = 'Pendente';
+  db.rows[3].doc = 'extrato';
   db.plans = [{id:'plano',desc:'Clube de leitura',cat:'Categoria 0',cycle:'Mensal',startMonth:month,
     account:'cartao',owner:'pessoal',amount:1234}];
   Object.assign(globalThis,{window,document,parent:{CentralGastos:{ler:async()=>({version:1,db})}}});
@@ -30,6 +36,13 @@ test('Gastos do mês mostra lançamento, previsão e total por categoria antes d
     assert.deepEqual(valores(document.querySelector('.monthly-category tfoot tr')),['210,21','12,34','222,55','100%']);
     const categoria = [...document.querySelectorAll('.monthly-category tbody tr')].find(r=>r.firstElementChild.textContent==='Categoria 0');
     assert.deepEqual(valores(categoria),['10,01','12,34','22,35','10,04%']);
+    assert.equal(categoria.querySelector('.lancado .month-payment.payment-pago').textContent,'Pago');
+    assert.equal(categoria.querySelector('.previsto.payment-aberto').textContent,'12,34');
+    const estado = (indice, situacao)=>document.querySelector('[data-id="Categoria '+indice+'"] .month-payment.payment-'+situacao)?.textContent;
+    assert.equal(estado(1,'pago'),'Pago');
+    assert.equal(estado(2,'aberto'),'Em aberto');
+    assert.equal(estado(3,'confirmar'),'A confirmar');
+    assert.equal(document.querySelector('.monthly-category tfoot .month-payment.payment-pago').textContent,'Pago 30,03');
     const botao=document.querySelector('[data-a="monthCategories"]');
     assert.equal(botao.getAttribute('aria-expanded'),'false');
     botao.click();
@@ -42,6 +55,8 @@ test('Gastos do mês mostra lançamento, previsão e total por categoria antes d
     assert.match(dialog.textContent,/Cartão de teste/);
     assert.match(dialog.textContent,/Recorrentes previstos/);
     assert.match(dialog.textContent,/Clube de leitura/);
+    assert.equal(dialog.querySelector('.item-amount.payment-pago .month-payment').textContent,'Pago');
+    assert.equal(dialog.querySelector('.item-amount.payment-aberto .month-payment').textContent,'Em aberto');
     assert.match(dialog.textContent,/10,04% do total do mês/);
     dialog.querySelector('[data-a="close"]').click();
     assert.equal(dialog.open,false);

@@ -168,6 +168,20 @@ test('vínculos, obra, rateio e identificação de fatura incompleta continuam p
   assert.deepEqual(E.gastos,protegido);
 });
 
+test('custo pago do avião mantém situação, origem e valor ao editar a categoria',async()=>{
+  const gasto=exemplo({aviaoTipo:'mensalidades',aviaoRegistroId:'custo-teste',situacao:'Pago'});
+  const {api,E}=fixture({gastos:[structuredClone(gasto)]},{vinculado:()=>true});
+  const {version,db}=await api.ler(catalogo);
+  const [r]=db.rows;
+  assert.deepEqual([r.locked,r.classificacaoEditavel,r.situacaoPagamento],[true,true,'Pago']);
+  const diferente=structuredClone(db);
+  diferente.rows[0].amount++;
+  await assert.rejects(api.salvar(version,diferente),/categoria/);
+  r.cat='Avião';
+  await api.salvar(version,db);
+  assert.deepEqual(E.gastos,[{...gasto,classe:'Avião'}]);
+});
+
 test('detalhes da fatura Itaú sobrevivem a outra sessão, edição e reclassificação de crédito',async()=>{
   const inicial=fixture({gastos:[]});
   const {version,db}=await inicial.api.ler(catalogo);
