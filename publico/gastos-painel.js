@@ -140,18 +140,26 @@ const GastosUI=(()=>{
  function exportData(){if(!ativa)return[];const {g,contexto}=ativa;return [['Gastos pessoais · Central do Léo'],['Recorte',contexto],['Fonte','Lançamentos de Gastos · competência pelo campo mês'],['Consulta',ativa.consulta],['Critério','Recorrentes atuais e meses futuros não entram na evolução. Lançamento não comprova pagamento.'],[],['Mês','Empresa','Categoria','Descrição','R$','Situação'],...g.filtrar().map(x=>[x.iso,x.empresaNome,x.categoria,x.registro.oque||'',x.valor,x.situacao])];}
  function exportar(tipo){const rows=exportData();if(tipo==='xlsx')baixarBlob(gerarXlsx([{nome:'Gastos',linhas:rows}]),'gastos-dashboard.xlsx');else{const cell=v=>'"'+(typeof v==='number'?String(v):(/^[=+@\-\t\r]/.test(String(v??''))?"'":'')+String(v??'')).replace(/"/g,'""')+'"';baixarBlob(new Blob(['\ufeff'+rows.map(r=>r.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'gastos-dashboard.csv')}}
  function imprimir(){if(!ativa)return;abrirModal('Relatório de Gastos','Confira os gráficos e o recorte antes de imprimir.',c=>{c.classList.add('ra-print-report','db-relatorio');c.appendChild(el('<header><h1>Gastos · '+esc(ativa.titulo)+'</h1><p>'+esc(ativa.contexto)+'</p><p>Consulta: '+esc(ativa.consulta)+' · Fonte: lançamentos de Gastos. Recorrentes atuais não representam histórico.</p></header>'));for(const s of ativa.specs){const sec=el('<section class="db-print-secao"><h2>'+esc(s.titulo)+'</h2><p>'+esc(s.nota)+'</p></section>');sec.append(s.draw(),tabela(s.headers,s.rows));c.appendChild(sec)}const dados=exportData(),cabecalho=dados.findIndex(r=>r[0]==='Mês'&&r[1]==='Empresa');c.appendChild(tabela(dados[cabecalho],dados.slice(cabecalho+1).map(r=>r.map((v,i)=>i===4?brl(v):v))));c.appendChild(b('Imprimir / salvar PDF',()=>window.print()))})}
+ function gastosVisiveis(estado){
+  if(typeof globalThis.GastosConta?.gastosVisiveis==='function')return GastosConta.gastosVisiveis(estado);
+  const ids=estado.gastosPainel?.idsForaGastosPessoais;
+  if(!Array.isArray(ids)||!ids.length)return estado.gastos||[];
+  const fora=new Set(ids);
+  return (estado.gastos||[]).filter(g=>!fora.has(g?.id));
+ }
  function render(m,renderBase){
-  const anoAtual=+hoje().slice(0,4),inicial=GastosModelo.criar(E.gastos,E.empresasPJ,hoje());
+  const livroPessoal=gastosVisiveis(E);
+  const anoAtual=+hoje().slice(0,4),inicial=GastosModelo.criar(livroPessoal,E.empresasPJ,hoje());
   if(!estado){const mm=filtro.gastosMes;estado={buscaLanc:'',aba:abasFinanceiras.gastos||'resumo',anos:mm==='todos'?inicial.anosDisponiveis.filter(y=>y<=anoAtual):[GastosModelo.mesValido(mm)?+mm.slice(0,4):anoAtual],meses:GastosModelo.mesValido(mm)?[+mm.slice(5,7)]:[],categoria:'',situacao:'',painel:'mensal',ano:anoAtual,modo:'equivalente',expansao:{},tabelas:[],recorrentesAbertos:[],filtros:false};}
   if(alvoPendente){estado.aba=abaDoBlocoFinanceiro(alvoPendente,'gastos');alvoPendente=null}
   if(!paineis.some(([id])=>id===estado.painel))estado.painel='mensal';
   const {anos,meses:mesesSelecionados,categoria,situacao}=estado;
-  const g=GastosModelo.criar(E.gastos,E.empresasPJ,hoje(),{anos,meses:mesesSelecionados,categoria,situacao});
+  const g=GastosModelo.criar(livroPessoal,E.empresasPJ,hoje(),{anos,meses:mesesSelecionados,categoria,situacao});
   const n=g.resumo(),mudar=patch=>{Object.assign(estado,patch);rr('gastos')()};
   const contexto=[anos.join(', '),mesesSelecionados.length?mesesSelecionados.map(m=>g.MESES[m-1]).join(', '):'Todos os meses',categoria,situacao].filter(Boolean).join(' · ');
   filtro.gastosMes=estado.anos.length===1&&estado.meses.length===1?estado.anos[0]+'-'+String(estado.meses[0]).padStart(2,'0'):'todos';
   const buscaAnterior=m.ownerDocument.querySelector('.ga-app [data-bid=gt-lista] .ff-list-filter input');if(buscaAnterior)estado.buscaLanc=buscaAnterior.value;
-  const base=el('<div></div>');renderBase(base,{itens:g.filtrar({},true).map(r=>r.registro)});organizarFinanceiro(base,'gastos');
+  const base=el('<div></div>');renderBase(base,{livroPessoal,itens:g.filtrar({},true).map(r=>r.registro)});organizarFinanceiro(base,'gastos');
   m.classList.add('ra-app','ga-app','financeiro','ff-gastos');
   const top=cab('Gastos pessoais','Resumo, evolução e lançamentos.');top.appendChild(b('+ Novo gasto',()=>modalLancamentoGasto({id:uid(),mes:filtro.gastosMes==='todos'?mesAtual():filtro.gastosMes,classe:categoriasGasto()[0],oque:'',valor:0,pago:''},true),''));top.appendChild(b('Importar CSV',()=>GastosImportacao.abrir(novos=>{const mms=[...new Set(novos.map(r=>r.mes))];const ano=+mms[0].slice(0,4);abasFinanceiras.gastos='resumo';mudar({aba:'resumo',anos:mms.length===1?[ano]:[...new Set(mms.map(x=>+x.slice(0,4)))],meses:mms.length===1?[+mms[0].slice(5,7)]:[],categoria:'',situacao:'',buscaLanc:''});}), 'ghost'));m.appendChild(top);
   const filtros=el('<section class="ra-filtros" aria-label="Filtros de gastos"></section>');
@@ -210,5 +218,5 @@ const GastosUI=(()=>{
   for(const block of areas.recorrentes.querySelectorAll('.bloco')){const h=block.querySelector('header'),id=block.dataset.bid,aberto=estado.recorrentesAbertos.includes(id);block.classList.toggle('fechado',!aberto);h?.setAttribute('aria-expanded',String(aberto));if(h){h.onclick=()=>{const fechado=block.classList.toggle('fechado');estado.recorrentesAbertos=fechado?estado.recorrentesAbertos.filter(x=>x!==id):[...new Set([...estado.recorrentesAbertos,id])];h.setAttribute('aria-expanded',String(!fechado))};h.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();h.onclick()}}}}
   ativa={g,contexto,consulta:new Date().toLocaleString('pt-BR'),specs:[],titulo:'Resumo'};selecionar(estado.aba);
  }
- return{render,destino,exportData,exportar,imprimir,estado:()=>estado,reset:()=>{estado=null}};
+ return{render,destino,gastosVisiveis,exportData,exportar,imprimir,estado:()=>estado,reset:()=>{estado=null}};
 })();

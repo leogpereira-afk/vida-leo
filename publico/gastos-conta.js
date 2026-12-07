@@ -53,6 +53,15 @@
     return ids;
   }
 
+  function idsForaDoPainel(estado) {
+    return new Set(lista(estado.gastosPainel?.idsForaGastosPessoais));
+  }
+
+  function gastosVisiveis(estado) {
+    const ocultos = idsForaDoPainel(estado);
+    return lista(estado.gastos).filter(g => !ocultos.has(g?.id));
+  }
+
   function projetar(estado, opcoes, catalogo) {
     const meta = estado.gastosPainel || {};
     const ids = identidade(estado);
@@ -76,6 +85,8 @@
       return id;
     };
     const rows = [];
+    const ocultos = idsForaDoPainel(estado);
+    const arquivados = [];
     const frequencias = new Map();
     for(const gasto of lista(estado.gastos)){
       if(gasto?.id)frequencias.set(texto(gasto.id),(frequencias.get(texto(gasto.id))||0)+1);
@@ -110,12 +121,12 @@
         locked: Boolean(projeto||gasto.idImportacaoFatura||opcoes.vinculado?.(gasto)||gasto.origemRef)};
       // Uma edição do livro original pode ter alterado o total ou a categoria.
       if(row.parts && (!row.parts.some(p=>p.cat===row.cat) || row.parts.reduce((a,p)=>a+p.amount,0)!==amount)) delete row.parts;
-      rows.push(row);
+      (ocultos.has(row.id) ? arquivados : rows).push(row);
     }
     for(const item of lista(meta.movimentos)) {
       const row = {...item};delete row.gastoOriginal;
       row.account=source(row.account||SEM_FONTE,row.owner||PESSOAL);
-      rows.push(row);
+      (ocultos.has(row.id) ? arquivados : rows).push(row);
     }
     const plans=[];
     for(const [key,cat,name] of [
@@ -125,12 +136,13 @@
     ]){
       for(const x of lista(estado[key])) {
         const amount=moeda(x?.valor);
-        if(!x?.id||['Cancelar','Cancelado'].includes(x.status)||!Number.isSafeInteger(amount))continue;
+        if(!x?.id||['cancelar','cancelado','cancelada'].includes(normal(x.status))||!Number.isSafeInteger(amount))continue;
         const owner=ids.empresa(x.empresaId,x.empresa);
         const id=key+':'+x.id;
         const override=lista(meta.planClasses).find(p=>p.id===id);
         plans.push({id,desc:name(x)||'Sem descrição',owner,account:source(SEM_FONTE,owner),
-          amount,cat:override?.cat||cat,sub:override?.sub||'',cycle:x.ciclo==='Anual'?'Anual':'Mensal',
+          amount,cat:override?.cat||texto(x.categoria)||cat,sub:override?.sub||'',cycle:normal(x.ciclo)==='anual'?'Anual':'Mensal',
+          ...(normal(x.ciclo)==='anual'&&dia(x.renova)?{renewalMonth:x.renova.slice(0,7)}:{}),
           origin:'cadastro',...(x.esporteInicioCobranca?{startMonth:x.esporteInicioCobranca}:{})});
       }
     }
@@ -145,7 +157,7 @@
       if(cat && cat!==PENDENTE && !Object.hasOwn(cats,cat))Object.defineProperty(cats,cat,{value:[],enumerable:true,configurable:true,writable:true});
     }
     return clone({v:1,today:new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}),
-      accounts:[...accounts.values()],owners:[...ids.owners.values()],rows,docs,cats,plans,rules:lista(meta.rules),annual:[],semPeriodo});
+      accounts:[...accounts.values()],owners:[...ids.owners.values()],rows,arquivados,docs,cats,plans,rules:lista(meta.rules),annual:[],semPeriodo});
   }
 
   function validarMovimento(r,contas,titulares) {
@@ -198,8 +210,10 @@
     const alterados=new Set();
     const meta=estado.gastosPainel||{};
     const movimentos=new Map(lista(meta.movimentos).map(r=>[r.id,r]));
-    const keys=new Set();
+    const ocultos=idsForaDoPainel(estado);
+    const keys=new Set(antes.arquivados.map(r=>r.key).filter(Boolean));
     for(const r of depois.rows){
+      if(ocultos.has(r.id))throw Error('Este lançamento está fora de Gastos pessoais.');
       if(r.key && keys.has(r.key))throw Error('O documento contém um movimento já importado.');
       if(r.key)keys.add(r.key);
       const original=base.get(r.id);
@@ -292,5 +306,5 @@
     }
     return {ler,salvar};
   }
-  globalThis.GastosConta=Object.freeze({criar});
+  globalThis.GastosConta=Object.freeze({criar,gastosVisiveis});
 })();

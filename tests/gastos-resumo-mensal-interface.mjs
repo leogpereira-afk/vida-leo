@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {parseHTML} from 'linkedom';
+import {bancoDeGastosVazio} from '../publico/gastos/modelo.mjs';
+
+test('Gastos do mês mostra lançamento, previsão e total por categoria antes da lista', async () => {
+  const html = readFileSync(new URL('../publico/gastos/index.html', import.meta.url), 'utf8');
+  const {document,window} = parseHTML(html);
+  const db = bancoDeGastosVazio();
+  const month = new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}).slice(0,7);
+  db.accounts = [{id:'cartao',name:'Cartão de teste',type:'cartao',owner:'pessoal'}];
+  db.owners = [{id:'pessoal',name:'Pessoal'}];
+  db.rows = Array.from({length:6},(_,i)=>({id:'r'+i,desc:'Compra '+i,account:'cartao',owner:'pessoal',
+    cat:'Categoria '+i,date:month+'-01',kind:'compra',amount:1001*(i+1)}));
+  db.plans = [{id:'plano',desc:'Clube de leitura',cat:'Categoria 0',cycle:'Mensal',startMonth:month,
+    account:'cartao',owner:'pessoal',amount:1234}];
+  Object.assign(globalThis,{window,document,parent:{CentralGastos:{ler:async()=>({version:1,db})}}});
+  try {
+    await import('../publico/gastos/app.mjs');
+    await window.atualizarGastosDaCentral();
+    const text = selector=>document.querySelector(selector).textContent.replace(/\s/g,'');
+    assert.equal(text('.cards .highlight h3'),'Totaldomês');
+    assert.equal(text('.cards .highlight strong'),'R$222,55');
+    assert.equal(document.querySelector('.monthly-category').nextElementSibling.querySelector('h2').textContent,'Lançamentos');
+    const valores = row=>[...row.querySelectorAll('td')].map(cell=>cell.textContent);
+    assert.deepEqual(valores(document.querySelector('.monthly-category tfoot tr')),['210,21','12,34','222,55']);
+    const categoria = [...document.querySelectorAll('.monthly-category tbody tr')].find(r=>r.firstElementChild.textContent==='Categoria 0');
+    assert.deepEqual(valores(categoria),['10,01','12,34','22,35']);
+    const botao=document.querySelector('[data-a="monthCategories"]');
+    assert.equal(botao.getAttribute('aria-expanded'),'false');
+    botao.click();
+    assert.equal(botao.getAttribute('aria-expanded'),'true');
+    assert.equal(document.querySelector('#mais-categorias').hidden,false);
+    document.querySelector('[data-a="next"]').click();
+    assert.equal(text('.cards .highlight strong'),'R$12,34');
+    assert.equal(text('.monthly-category tfoot .lancado'),'0,00');
+    assert.equal(document.querySelector('#table tbody tr'),null);
+  } finally {
+    delete globalThis.parent;delete globalThis.document;delete globalThis.window;
+  }
+});

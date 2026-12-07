@@ -199,6 +199,107 @@ export function categorias(db, months, owner='', account='') {
   return {total, complete, groups:ranked};
 }
 
+// A frequência dos cadastros históricos pode estar em minúsculas.
+function recorrenciaAnual(plano) {
+  return norm(plano.cycle) === 'anual';
+}
+
+function previsaoNoMes(plano, competencia) {
+  const inicio = mes(plano.startMonth) || mes(plano.date);
+  if (inicio && competencia < inicio) return null;
+  if (!recorrenciaAnual(plano)) return plano.amount;
+  const aniversario = mes(plano.renewalMonth) || mes(plano.date);
+  if (aniversario) return aniversario.slice(5) === competencia.slice(5) ? plano.amount : null;
+  // Distribui também os centavos: os 12 meses juntos fecham o valor anual.
+  const numero = Number(competencia.slice(5));
+  return Math.round(plano.amount * numero / 12) - Math.round(plano.amount * (numero - 1) / 12);
+}
+
+function periodoDaCobranca(plano, competencia) {
+  return recorrenciaAnual(plano) ? competencia.slice(0,4) : competencia;
+}
+
+function identificarCobrancas(planos, lancamentos, anosSelecionados) {
+  const periodosPagos = new Map(planos.map(plano => [plano, new Set()]));
+  const porNome = new Map();
+  for (const plano of planos) {
+    const nome = norm(plano.desc);
+    if (!porNome.has(nome)) porNome.set(nome, []);
+    porNome.get(nome).push(plano);
+  }
+  for (const linha of lancamentos) {
+    if (linha.kind !== 'compra' || linha.amount <= 0) continue;
+    const quando = mes(linha.date);
+    if (!quando || !anosSelecionados.has(quando.slice(0,4))) continue;
+    const nome = norm(linha.desc).replace(/^compra no debito autorizada /,'');
+    const frequencia = norm(linha.cycle);
+    const candidatos = (porNome.get(nome) || []).filter(plano => {
+      const inicio = mes(plano.startMonth) || mes(plano.date);
+      if (inicio && quando < inicio || plano.owner !== linha.owner) return false;
+      if (sourceId(plano.account) !== FONTE_DESCONHECIDA && sourceId(plano.account) !== sourceId(linha.account)) return false;
+      if (periodosPagos.get(plano).has(periodoDaCobranca(plano,quando))) return false;
+      // Valor igual ou frequência explícita, junto de nome e titular. Só a
+      // categoria, o valor ou um Pix para revisar não identificam um contrato.
+      return frequencia === 'mensal' || frequencia === 'anual'
+        ? frequencia === norm(plano.cycle)
+        : linha.amount === plano.amount;
+    });
+    if (!candidatos.length) continue;
+    const mesmaFonte = candidatos.filter(p => sourceId(p.account) === sourceId(linha.account));
+    const porFonte = mesmaFonte.length ? mesmaFonte : candidatos;
+    const mesmoValor = porFonte.filter(p => p.amount === linha.amount);
+    const finais = mesmoValor.length ? mesmoValor : porFonte;
+    const plano = finais[0];
+    // Dois contratos idênticos e uma cobrança liquidam uma única previsão.
+    // Contratos diferentes exigem vínculo para decidir qual foi cobrado.
+    if (finais.some(p => p.cat !== plano.cat || p.amount !== plano.amount ||
+      norm(p.cycle) !== norm(plano.cycle) || (recorrenciaAnual(plano) &&
+        mes(p.renewalMonth || p.date).slice(5) !== mes(plano.renewalMonth || plano.date).slice(5)))) continue;
+    periodosPagos.get(plano).add(periodoDaCobranca(plano,quando));
+  }
+  return periodosPagos;
+}
+
+export function resumoComRecorrentes(db, months, owner='', account='') {
+  const competencias = [...new Set(months.map(mes).filter(Boolean))];
+  const anos = new Set(competencias.map(mm => mm.slice(0,4)));
+  const planos = (db.plans || []).filter(p => Number.isSafeInteger(p.amount) && p.amount > 0 &&
+    ['mensal','anual'].includes(norm(p.cycle)) && (!owner || p.owner === owner) && (!account || sourceId(p.account) === sourceId(account)));
+  const cobrancas = identificarCobrancas(planos, db.rows || [], anos);
+  const porCategoria = new Map();
+  function grupo(nome) {
+    if (!porCategoria.has(nome)) porCategoria.set(nome,{nome,lancado:0,previsto:0,total:0});
+    return porCategoria.get(nome);
+  }
+  for (const linha of filterRows(db,competencias,owner,account).filter(consumo)) {
+    for (const parte of parcelas(linha)) grupo(parte.cat || PEND).lancado += parte.amount;
+  }
+  let conciliados = 0, semMesAnual = 0, temPrevisao = false;
+  for (const plano of planos) {
+    const pagosNoRecorte = new Set();
+    let anualRateado = false;
+    for (const mm of competencias) {
+      const previsto = previsaoNoMes(plano,mm);
+      if (previsto === null) continue;
+      temPrevisao = true;
+      const periodo = periodoDaCobranca(plano,mm);
+      if (cobrancas.get(plano).has(periodo)) {
+        pagosNoRecorte.add(periodo);
+        continue;
+      }
+      anualRateado = recorrenciaAnual(plano) && !mes(plano.renewalMonth) && !mes(plano.date);
+      grupo(plano.cat || PEND).previsto += previsto;
+    }
+    conciliados += pagosNoRecorte.size;
+    if (anualRateado) semMesAnual++;
+  }
+  const grupos = [...porCategoria.values()];
+  for (const g of grupos) g.total = g.lancado + g.previsto;
+  grupos.sort((a,b) => b.total - a.total || a.nome.localeCompare(b.nome,'pt-BR'));
+  const lancado = soma(grupos,g=>g.lancado), previsto = soma(grupos,g=>g.previsto);
+  return {lancado,previsto,total:lancado+previsto,grupos,conciliados,semMesAnual,temPrevisao};
+}
+
 const sugestoes = [
   [/chatgpt|claude pro/,'Inteligência artificial','Assistentes','Mensal',true],
   [/openai api|creditos de api/,'Inteligência artificial','API e créditos','Avulsa',false],
@@ -240,7 +341,8 @@ export function preparar(db, doc, input) {
   const monthFingerprint = row => JSON.stringify([mes(row.date),row.amount,norm(row.desc)]);
   const naoVinculados = new Set(), naoVinculadosPorMes = new Set();
   const faturasConferidasBtg = new Set();
-  for (const existing of db.rows || []) {
+  const arquivados = db.arquivados || [];
+  for (const existing of [...(db.rows || []), ...arquivados]) {
     if (existing.account==='fatura:conferida:btg' && existing.purchaseDate) {
       faturasConferidasBtg.add(fingerprint({...existing,date:existing.purchaseDate}));
     }
@@ -281,10 +383,15 @@ export function preparar(db, doc, input) {
     // A corrected amount with the same bank identifier needs review.
     const sameRef = row.ref && priorRefs.some(v => dataISO(v.date) === row.date && v.amount === row.amount);
     const key = JSON.stringify(row.ref ? [account.id,'ref',row.ref,row.date,row.amount] : [account.id,'doc',doc.hash,fp,count]);
+    // O leitor XLS informa a transação sem os prefixos descritivos de importações anteriores.
+    const mesmoArquivado = row.bankType && arquivados.some(anterior =>
+      anterior.account === row.account && anterior.date === date && anterior.amount === row.amount &&
+      (!row.ref || !anterior.ref || row.ref === anterior.ref) &&
+      (norm(anterior.desc) === norm(row.desc) || norm(anterior.desc).endsWith(' ' + norm(row.desc))));
     const dup = Boolean(sameRef || keys.has(key));
     const compraOriginal = row.purchaseDate ? fingerprint({...row,date:row.purchaseDate}) : fp;
     const refsAtFingerprint = matches.get(fp) || matches.get(compraOriginal);
-    const similar = !dup && Boolean((row.statementMonth && faturasConferidasBtg.has(compraOriginal)) || priorRefs.length || naoVinculados.has(fp) || naoVinculados.has(compraOriginal) || naoVinculadosPorMes.has(monthFingerprint(row)) ||
+    const similar = !dup && Boolean(mesmoArquivado || (row.statementMonth && faturasConferidasBtg.has(compraOriginal)) || priorRefs.length || naoVinculados.has(fp) || naoVinculados.has(compraOriginal) || naoVinculadosPorMes.has(monthFingerprint(row)) ||
       (refsAtFingerprint && (!row.ref || refsAtFingerprint.has('') || refsAtFingerprint.has(row.ref))));
     keys.add(key);
     // Identical lines without IDs may be separate purchases in this file.

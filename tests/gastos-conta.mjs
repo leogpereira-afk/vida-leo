@@ -89,3 +89,30 @@ test('fatura conferida por obra conserva a competência, o emissor, a compra ori
   const fonte=db.accounts.find(a=>a.id===row.account);assert.equal(fonte.type,'cartao');assert.equal(fonte.owner,'sem-titular');
   row.owner='pessoal';await assert.rejects(fx.api.salvar(version,db),/vinculado/);assert.deepEqual(fx.E.gastos,[obra]);
 });
+
+test('ocultar na conta retira do painel e mantém origens, edição dos vizinhos e conferência do extrato',async()=>{
+  const {preparar,setContas,filterRows,categorias}=await import('../publico/gastos/modelo.mjs');
+  const conta={id:'conta-ficticia',name:'Banco de teste',type:'banco',owner:'pessoal'};
+  const compra=exemplo({id:'patrimonial',holdingImovelId:'bem-teste',holdingPagamentoId:'parcela-teste'});
+  const vizinha=exemplo({id:'visivel'});
+  const pix={id:'pix-teste',date:'2025-02-10',desc:'Natureza pendente · Pix enviado · Loja fictícia',kind:'revisar',amount:3100,
+    account:conta.id,owner:conta.owner,key:'chave-pix-teste',ref:'unico-teste'};
+  const {api,E}=fixture({gastos:[compra,vizinha],gastosPainel:{accounts:[conta],movimentos:[pix],idsForaGastosPessoais:[compra.id,pix.id]}});
+  const {db,version}=await api.ler(catalogo);
+  assert.deepEqual(db.rows.map(r=>r.id),[vizinha.id]);
+  assert.deepEqual(filterRows(db,['2025-02']).map(r=>r.id),[vizinha.id]);
+  setContas(db.accounts,db);
+  assert.equal(categorias(db,['2025-02']).total,3210);
+  const doc={id:'novo-extrato',hash:'novo-hash',account:conta.id};
+  const [mesmo,parecido,outro]=preparar(db,doc,[pix,{...pix,ref:'',bankType:'Pix enviado',desc:'Pix enviado · Loja fictícia'},
+    {...pix,desc:'Pix enviado · Outra loja',ref:'outro-teste',bankType:'Pix enviado'}]);
+  assert.equal(mesmo.dup,true);
+  assert.equal(parecido.similar,true);
+  assert.equal(outro.dup||outro.similar,false);
+  db.rows[0].amount=4000;
+  await api.salvar(version,db);
+  assert.deepEqual(E.gastos.find(g=>g.id===compra.id),compra);
+  assert.deepEqual(E.gastosPainel.movimentos,[pix]);
+  assert.deepEqual(E.gastosPainel.idsForaGastosPessoais,[compra.id,pix.id]);
+  assert.deepEqual(E.gastos.find(g=>g.id===vizinha.id).valor,40);
+});

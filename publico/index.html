@@ -800,8 +800,8 @@ tr:hover .lixo{opacity:1}
 <script src="./rendimentos-dashboards.js?v=584e2abab5d7"></script>
 <script src="./rendimentos-avancado.js?v=e0f0c51cc606"></script>
 <script src="./gastos-modelo.js?v=140c20dfd008"></script>
-<script src="./gastos-conta.js?v=705c94a94fef"></script>
-<script src="./gastos-painel.js?v=6aa4b8bdf327"></script>
+<script src="./gastos-conta.js?v=1feb8d264349"></script>
+<script src="./gastos-painel.js?v=9a5f69cacd65"></script>
 <script src="./saude-modelo.js?v=f4466fcfb8e5"></script>
 <script src="./saude-documentos.js?v=0607d7cf9d4a"></script>
 <script src="./saude-evolucao.js?v=12f05d21e858"></script>
@@ -13635,18 +13635,19 @@ function vGastos(m){
   const quadro=document.createElement('iframe');
   quadro.title='Gastos pessoais · lançamentos e gráficos';
   quadro.dataset.gastosApp='';
-  quadro.src='./gastos/index.html?v=0700343b1d46';
+  quadro.src='./gastos/index.html?v=3547e52723ea';
   quadro.style.cssText='display:block;width:100%;height:calc(100dvh - 70px);min-height:450px;border:0;background:transparent;';
   m.appendChild(quadro);
 }
 function vGastosBase(m,opcoes={}){
   m.classList.add('ff-gastos');
   const r=rr('gastos');
+  const livroPessoal=opcoes.livroPessoal??GastosUI.gastosVisiveis(E);
   const dataHoje=hoje(),recebidos=E.rendimentos.filter(r=>!RendimentosModelo.previstoNaData(r,dataHoje));
-  const meses=[...new Set([...E.gastos.map(g=>g.mes),...recebidos.map(x=>(x.data||'').slice(0,7))])].filter(Boolean).sort();
+  const meses=[...new Set([...livroPessoal.map(g=>g.mes),...recebidos.map(x=>(x.data||'').slice(0,7))])].filter(Boolean).sort();
   if(!filtro.gastosMes) filtro.gastosMes=mesAtual();
   const mes=filtro.gastosMes, todos=mes==='todos';
-  const doMes=opcoes.itens??(todos?E.gastos:E.gastos.filter(g=>g.mes===mes));
+  const doMes=opcoes.itens??(todos?livroPessoal:livroPessoal.filter(g=>g.mes===mes));
   const pagamentos=financeiroPagamentos(doMes);
   const varTot=doMes.reduce((s,g)=>s+(+g.valor||0),0);
   const competencias=todos?(meses.length?meses:[mesAtual()]):[mes];
@@ -13707,12 +13708,12 @@ function vGastosBase(m,opcoes={}){
   }).filter(g=>g.itens.length).sort((a,b)=>b.total-a.total);
 
   // serie mensal de uma classificacao: o variavel varia mes a mes, o fixo se repete igual
-  const mesesTodos=[...new Set(E.gastos.map(g=>g.mes).filter(Boolean))].sort();
+  const mesesTodos=[...new Set(livroPessoal.map(g=>g.mes).filter(Boolean))].sort();
   const serieClasse=cl=>{
     const fixosClasse=FIXOS().filter(f=>f.classe===cl);
     return mesesTodos.map(mm=>({
       mes:mm,
-      variavel:E.gastos.filter(g=>g.mes===mm&&(g.classe||g.categoria||'Sem categoria')===cl)
+      variavel:livroPessoal.filter(g=>g.mes===mm&&(g.classe||g.categoria||'Sem categoria')===cl)
         .reduce((a,g)=>a+(+g.valor||0),0),
       fixo:fixosClasse.reduce((a,f)=>a+f.lista.reduce((b,x)=>b+valorMensal(x,mm),0),0),
     })).map(x=>({...x,total:x.variavel+x.fixo}));
@@ -13810,7 +13811,7 @@ function vGastosBase(m,opcoes={}){
   /* ---- mês vazio e o anterior tem lançamento: oferece clonar ---- */
   if(!todos&&!doMes.length){
     const ant=(()=>{const d=new Date(mes+'-01T12:00');d.setMonth(d.getMonth()-1);return d.toISOString().slice(0,7)})();
-    const doAnt=E.gastos.filter(g=>g.mes===ant);
+    const doAnt=livroPessoal.filter(g=>g.mes===ant);
     if(doAnt.length){
       const somaAnt=doAnt.reduce((s,g)=>s+(+g.valor||0),0);
       const av=el(`<div class="aviso" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
@@ -13960,7 +13961,7 @@ function vGastosBase(m,opcoes={}){
   /* ---------- evolução ---------- */
   if(meses.length>1) m.appendChild(bloco('gt-dash','Gasto variável por mês','os fixos não entram aqui — eles são iguais todo mês',graficoEl(gBarras(
     meses.slice(-8).map(mm=>({r:MESES[+mm.slice(5,7)-1]+'/'+mm.slice(2,4),
-      v:E.gastos.filter(g=>g.mes===mm).reduce((s,g)=>s+(+g.valor||0),0)})),{fmt:brl,cor:'var(--vermelho)'}))));
+      v:livroPessoal.filter(g=>g.mes===mm).reduce((s,g)=>s+(+g.valor||0),0)})),{fmt:brl,cor:'var(--vermelho)'}))));
 }
 
 

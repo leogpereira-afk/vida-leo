@@ -54,3 +54,25 @@ test('gastos: editar observação de registro legado não altera seu vínculo',(
 test('gastos: busca de lançamentos é retomada após abrir e fechar um registro',()=>{const a=app();a.run("GastosUI.estado().aba='lancamentos';tela()");const i=a.document.querySelector('#finance-lancamentos .ff-list-filter input');i.value='Beta';i.oninput();a.run('tela()');assert.equal(a.document.querySelector('#finance-lancamentos .ff-list-filter input').value,'Beta');assert.match(a.document.querySelector('#finance-lancamentos [role=status]').textContent,/2 de 3/)});
 test('gastos: vínculo legado só é removido por escolha explícita',()=>{const a=app();a.run("E.gastos[0]={id:'legado',mes:'2026-01',oque:'Legado',valor:10,classe:'Casa',empresa:'Nome legado'};modalLancamentoGasto(E.gastos[0])");const f=a.document.querySelector('.ff-form'),s=f.querySelector('[name=empresaId]');[...s.options].find(o=>o.value==='__sem_empresa__').selected=true;f.onsubmit({preventDefault(){}});assert.equal(a.run('E.gastos[0].empresa'),'');assert.equal(a.run('E.gastos[0].empresaId'),'')});
 test('gastos: PDF inclui os gráficos e os lançamentos, sem escrita na base',()=>{const a=app(),antes=a.run('JSON.stringify(E)');a.run('GastosUI.imprimir()');const report=a.document.querySelector('.db-relatorio');assert.ok(report.querySelector('svg'));assert.ok(report.querySelector('table'));assert.equal(a.run('JSON.stringify(E)'),antes)});
+
+test('Gastos pessoais oculta somente os IDs escolhidos na lista, totais e exportação',()=>{
+ const a=app();
+ a.run(`E.gastos.push(
+   {id:'oculto-1',mes:'2026-01',oque:'Parcela do imóvel de teste',valor:18,holdingImovelId:'imovel',holdingParcelaId:'parcela',classe:'Outros'},
+   {id:'oculto-2',mes:'2026-01',oque:'Permuta de teste',valor:21,holdingImovelId:'imovel',holdingPagamentoId:'permuta',classe:'Outros'},
+   {id:'visivel',mes:'2026-01',oque:'Parcela do imóvel de teste',valor:18,classe:'Outros'});
+   E.gastosPainel={idsForaGastosPessoais:['oculto-1','oculto-2']}`);
+ const antes=a.run('JSON.stringify(E)');
+ a.run("Object.assign(GastosUI.estado(),{aba:'graficos',anos:[2026],meses:[1]});tela()");
+ assert.match(a.document.querySelector('#finance-graficos .db-kpis').textContent,/198,00/);
+ const linhas=JSON.parse(a.run('JSON.stringify(GastosUI.exportData())')).filter(r=>r[0]==='2026-01');
+ assert.equal(linhas.length,3);
+ assert.equal(linhas.filter(r=>r.includes('Parcela do imóvel de teste')).length,1);
+ assert.ok(linhas.every(r=>!r.includes('Permuta de teste')));
+ btn(a.document.querySelector('.finance-tabs'),'Lançamentos').onclick();
+ const area=a.document.querySelector('#finance-lancamentos');
+ const descricoes=[...area.querySelectorAll('input[data-k=oque]')].map(i=>i.value);
+ assert.equal(descricoes.filter(d=>d==='Parcela do imóvel de teste').length,1);
+ assert.ok(!descricoes.includes('Permuta de teste'));
+ assert.equal(a.run('JSON.stringify(E)'),antes);
+});

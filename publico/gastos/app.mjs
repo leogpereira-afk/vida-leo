@@ -1,4 +1,4 @@
-import {PEND,naturezas,money,pct,dataISO,mes,shift,ultimo,nomeMes,norm,soma,consumo,assinatura,parcelas,contas,conta,uuid,meses,mesesHistorico,coverage,filterRows,categorias,preparar,setContas,catalogo} from './modelo.mjs?v=0f87fe3882a1';
+import {PEND,naturezas,money,pct,dataISO,mes,shift,ultimo,nomeMes,norm,soma,consumo,assinatura,parcelas,contas,conta,uuid,meses,mesesHistorico,coverage,filterRows,categorias,resumoComRecorrentes,preparar,setContas,catalogo} from './modelo.mjs?v=ef8475b40350';
 import {lerArquivo} from './leitor.mjs?v=98d43b3184a8';
 const $=s=>document.querySelector(s);
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -143,9 +143,38 @@ function situacaoDoConsumo(lancamentos) {
  const titulo=futuros.length ? (ateMesAtual.length ? 'Consumo lançado e previsto' : 'Consumo previsto') : 'Consumo líquido';
  return {titulo,futuros,ateMesAtual,nota:futuros.length ? money(soma(futuros,r=>r.amount))+' em competências futuras' : ''};
 }
+const numeroEmReais = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+function valoresDaCategoria(grupo) {
+ const valor = campo => numeroEmReais.format(grupo[campo] / 100);
+ return '<td class="lancado">'+valor('lancado')+'</td><td class="previsto">'+valor('previsto')+'</td><td class="total">'+valor('total')+'</td>';
+}
+function categoriasDoMes(resumo) {
+ const {grupos, conciliados, semMesAnual} = resumo;
+ if (!grupos.length) return '';
+ const limite = 5;
+ const linha = grupo => '<tr><th scope="row">'+e(grupo.nome)+'</th>'+valoresDaCategoria(grupo)+'</tr>';
+ const extras = grupos.slice(limite);
+ const botao = extras.length ? '<button type="button" class="textbtn" data-a="monthCategories" aria-controls="mais-categorias" aria-expanded="false" data-count="'+grupos.length+'">Ver todas as '+grupos.length+' categorias</button>' : '';
+ const notas = [];
+ if (conciliados) notas.push(conciliados===1 ? '1 recorrente já incluído nos lançamentos.' : conciliados+' recorrentes já incluídos nos lançamentos.');
+ if (semMesAnual) notas.push(semMesAnual===1 ? '1 recorrente anual rateado por mês.' : semMesAnual+' recorrentes anuais rateados por mês.');
+ return '<section class="panel monthly-category" aria-labelledby="titulo-categorias-mes"><div class="section"><h2 id="titulo-categorias-mes">Gastos por categoria</h2><small>Valores em R$</small></div>'
+  +'<table aria-label="Gastos mensais por categoria em reais"><colgroup><col class="category-name"><col><col><col></colgroup>'
+  +'<thead><tr><th scope="col">Categoria</th><th scope="col" class="lancado">Lançado</th><th scope="col" class="previsto">Recorrente previsto</th><th scope="col">Total</th></tr></thead>'
+  +'<tbody>'+grupos.slice(0,limite).map(linha).join('')+'</tbody>'
+  +(extras.length?'<tbody id="mais-categorias" hidden>'+extras.map(linha).join('')+'</tbody>':'')
+  +'<tfoot><tr><th scope="row">Total do mês</th>'+valoresDaCategoria(resumo)+'</tr></tfoot></table>'
+  +botao+(notas.length?'<p class="category-notes">'+notas.join(' ')+'</p>':'')+'</section>';
+}
 function gastos(){
  const rs=rows(),ds=data(),pending=rs.filter(r=>consumo(r)&&parcelas(r).some(p=>p.cat===PEND));
  const situacao=situacaoDoConsumo(rs);
+ const resumo=range==='mes' ? resumoComRecorrentes(db,[m],'',account) : null;
+ const conhecido=hasKnown();
+ const primeiroCard=resumo
+   ? card('Total do mês',money(conhecido || resumo.temPrevisao ? resumo.total : null),
+       (conhecido ? coverageLabel() : 'Sem lançamentos')+(resumo.temPrevisao ? ' · inclui recorrentes' : ''),true)
+   : card(situacao.titulo,money(conhecido?ds.total:null),coverageLabel()+' · '+(situacao.nota||'compras menos estornos'),true);
  const scopes=[['todos','Todos'],['pendentes','A classificar'],['natureza','Natureza a conferir'],['assinaturas','Assinaturas'],['banco','Extrato bancário']];
  if(scope==='consumo')scopes.splice(1,0,['consumo','Compras e estornos']);
  const count = scope === 'consumo' ? rs.filter(consumo).length : rs.length;
@@ -153,7 +182,7 @@ function gastos(){
  const bank=rs.filter(r=>conta(r.account).type==='banco');
  const bankPresent=bank.length||docRows().some(d=>conta(d.account).type==='banco');
  const out=soma(bank.filter(r=>r.amount>0),r=>r.amount);
- return '<div class="cards">'+card(situacao.titulo,money(hasKnown()?ds.total:null),coverageLabel()+' · '+(situacao.nota||'compras menos estornos'),true)+card('Saídas bancárias',money(bankPresent?out:null),'Débitos em extratos, incluindo faturas')+card('A classificar',String(pending.length),money(soma(pending,r=>soma(parcelas(r).filter(p=>p.cat===PEND),p=>p.amount)))+' em consumo')+'</div><section class="panel"><div class="section"><div><h2>Lançamentos</h2><small>'+count+countLabel+'</small></div><div class="actions">'+button('Categorias','manage')+button('Cobertura','coverage')+'</div></div><div class="list-tools"><label class="searchbox"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Buscar lançamento" id="q" placeholder="Buscar nome, categoria ou valor" value="'+e(query)+'"><kbd aria-hidden="true">/</kbd></label><div class="flex scope-tabs">'+scopes.map(([v,t])=>button(t,'scope',v,scope===v?'active':'')).join('')+'</div></div><div id="table">'+listArea()+'</div></section>';
+ return '<div class="cards">'+primeiroCard+card('Saídas bancárias',money(bankPresent?out:null),'Débitos em extratos, incluindo faturas')+card('A classificar',String(pending.length),money(soma(pending,r=>soma(parcelas(r).filter(p=>p.cat===PEND),p=>p.amount)))+' em consumo')+'</div>'+(resumo?categoriasDoMes(resumo):'')+'<section class="panel"><div class="section"><div><h2>Lançamentos</h2><small>'+count+countLabel+'</small></div><div class="actions">'+button('Categorias','manage')+button('Cobertura','coverage')+'</div></div><div class="list-tools"><label class="searchbox"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Buscar lançamento" id="q" placeholder="Buscar nome, categoria ou valor" value="'+e(query)+'"><kbd aria-hidden="true">/</kbd></label><div class="flex scope-tabs">'+scopes.map(([v,t])=>button(t,'scope',v,scope===v?'active':'')).join('')+'</div></div><div id="table">'+listArea()+'</div></section>';
 }
 function listRows() {
  const padraoDia=/\b(?:\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})\b/g;
@@ -692,6 +721,13 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]
  if(a==='tab')dashboardReturn=null;
  if(a==='dashDetail')return showDashboardDetail(id);
  if(a==='filters'){filtersOpen=!filtersOpen;$('#controls').innerHTML=periodControls();$('[data-a="filters"]').focus();return}
+ if(a==='monthCategories'){
+   const extras=$('#mais-categorias');
+   extras.hidden=!extras.hidden;
+   b.setAttribute('aria-expanded',String(!extras.hidden));
+   b.textContent=extras.hidden?'Ver todas as '+b.dataset.count+' categorias':'Mostrar menos categorias';
+   return;
+ }
  if(a==='clearFilters')account=''
  if(a==='setRange'){range=id;close()}
  if(a==='clearSearch'){query=''}
