@@ -20,6 +20,19 @@ const cats=v=>options([PEND,...Object.keys(db.cats).sort((a,b)=>a.localeCompare(
 const ownerOpts=v=>db.owners.map(x=>opt(x.id,x.name,v)).join('');
 const dono=id=>db.owners.find(x=>x.id===id)?.name||id||'A conferir';
 const dataBR=iso=>iso.split('-').reverse().join('/');
+function iconeDoCartao(r) {
+ const fonte = conta(r.account);
+ if (fonte.type === 'banco' || !consumo(r)) return '';
+ const codigo = {'itau-card':'itau','btg-card':'btg'}[r.statementType];
+ const legado = /^fatura:conferida:(btg|itau)$/.exec(r.account || '');
+ const cadastro = fonte.type === 'cartao' && /\b(btg|itau)\b/.exec(norm(fonte.name.split(' · ')[0]));
+ const banco = codigo || legado?.[1] || cadastro?.[1];
+ if (!banco) return '';
+ const nome = banco === 'btg' ? 'BTG' : 'Itaú';
+ const final = /^\d{4}$/.test(r.cardLast4 || '') ? String(r.cardLast4) : '';
+ return '<span class="card-issuer card-issuer-'+banco+'"><i aria-hidden="true"></i><span class="sr-only">Cartão </span>'+nome+
+   (final ? ' <span class="card-ending"><span class="sr-only">final </span>•• '+final+'</span>' : '')+'</span>';
+}
 function datasDoRegistro(r){
  const referencia=mes(r.date);
  const dia=r.monthOnly ? '' : dataISO(r.date);
@@ -198,7 +211,7 @@ function itemDaCategoria(item) {
    if (valor !== r.amount) detalhes.push('Parte de '+money(r.amount));
  }
  if (sub) detalhes.push(sub);
- return '<li><div><strong>'+e(r.desc)+'</strong><small>'+detalhes.filter(Boolean).map(e).join(' · ')+'</small></div>'
+ return '<li><div><strong>'+e(r.desc)+'</strong> '+(item.tipo==='lancado'?iconeDoCartao(r):'')+'<small>'+detalhes.filter(Boolean).map(e).join(' · ')+'</small></div>'
   +'<span class="item-amount">'+money(valor)+'</span></li>';
 }
 
@@ -294,7 +307,7 @@ function listArea(){const rs=listRows();
    const quando=quandoDoRegistro(r);
    const categoria=consumo(r)?(r.parts?.length?'Dividido em '+r.parts.length+' categorias':r.cat):naturezas[r.kind];
    return '<tr><td><label class="pick"><input type="checkbox" '+(r.locked?'disabled ':'')+'aria-label="Selecionar '+e(r.desc)+'" data-check="'+e(r.id)+'" '+(checked.has(r.id)?'checked':'')+'></label></td>'+
-     '<td class="desktop data-linha">'+quando+'</td><td><span class="data-no-celular">'+quando+'</span>'+button(e(r.desc),'edit',r.id,'textbtn')+
+     '<td class="desktop data-linha">'+quando+'</td><td><span class="data-no-celular">'+quando+'</span>'+button(e(r.desc),'edit',r.id,'textbtn')+' '+iconeDoCartao(r)+
      '<span class="sub">'+e(conta(r.account).name)+' · '+e(dono(r.owner))+'</span><span class="mobilecat">'+e(categoria)+'</span></td>'+
      '<td class="desktop">'+e(categoria)+'<span class="sub">'+e(consumo(r)?[r.sub,r.cycle==='Avulsa'?'':r.cycle].filter(Boolean).join(' · '):'')+
      '</span></td><td class="num">'+money(amountInGroup(r))+'</td></tr>';
@@ -723,7 +736,7 @@ function linhaDeRevisao(r,key){
  const original=r.purchaseDate?dataBR(r.purchaseDate):r.purchaseDayMonth;
  const datas=r.statementMonth?(original?'Compra '+e(original)+' · ':'')+'Competência '+e(nomeMes(r.statementMonth)):e(r.monthOnly ? nomeMes(mes(r.date)) : dataBR(r.date));
  const info=[r.installment?'Parcela '+e(r.installment):'',r.dup?'Já importado':r.similar?'Possível duplicado':''].filter(Boolean).join(' · ');
- return '<tr><td><input aria-label="Incluir '+e(r.desc)+'" type="checkbox" data-inc="'+key+'" '+(r.include?'checked ':'')+(r.dup?'disabled':'')+'></td><td>'+e(r.desc)
+ return '<tr><td><input aria-label="Incluir '+e(r.desc)+'" type="checkbox" data-inc="'+key+'" '+(r.include?'checked ':'')+(r.dup?'disabled':'')+'></td><td>'+e(r.desc)+' '+iconeDoCartao(r)
    +'<span class="sub">'+datas+(info?' · '+info:'')+'</span>'+sugestao+'<select aria-label="Categoria da importação" data-categ="'+key+'">'+cats(r.cat)+'</select></td>'
    +'<td><select aria-label="Natureza da importação" data-kind="'+key+'">'+Object.entries(naturezas).map(([v,t])=>opt(v,t,r.kind)).join('')+'</select></td><td class="num">'+money(r.amount)+'</td></tr>';
 }
