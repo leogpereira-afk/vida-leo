@@ -59,6 +59,26 @@ test('diferença estimada desconta todos os desembolsos, permite negativo e dist
  assert.match(document.getElementById('main').textContent,/Não é lucro realizado/);
 });
 
+test('participação abate os custos pagos do ganho estimado sobre as duas bases',()=>{
+ const {run,document}=setup();
+ run("E.aviao.aportes=[{valor:1000.10}];E.aviao.valorCotaAtual=1600.30;E.aviao.valorReferencia=1100.20;E.aviao.mensalidades=[{minhaCota:100.20,status:'Pago',pagoEm:'2025-02-01'},{minhaCota:800,status:'A Vencer'}];E.aviao.despesas=[{minhaCota:20.05,status:'Pago',natureza:'avulso'},{minhaCota:500,status:'Cancelado'}];E.gastos=[{valor:100.20,aviaoTipo:'mensalidades'}];filtro.aviaoGastosAno='2030'");
+ const render=()=>{
+   run("document.getElementById('main').replaceChildren();vParticipacaoAviao(document.getElementById('main'))");
+   return new Map([...document.querySelectorAll('[data-bid="av-valores"] dl div')]
+     .map(item=>[item.querySelector('dt').textContent,item.querySelector('dd').textContent]));
+ };
+ let valores=render();
+ assert.match(valores.get('Custos pagos acumulados · minha parte'),/120,25/);
+ assert.match(valores.get('Total desembolsado'),/1\.120,35/);
+ assert.match(valores.get('Resultado líquido estimado sobre aporte'),/479,95/);
+ assert.match(valores.get('Resultado líquido estimado sobre referência'),/379,85/);
+ run("E.aviao.mensalidades[1].status='Pago'");
+ valores=render();
+ assert.match(valores.get('Custos pagos acumulados · minha parte'),/920,25/);
+ assert.match(valores.get('Resultado líquido estimado sobre aporte'),/-.*320,05/);
+ assert.match(valores.get('Resultado líquido estimado sobre referência'),/-.*420,15/);
+});
+
 test('percentual usa desembolso histórico e não divide por base zero',()=>{
  const {run,document}=setup();
  run("E.aviao.aportes=[{valor:800}];E.aviao.despesas=[{minhaCota:200,status:'Pago'},{minhaCota:900,status:'Pendente'}];E.aviao.valorCotaAtual=1250");

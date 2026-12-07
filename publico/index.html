@@ -3576,6 +3576,7 @@ function resumoPlanilhaAviao(a){
   const aporte=soma(a.aportes||[],'valor');
   const atual=a.valorCotaAtual==null?null:+a.valorCotaAtual;
   const referencia=a.valorReferencia==null?null:+a.valorReferencia;
+  const custos=gastosDashboardAviao(a);
   const totalMensal=mensais.every(x=>totalMensalidadeAviao(a,x)!=null)?Math.round(mensais.reduce((s,x)=>s+(+totalMensalidadeAviao(a,x)||0),0)*100)/100:null;
   return {aporte,pago:soma(mensais.filter(x=>x.status==='Pago'),'minhaCota'),pendente:soma(pendentes,'minhaCota'),
     totalCotas:soma(mensais,'minhaCota'),totalMensal,
@@ -3584,6 +3585,10 @@ function resumoPlanilhaAviao(a){
     retornoAporte:atual!=null&&aporte>0?(atual-aporte)/aporte:null,
     ganhoReferencia:atual!=null&&referencia>0?atual-referencia:null,
     retornoReferencia:atual!=null&&referencia>0?(atual-referencia)/referencia:null,
+    gastosPagos:custos.gastosPagosHistorico,desembolsado:custos.desembolsado,
+    resultadoLiquidoAporte:aporte>0?custos.diferencaAtual:null,
+    resultadoLiquidoReferencia:Number.isFinite(atual)&&referencia>0?
+      (Math.round(atual*100)-Math.round(referencia*100)-Math.round(custos.gastosPagosHistorico*100))/100:null,
     despesas:soma(despesas,'valorTotal'),minhaParte:soma(despesas,'minhaCota'),
     combustivel:soma(despesas.filter(x=>x.categoria==='Combustível'),'valorTotal'),
     manutencaoExtra:soma(despesas.filter(x=>x.categoria==='Manutenção Extra'),'valorTotal')};
@@ -3605,11 +3610,13 @@ function vParticipacaoAviao(m){
       ['Participação societária',percentual(a.participacao)],['Valor de referência',dinheiro(a.valorReferencia)],
       ['Valor atual da cota',dinheiro(a.valorCotaAtual)],['Cota base (aeronave)',dinheiro(a.cotaBaseAeronave)],
       ['Ganho estimado sobre aporte',dinheiro(r.ganhoAporte)],['Ganho estimado sobre referência',dinheiro(r.ganhoReferencia)],
-      ['Retorno sobre aporte',percentual(r.retornoAporte)],['Retorno sobre referência',percentual(r.retornoReferencia)],
-      ['Minha manutenção mensal',dinheiro(a.manutencaoMinha)],['Custo mensal total atual',dinheiro(a.manutencaoTotalAtual)]]){
+      ['Retorno bruto sobre aporte',percentual(r.retornoAporte)],['Retorno bruto sobre referência',percentual(r.retornoReferencia)],
+      ['Minha manutenção mensal',dinheiro(a.manutencaoMinha)],['Custo mensal total atual',dinheiro(a.manutencaoTotalAtual)],
+      ['Custos pagos acumulados · minha parte',dinheiro(r.gastosPagos)],['Total desembolsado',dinheiro(r.desembolsado)],
+      ['Resultado líquido estimado sobre aporte',dinheiro(r.resultadoLiquidoAporte)],['Resultado líquido estimado sobre referência',dinheiro(r.resultadoLiquidoReferencia)]]){
       indicadores.appendChild(el('<div><dt>'+esc(t)+'</dt><dd>'+v+'</dd></div>'));
     }
-    superior.appendChild(secaoPlanilhaAviao('av-valores','Participação e valores','Estimativas patrimoniais; ganhos ainda não realizados.',indicadores,'Ajustar valores',modalValoresAviao));
+    superior.appendChild(secaoPlanilhaAviao('av-valores','Participação e valores','O resultado líquido estimado desconta os custos operacionais já pagos ao longo de todo o histórico.',indicadores,'Ajustar valores',modalValoresAviao));
     const sheet=el('<div class="aviao-planilha"></div>');sheet.appendChild(superior);m.appendChild(sheet);
 }
 function aviaoPainelMensalCustos(m){
