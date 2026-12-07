@@ -80,6 +80,23 @@ test('adapta as cobranças antigas e mantém o grupo salvo ao reclassificar o ca
   assert.equal(resumoComRecorrentes(db,['2030-06']).previsto,147000);
 });
 
+test('previsões da Casa começam na primeira competência nas duas telas de Gastos',async()=>{
+  const state={
+    casa:[{id:'prestacao',item:'Prestação ilustrativa',valor:200,ciclo:'Mensal',inicioCobranca:'2030-04'},
+      {id:'internet',item:'Internet ilustrativa',valor:40,ciclo:'Mensal'}],
+    assinaturas:[{id:'esporte',nome:'Atividade ilustrativa',valor:10,ciclo:'Mensal',esporteInicioCobranca:'2030-03'}]
+  };
+  const api=globalThis.GastosConta.criar({estado:()=>state,autorizado:()=>true,confirmarBase:async()=>{}});
+  const {db}=await api.ler({});
+  const {setup}=await import('./helpers/dom.mjs');
+  const app=setup();
+  app.run('Object.assign(E,'+JSON.stringify(state)+')');
+  const meses=['2030-01','2030-02','2030-03','2030-04','2030-05'];
+  assert.deepEqual(meses.map(m=>resumoComRecorrentes(db,[m]).previsto),[4000,4000,5000,25000,25000]);
+  assert.deepEqual(meses.map(m=>app.run('fixoMensal('+JSON.stringify(m)+')')),[40,40,50,250,250]);
+  assert.equal(db.rows.length,0);
+});
+
 test('uma cobrança liquida somente uma das duas recorrências equivalentes',()=>{
   const p=plano(), pagamentos=[compra({desc:p.desc,amount:p.amount})];
   const r=calcular([p,{...p,id:'segundo-contrato'}],pagamentos);

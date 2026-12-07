@@ -146,10 +146,11 @@
         const owner=ids.empresa(x.empresaId,x.empresa);
         const id=key+':'+x.id;
         const override=lista(meta.planClasses).find(p=>p.id===id);
+        const startMonth=/^\d{4}-(0[1-9]|1[0-2])$/.test(x.inicioCobranca)?x.inicioCobranca:x.esporteInicioCobranca;
         plans.push({id,desc:name(x)||'Sem descrição',owner,account:source(SEM_FONTE,owner),
           amount,cat:override?.cat||texto(x.categoria)||cat,sub:override?.sub||'',cycle:normal(x.ciclo)==='anual'?'Anual':'Mensal',
           ...(normal(x.ciclo)==='anual'&&dia(x.renova)?{renewalMonth:x.renova.slice(0,7)}:{}),
-          origin:'cadastro',...(x.esporteInicioCobranca?{startMonth:x.esporteInicioCobranca}:{})});
+          origin:'cadastro',...(startMonth?{startMonth}:{})});
       }
     }
     plans.push(...lista(meta.plans));

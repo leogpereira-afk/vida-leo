@@ -800,7 +800,7 @@ tr:hover .lixo{opacity:1}
 <script src="./rendimentos-dashboards.js?v=584e2abab5d7"></script>
 <script src="./rendimentos-avancado.js?v=e0f0c51cc606"></script>
 <script src="./gastos-modelo.js?v=140c20dfd008"></script>
-<script src="./gastos-conta.js?v=92a722db6f37"></script>
+<script src="./gastos-conta.js?v=e0ad236c3fd3"></script>
 <script src="./gastos-painel.js?v=9a5f69cacd65"></script>
 <script src="./saude-modelo.js?v=f4466fcfb8e5"></script>
 <script src="./saude-documentos.js?v=0607d7cf9d4a"></script>
@@ -13493,7 +13493,8 @@ function modalBem(x,novo=false){
 /* ---- custo fixo: o que debita sozinho todo mês (cadastro, não lançamento) ---- */
 const categoriasGasto=()=>[...new Set(['Casa','Filhos','Esposa',...CFG('catGasto')])];
 const valorMensal=(x,mes=mesAtual())=>{
-  if(x.esporteInicioCobranca && mes<x.esporteInicioCobranca)return 0;
+  const inicio=GastosModelo.mesValido(x.inicioCobranca)?x.inicioCobranca:x.esporteInicioCobranca;
+  if(inicio && mes<inicio)return 0;
   return x.ciclo==='Anual'?(+x.valor||0)/12:(+x.valor||0);
 };
 const ativos=l=>(l||[]).filter(x=>x.status!=='Cancelar'&&x.status!=='Cancelado');
