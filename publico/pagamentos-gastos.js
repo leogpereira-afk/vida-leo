@@ -134,6 +134,7 @@ async function aviaoGravarRegistro(tipo,dados,baseItem=null,{excluir=false,viage
   const vinculo={aviaoTipo:tipo,aviaoRegistroId:registro.id};
   const integrado=prepararGastoAutomatico(vinculo,aviaoRefPagamento(tipo,registro.id),pago?{
     oque:(a.nome||'Avião')+' · '+(aporte?'Aquisição da cota':mensal?'Mensalidade '+registro.competencia.slice(0,7):registro.descricao),
+    classe:aporte?'Outros':'Avião',
     valor:Math.round((aporte?registro.valor:registro.minhaCota)*100)/100,
     pagoEm:aporte?registro.data:registro.pagoEm,vencimento:mensal?registro.vencimento:'',
     ...pagamentoEmpresa(a.gastosEmpresaId)

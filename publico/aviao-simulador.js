@@ -1,4 +1,4 @@
-/* Tarifas privadas em centavos. A simulação não cria lançamentos financeiros. */
+/* Cenários privados em centavos. As simulações não alteram os lançamentos. */
 const parcelasHoraAviao = [
   ['manutencao', 'Manutenção'],
   ['reservaMotor', 'Reserva para caixa de motor'],
@@ -32,6 +32,11 @@ function estimarVooAviao(tarifas, dados) {
   return total.every(Number.isSafeInteger) ? {minutos, voo, pousos, hangar, total} : null;
 }
 
+function linhaSimulacaoAviao(dl, rotulo, valor) {
+  const dt = document.createElement('dt'), dd = document.createElement('dd');
+  dt.textContent = rotulo; dd.textContent = valor; dl.append(dt, dd);
+}
+
 function painelSimuladorAviao(container, cadastro) {
   const tarifas = cadastro.tarifasVoo;
   const hora = tarifaHoraAviao(tarifas);
@@ -45,14 +50,10 @@ function painelSimuladorAviao(container, cadastro) {
   const cabecalho = el('<header><h2>Simular viagem</h2><p>Estime o custo total da aeronave para esta rota.</p></header>');
   const ref = el('<details class="aviao-sim-ref"><summary></summary><dl></dl><p></p></details>');
   ref.querySelector('summary').textContent = moeda(hora) + ' por hora de voo · Ver composição';
-  const linha = (dl, rotulo, valor) => {
-    const dt = document.createElement('dt'), dd = document.createElement('dd');
-    dt.textContent = rotulo; dd.textContent = valor; dl.append(dt, dd);
-  };
   const dl = ref.querySelector('dl');
-  parcelasHoraAviao.forEach(([k, rotulo]) => linha(dl, rotulo, moeda(tarifas.horaCentavos[k]) + '/h'));
-  linha(dl, 'Tarifa por pouso', faixa(tarifas.pousoCentavos));
-  linha(dl, 'Hangaragem por atendimento ou pernoite', faixa(tarifas.hangaragemCentavos));
+  parcelasHoraAviao.forEach(([k, rotulo]) => linhaSimulacaoAviao(dl, rotulo, moeda(tarifas.horaCentavos[k]) + '/h'));
+  linhaSimulacaoAviao(dl, 'Tarifa por pouso', faixa(tarifas.pousoCentavos));
+  linhaSimulacaoAviao(dl, 'Hangaragem por atendimento ou pernoite', faixa(tarifas.hangaragemCentavos));
   ref.querySelector('p').textContent = tarifas.fonte ? 'Referência: ' + tarifas.fonte : 'Referência do cadastro da aeronave.';
   const form = el('<form class="aviao-sim-form" novalidate></form>');
   const campos = {};
@@ -102,10 +103,10 @@ function painelSimuladorAviao(container, cadastro) {
     if (!calc) { total.textContent = 'Informe a duração do voo para calcular.'; return; }
     total.textContent = faixa(calc.total);
     const duracao = Math.floor(calc.minutos / 60) + 'h' + String(calc.minutos % 60).padStart(2,'0');
-    linha(linhas, 'Voo · ' + duracao, moeda(calc.voo));
-    linha(linhas, 'Pousos · ' + dados.pousos, faixa(calc.pousos));
-    linha(linhas, 'Hangaragem · ' + dados.pernoites, faixa(calc.hangar));
-    linha(linhas, 'Outras despesas', moeda(dados.extras));
+    linhaSimulacaoAviao(linhas, 'Voo · ' + duracao, moeda(calc.voo));
+    linhaSimulacaoAviao(linhas, 'Pousos · ' + dados.pousos, faixa(calc.pousos));
+    linhaSimulacaoAviao(linhas, 'Hangaragem · ' + dados.pernoites, faixa(calc.hangar));
+    linhaSimulacaoAviao(linhas, 'Outras despesas', moeda(dados.extras));
   }
   form.addEventListener('input', atualizar);
   form.addEventListener('submit', e => {e.preventDefault(); atualizar();});
@@ -113,5 +114,99 @@ function painelSimuladorAviao(container, cadastro) {
   const quadro = el('<div class="aviao-sim-quadro"></div>');
   quadro.append(resultado, ref);
   painel.append(cabecalho, form, quadro);
+  container.appendChild(painel);
+}
+
+function centavosVendaAviao(valor) {
+  if (typeof valor === 'string') {
+    const texto = valor.trim().replace(/^R\$\s*/, '');
+    const brasileiro = /^\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?$/.test(texto);
+    if (!brasileiro && !/^\d+(?:[,.]\d{1,2})?$/.test(texto)) return null;
+    valor = Number((brasileiro ? texto.replaceAll('.', '') : texto).replace(',', '.'));
+  }
+  const centavos = typeof valor === 'number' && valor >= 0 ? Math.round(valor * 100) : NaN;
+  return Number.isSafeInteger(centavos) ? centavos : null;
+}
+
+function mesVendaAviao(data) {
+  const partes = /^(\d{4})-(0[1-9]|1[0-2])(?:-|$)/.exec(data || '');
+  return partes ? Number(partes[1]) * 12 + Number(partes[2]) - 1 : null;
+}
+
+function estimarVendaAviao(cadastro, historico, preco, meses, dataBase) {
+  const venda = centavosVendaAviao(preco), aporte = centavosVendaAviao(historico.aporte);
+  const pagos = centavosVendaAviao(historico.gastosPagos);
+  const prazo = String(meses ?? '').trim() === '' ? NaN : Number(meses);
+  const inicio = mesVendaAviao(dataBase), fim = inicio + prazo;
+  if ([venda, aporte, pagos, inicio].includes(null) || !Number.isSafeInteger(prazo) || prazo < 0 || !Number.isSafeInteger(fim)) return null;
+
+  const porCompetencia = new Map();
+  const semValor = new Set();
+  for (const cobranca of cadastro.mensalidades || []) {
+    if (cobranca.status === 'Cancelado') continue;
+    const mes = mesVendaAviao(cobranca.competencia) ?? mesVendaAviao(cobranca.vencimento);
+    if (mes === null || mes <= inicio || mes > fim) continue;
+    const valor = cobranca.status === 'Pago' ? 0 : centavosVendaAviao(cobranca.minhaCota);
+    porCompetencia.set(mes, (porCompetencia.get(mes) || 0) + (valor ?? 0));
+    if (valor === null) semValor.add(mes);
+  }
+  const mesesEstimados = prazo - porCompetencia.size + semValor.size;
+  const mensalidadeAtual = centavosVendaAviao(cadastro.manutencaoMinha);
+  if (mesesEstimados > 0 && mensalidadeAtual === null) return {mensalidades: null};
+  const mensalidades = [...porCompetencia.values()].reduce((soma, valor) => soma + valor, 0) + mesesEstimados * (mensalidadeAtual ?? 0);
+  const custo = aporte + pagos + mensalidades;
+  return Number.isSafeInteger(custo) ? {aporte, pagos, mensalidades, custo, resultado: venda - custo} : null;
+}
+
+function painelVendaAviao(container, cadastro, historico) {
+  if (!filtro.aviaoVenda || filtro.aviaoVenda.matricula !== cadastro.matricula) {
+    const atual = centavosVendaAviao(cadastro.valorCotaAtual);
+    filtro.aviaoVenda = {matricula: cadastro.matricula, preco: atual === null ? '' : brl(atual / 100), meses: '0'};
+  }
+  const rascunho = filtro.aviaoVenda;
+  const painel = el(`<div class="aviao-simulador aviao-sim-venda">
+    <h3>Simular venda da cota</h3>
+    <form class="aviao-sim-form" novalidate>
+      <div class="aviao-sim-grade">
+        <label>Preço de venda da sua cota (R$)<input name="precoVenda" inputmode="decimal" placeholder="Ex. 600.000,00"></label>
+        <label>Meses até a venda<input name="mesesVenda" type="number" inputmode="numeric" min="0" step="1"></label>
+      </div>
+    </form>
+    <p class="aviao-sim-venda-nota">Use 0 para vender agora. A projeção começa no próximo mês e usa a sua mensalidade atual nos meses sem cobrança cadastrada.</p>
+    <section class="aviao-sim-total" aria-live="polite" aria-atomic="true"><h4>Resultado estimado</h4><strong></strong><dl></dl></section>
+  </div>`);
+  const form = painel.querySelector('form'), preco = form.querySelector('[name="precoVenda"]'), prazo = form.querySelector('[name="mesesVenda"]');
+  const titulo = painel.querySelector('h4'), total = painel.querySelector('strong'), linhas = painel.querySelector('dl');
+  preco.value = rascunho.preco; prazo.value = rascunho.meses;
+  const moeda = valor => brl(valor / 100);
+  function atualizar() {
+    rascunho.preco = preco.value; rascunho.meses = prazo.value;
+    linhas.replaceChildren();
+    titulo.textContent = 'Resultado estimado';
+    total.classList.remove('aviao-sim-prejuizo');
+    const calculo = estimarVendaAviao(cadastro, historico, preco.value, prazo.value, hoje());
+    if (!calculo) {
+      total.textContent = 'Informe um preço válido e o prazo em meses inteiros.';
+      return;
+    }
+    if (calculo.mensalidades === null) {
+      total.textContent = 'Cadastre a sua mensalidade em Ajustar valores.';
+      return;
+    }
+    if (calculo.aporte === 0) {
+      total.textContent = 'Cadastre os pagamentos da aquisição para calcular o resultado.';
+      return;
+    }
+    titulo.textContent = calculo.resultado < 0 ? 'Prejuízo estimado' : 'Lucro estimado na venda';
+    total.textContent = moeda(calculo.resultado);
+    total.classList.toggle('aviao-sim-prejuizo', calculo.resultado < 0);
+    linhaSimulacaoAviao(linhas, 'Aporte na cota', moeda(calculo.aporte));
+    linhaSimulacaoAviao(linhas, 'Custos operacionais já pagos', moeda(calculo.pagos));
+    linhaSimulacaoAviao(linhas, 'Mensalidades projetadas até a venda', moeda(calculo.mensalidades));
+    linhaSimulacaoAviao(linhas, 'Custo total até a venda', moeda(calculo.custo));
+  }
+  form.addEventListener('input', atualizar);
+  form.addEventListener('submit', ev => { ev.preventDefault(); atualizar(); });
+  atualizar();
   container.appendChild(painel);
 }
