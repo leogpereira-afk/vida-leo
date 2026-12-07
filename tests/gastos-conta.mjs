@@ -116,3 +116,54 @@ test('ocultar na conta retira do painel e mantém origens, edição dos vizinhos
   assert.deepEqual(E.gastosPainel.idsForaGastosPessoais,[compra.id,pix.id]);
   assert.deepEqual(E.gastos.find(g=>g.id===vizinha.id).valor,40);
 });
+
+test('fatura conferida aceita só categoria e subcategoria e conserva o documento original',async()=>{
+  const historico=exemplo({mes:'2031-05',oque:'Parcela de teste',valor:52.31,idImportacaoFatura:'conferencia-teste',
+    importacaoFatura:{banco:'Cartão exemplo',tipo:'Parcela de compra',dataCompra:'2031-03-14',parcela:'03/06'},
+    escopoGasto:'demais',obs:'Observação original',vencimento:'2031-05-11',detalheGastos:{legado:{campo:'preservar'}},
+    anexos:[{nome:'Nota de exemplo'}]});
+  const {api,E}=fixture({gastos:[structuredClone(historico)]});
+  let {version,db}=await api.ler(catalogo);
+  assert.deepEqual([db.rows[0].locked,db.rows[0].monthOnly,db.rows[0].classificacaoEditavel],[true,true,true]);
+  const forcas=[{amount:777},{date:'2031-05-09'},{desc:'outra'},{account:'sem-fonte'},{kind:'fatura'},
+    {locked:false},{classificacaoEditavel:false},{monthOnly:false},{parts:[{cat:'Casa',amount:5231}]},
+    {purchaseDate:'2031-03-15'},{installment:'04/06'},{owner:'empresa:x'},{origemRef:'vinculo-forcado'}];
+  for(const alteracao of forcas){
+    const outro=structuredClone(db);
+    Object.assign(outro.rows[0],{cat:'Alimentação',...alteracao});
+    await assert.rejects(api.salvar(version,outro),/categoria|classifica|origem/);
+    assert.deepEqual(E.gastos,[historico]);
+  }
+  db.rows[0].cat='Alimentação';
+  ({version,db}=await api.salvar(version,db));
+  assert.deepEqual(E.gastos,[{...historico,classe:'Alimentação'}]);
+  db.rows[0].sub='Restaurante';
+  await api.salvar(version,db);
+  const esperado={...historico,classe:'Alimentação',detalheGastos:{...historico.detalheGastos,sub:'Restaurante'}};
+  assert.deepEqual(E.gastos,[esperado]);
+  const outra=fixture(structuredClone(E));
+  const [r]=(await outra.api.ler(catalogo)).db.rows;
+  assert.deepEqual([r.cat,r.sub,r.monthOnly,r.classificacaoEditavel],['Alimentação','Restaurante',true,true]);
+});
+
+test('vínculos, obra, rateio e identificação de fatura incompleta continuam protegidos',async()=>{
+  const fatura=exemplo({idImportacaoFatura:'conferencia-teste',importacaoFatura:{banco:'Emissor exemplo'}});
+  const protegido=[
+    {...fatura,id:'obra',escopoGasto:'obra',projetoObra:'Projeto exemplo'},
+    {...fatura,id:'saude',origemRef:'saude:teste'},
+    {...fatura,id:'integracao'},
+    {...fatura,id:'partes',detalheGastos:{parts:[{cat:'Casa',amount:3210}]}},
+    {...fatura,id:'sem-emissor',importacaoFatura:{}},
+    {...fatura,id:'sem-documento',importacaoFatura:null,detalheGastos:{classificacaoEditavel:true}}
+  ];
+  const {api,E}=fixture({gastos:structuredClone(protegido)},{vinculado:g=>g.id==='integracao'});
+  const {version,db}=await api.ler(catalogo);
+  for(const r of db.rows){
+    assert.equal(r.locked,true);
+    assert.notEqual(r.classificacaoEditavel,true);
+    const outro=structuredClone(db),linha=outro.rows.find(x=>x.id===r.id);
+    Object.assign(linha,{classificacaoEditavel:true,cat:'Alimentação'});
+    await assert.rejects(api.salvar(version,outro),/categoria|classifica|origem/);
+  }
+  assert.deepEqual(E.gastos,protegido);
+});

@@ -103,6 +103,7 @@
         ? ids.empresa(gasto.empresaId,gasto.empresa||gasto.empresaNome) : more.owner || PESSOAL;
       const fatura=gasto.importacaoFatura;
       const emissor=texto(fatura?.banco);
+      const vinculado=Boolean(opcoes.vinculado?.(gasto)||gasto.origemRef);
       let fonte=more.account;
       if(!fonte && emissor){
         // O arquivo conferido identifica o emissor, sem últimos dígitos ou titular.
@@ -118,13 +119,18 @@
         owner,account:source(fonte||SEM_FONTE,owner),cycle:more.cycle||'Avulsa',
         ...(dia(fatura?.dataCompra)?{purchaseDate:fatura.dataCompra}:{}),
         ...(fatura?.parcela?{installment:fatura.parcela}:{}),
-        locked: Boolean(projeto||gasto.idImportacaoFatura||opcoes.vinculado?.(gasto)||gasto.origemRef)};
+        locked: Boolean(projeto||gasto.idImportacaoFatura||vinculado)};
+      // A permissão deriva do livro original a cada leitura, nunca dos metadados importados.
+      delete row.classificacaoEditavel;
+      if(texto(gasto.idImportacaoFatura)&&emissor&&!vinculado&&gasto.escopoGasto!=='obra'&&!texto(gasto.projetoObra)&&!more.parts?.length){
+        row.classificacaoEditavel=true;
+      }
       // Uma edição do livro original pode ter alterado o total ou a categoria.
       if(row.parts && (!row.parts.some(p=>p.cat===row.cat) || row.parts.reduce((a,p)=>a+p.amount,0)!==amount)) delete row.parts;
       (ocultos.has(row.id) ? arquivados : rows).push(row);
     }
     for(const item of lista(meta.movimentos)) {
-      const row = {...item};delete row.gastoOriginal;
+      const row = {...item};delete row.gastoOriginal;delete row.classificacaoEditavel;
       row.account=source(row.account||SEM_FONTE,row.owner||PESSOAL);
       (ocultos.has(row.id) ? arquivados : rows).push(row);
     }
@@ -218,6 +224,20 @@
       if(r.key)keys.add(r.key);
       const original=base.get(r.id);
       if(igual(original,r))continue;
+      if(r.classificacaoEditavel!==original?.classificacaoEditavel)throw Error('A permissão de classificação é definida na origem.');
+      if(original?.classificacaoEditavel){
+        const esperado={...original,cat:r.cat,sub:r.sub};
+        if(!igual(esperado,r)||typeof r.cat!=='string'||!r.cat.trim()||typeof r.sub!=='string'){
+          throw Error('Nesta fatura, edite somente a categoria e a subcategoria.');
+        }
+        const gasto=gastos.get(r.id);
+        const novo={...gasto};
+        if(r.cat!==original.cat)novo.classe=r.cat.trim();
+        if(r.sub!==original.sub)novo.detalheGastos={...gasto.detalheGastos,sub:r.sub.trim()};
+        gastos.set(r.id,novo);
+        alterados.add(r.id);
+        continue;
+      }
       if(original?.locked)throw Error('Este gasto está vinculado a outro cadastro. Edite-o na origem.');
       if(!original && gastos.has(r.id))throw Error('Este identificador já existe no livro de Gastos.');
       validarMovimento(r,accounts,ownerIds);

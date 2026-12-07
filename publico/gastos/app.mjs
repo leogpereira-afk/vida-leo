@@ -139,7 +139,7 @@ function periodControls() {
 }
 
 function render(){
- const tabs = ['Gastos do mês','Dashboards','Recorrentes'];
+ const tabs = ['Gastos do mês','Dashboards','Recorrentes','Conferências'];
  $('#tabs').innerHTML=tabs.map(t=>'<button data-a="tab" data-id="'+t+'" aria-current="'+(t===tab)+'">'+(t===tabs[0]&&range!=='mes'?'Lançamentos':t)+'</button>').join('');
  $('#controls').innerHTML=periodControls();
  const back = dashboardReturn && tab === 'Gastos do mês'
@@ -147,7 +147,7 @@ function render(){
  const semPeriodo=Number(db.semPeriodo) || 0;
  const historico=range==='todo' && tab!=='Recorrentes' && semPeriodo>0
    ? '<div class="list-meta">'+semPeriodo+(semPeriodo===1?' registro da conta precisa':' registros da conta precisam')+' de revisão para entrar nos totais por período. '+button('Ver cadastros e histórico','legacy','','textbtn')+'</div>' : '';
- $('#page').innerHTML=back+(tab==='Dashboards'?dashboard():tab==='Recorrentes'?recorrentes():gastos())+historico;
+ $('#page').innerHTML=back+(tab==='Dashboards'?dashboard():tab==='Recorrentes'?recorrentes():tab==='Conferências'?conferencias():gastos())+historico;
 }
 function situacaoDoConsumo(lancamentos) {
  const consumoNoPeriodo=lancamentos.filter(consumo);
@@ -171,8 +171,10 @@ function valoresDaCategoria(grupo, fracao) {
   +'<td class="month-share">'+percentual+'</td>';
 }
 function categoriasDoMes(resumo) {
- const {grupos, conciliados, semMesAnual} = resumo;
- if (!grupos.length) return '';
+ const {conciliados,semMesAnual}=resumo;
+ if (!resumo.grupos.length) return '';
+ const grupos=resumo.grupos.filter(g=>!tipoDeConferencia(g.nome));
+ const emConferencia=resumo.grupos.filter(g=>tipoDeConferencia(g.nome));
  const limite = 5;
  const linha = grupo => '<tr data-a="monthCategoryDetail" data-id="'+e(grupo.nome)+'"><th scope="row">'
   +'<button type="button" class="category-open" aria-haspopup="dialog" aria-label="Ver composição de '+e(grupo.nome)+'">'+e(grupo.nome)+'</button></th>'
@@ -180,6 +182,11 @@ function categoriasDoMes(resumo) {
  const extras = grupos.slice(limite);
  const botao = extras.length ? '<button type="button" class="textbtn" data-a="monthCategories" aria-controls="mais-categorias" aria-expanded="false" data-count="'+grupos.length+'">Ver todas as '+grupos.length+' categorias</button>' : '';
  const notas = [];
+ if(emConferencia.length){
+   const valor=soma(emConferencia,g=>g.total);
+   const parcela=resumo.total ? ' ('+e(participacaoDoMes(valor/resumo.total))+' do mês)' : '';
+   notas.push('O total inclui '+money(valor)+parcela+' em '+button('Conferências','tab','Conferências','textbtn')+'.');
+ }
  if (!resumo.total) notas.push('Percentuais indisponíveis porque o total do mês é zero.');
  if (conciliados) notas.push(conciliados===1 ? '1 recorrente já incluído nos lançamentos.' : conciliados+' recorrentes já incluídos nos lançamentos.');
  if (semMesAnual) notas.push(semMesAnual===1 ? '1 recorrente anual rateado por mês.' : semMesAnual+' recorrentes anuais rateados por mês.');
@@ -245,8 +252,42 @@ function abrirCategoriaDoMes(nome) {
  const contexto = [nomeMes(m),account ? conta(account).name : '',participacao].filter(Boolean).map(e).join(' · ');
  modal(nome,'<div class="category-detail-summary"><strong>'+money(grupo.total)+'</strong><small>'+contexto+'</small></div>'+listas);
 }
+function tipoDeConferencia(categoria) {
+ const nome=norm(categoria);
+ if(nome==='obra a conferir')return 'obra';
+ if(!nome || nome==='a classificar' || nome==='a conferir')return 'categoria';
+ return '';
+}
+function partesVisiveis(r){
+ const partes=parcelas(r);
+ if(tab!=='Conferências')return partes.filter(p=>!tipoDeConferencia(p.cat));
+ return partes.filter(p=>{
+   const tipo=tipoDeConferencia(p.cat);
+   if(scope==='obra')return tipo==='obra';
+   if(scope==='pendentes')return tipo==='categoria';
+   return Boolean(tipo);
+ });
+}
+function resumoDasConferencias(rs) {
+ const pendentes=rs.filter(r=>consumo(r)&&parcelas(r).some(p=>tipoDeConferencia(p.cat)));
+ const valor=soma(pendentes,r=>soma(parcelas(r).filter(p=>tipoDeConferencia(p.cat)),p=>p.amount));
+ const natureza=rs.filter(r=>r.kind==='revisar');
+ const bancarios=natureza.filter(r=>conta(r.account).type==='banco');
+ return {pendentes,valor,natureza,
+   saidas:soma(bancarios.filter(r=>r.amount>0),r=>r.amount),
+   entradas:soma(bancarios.filter(r=>r.amount<0),r=>-r.amount)};
+}
+function atalhoDeConferencias(resumo,total){
+ const percentual=total ? participacaoDoMes(resumo.valor/total)+' do consumo lançado' : 'Total lançado zerado';
+ const qtd=resumo.pendentes.length+resumo.natureza.length;
+ return '<div class="card conferencias-atalho"><h3>'+button('Abrir conferências','tab','Conferências','textbtn')+'</h3>'
+   +'<strong>'+qtd+'</strong><small>'+money(resumo.valor)+' em consumo · '+e(percentual)+'</small></div>';
+}
+function listaDoPeriodo(titulo,scopes,contagem){
+ return '<section class="panel"><div class="section"><div><h2>'+titulo+'</h2><small>'+contagem+'</small></div><div class="actions">'+button('Categorias','manage')+button('Cobertura','coverage')+'</div></div><div class="list-tools"><label class="searchbox"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Buscar lançamento" id="q" placeholder="Buscar nome, categoria ou valor" value="'+e(query)+'"><kbd aria-hidden="true">/</kbd></label><div class="flex scope-tabs">'+scopes.map(([v,t])=>'<button type="button" data-a="scope" data-id="'+v+'" aria-pressed="'+(scope===v)+'" class="'+(scope===v?'active':'')+'">'+t+'</button>').join('')+'</div></div><div id="table">'+listArea()+'</div></section>';
+}
 function gastos(){
- const rs=rows(),ds=data(),pending=rs.filter(r=>consumo(r)&&parcelas(r).some(p=>p.cat===PEND));
+ const rs=rows(),ds=data();
  const situacao=situacaoDoConsumo(rs);
  const resumo=range==='mes' ? resumoComRecorrentes(db,[m],'',account) : null;
  const conhecido=hasKnown();
@@ -254,24 +295,49 @@ function gastos(){
    ? card('Total do mês',money(conhecido || resumo.temPrevisao ? resumo.total : null),
        (conhecido ? coverageLabel() : 'Sem lançamentos')+(resumo.temPrevisao ? ' · inclui recorrentes' : ''),true)
    : card(situacao.titulo,money(conhecido?ds.total:null),coverageLabel()+' · '+(situacao.nota||'compras menos estornos'),true);
- const scopes=[['todos','Todos'],['pendentes','A classificar'],['natureza','Natureza a conferir'],['assinaturas','Assinaturas'],['banco','Extrato bancário']];
+
+ const scopes=[['todos','Todos'],['assinaturas','Assinaturas'],['banco','Extrato bancário']];
  if(scope==='consumo')scopes.splice(1,0,['consumo','Compras e estornos']);
- const count = scope === 'consumo' ? rs.filter(consumo).length : rs.length;
- const countLabel = scope === 'consumo' ? (count === 1 ? ' lançamento de consumo' : ' lançamentos de consumo') : (count === 1 ? ' movimento no período' : ' movimentos no período');
+ const apresentaveis=rs.filter(r=>consumo(r) ? partesVisiveis(r).length : r.kind!=='revisar');
+ const count=scope==='consumo'?apresentaveis.filter(consumo).length:apresentaveis.length;
+ const countLabel=scope==='consumo'?' de consumo no período':' no período';
  const bank=rs.filter(r=>conta(r.account).type==='banco');
  const bankPresent=bank.length||docRows().some(d=>conta(d.account).type==='banco');
  const out=soma(bank.filter(r=>r.amount>0),r=>r.amount);
- return '<div class="cards">'+primeiroCard+card('Saídas bancárias',money(bankPresent?out:null),'Débitos em extratos, incluindo faturas')+card('A classificar',String(pending.length),money(soma(pending,r=>soma(parcelas(r).filter(p=>p.cat===PEND),p=>p.amount)))+' em consumo')+'</div>'+(resumo?categoriasDoMes(resumo):'')+'<section class="panel"><div class="section"><div><h2>Lançamentos</h2><small>'+count+countLabel+'</small></div><div class="actions">'+button('Categorias','manage')+button('Cobertura','coverage')+'</div></div><div class="list-tools"><label class="searchbox"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg><input type="search" aria-label="Buscar lançamento" id="q" placeholder="Buscar nome, categoria ou valor" value="'+e(query)+'"><kbd aria-hidden="true">/</kbd></label><div class="flex scope-tabs">'+scopes.map(([v,t])=>button(t,'scope',v,scope===v?'active':'')).join('')+'</div></div><div id="table">'+listArea()+'</div></section>';
+
+ return '<div class="cards">'+primeiroCard+card('Saídas bancárias',money(bankPresent?out:null),'Débitos em extratos, incluindo faturas')
+   +atalhoDeConferencias(resumoDasConferencias(rs),ds.total)+'</div>'+(resumo?categoriasDoMes(resumo):'')
+   +listaDoPeriodo('Lançamentos',scopes,count+(count===1?' lançamento':' lançamentos')+countLabel);
+}
+function conferencias(){
+ const rs=rows(),revisao=resumoDasConferencias(rs), total=soma(rs.filter(consumo),r=>r.amount);
+ const percentual=total ? ' · '+participacaoDoMes(revisao.valor/total)+' do consumo lançado' : '';
+ const cards='<div class="cards">'+card('Consumo em revisão',money(revisao.valor),revisao.pendentes.length+' lançamentos'+percentual,true)
+   +card('Saídas bancárias a conferir',money(revisao.saidas),'Débitos de natureza pendente')
+   +card('Entradas bancárias a conferir',money(revisao.entradas),'Créditos de natureza pendente')+'</div>';
+ let previstos='';
+ if(range==='mes' && scope!=='natureza'){
+   const grupos=resumoComRecorrentes(db,[m],'',account).grupos.filter(g=>{
+     const tipo=tipoDeConferencia(g.nome);
+     return tipo && (scope==='todos' || tipo===(scope==='obra'?'obra':'categoria'));
+   });
+   const itens=grupos.flatMap(g=>g.itens.filter(i=>i.tipo==='previsto'));
+   if(itens.length)previstos='<details class="panel"><summary>Recorrentes previstos em revisão · '+money(soma(itens,i=>i.valor))+'</summary><ul class="category-detail-items">'+itens.map(itemDaCategoria).join('')+'</ul>'+button('Ver recorrentes','tab','Recorrentes','textbtn')+'</details>';
+ }
+ const n=revisao.pendentes.length+revisao.natureza.length;
+ const scopes=[['todos','Todos'],['pendentes','Categoria'],['obra','Obra'],['natureza','Natureza']];
+ return cards+listaDoPeriodo('Conferências',scopes,n+(n===1?' lançamento':' lançamentos')+' no período')+previstos;
 }
 function listRows() {
  const padraoDia=/\b(?:\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})\b/g;
  const diasExatos=(query.match(padraoDia)||[]).map(dataISO);
  const tokens = norm(query.replace(padraoDia,' ')).split(' ').filter(Boolean);
  return rows().filter(r => {
-   const parts = parcelas(r);
+   const parts = consumo(r) ? partesVisiveis(r) : [];
+   if(consumo(r) ? !parts.length : (tab==='Conferências') !== (r.kind==='revisar'))return false;
    if (scope === 'consumo' && !consumo(r)) return false;
    if (group && (!consumo(r) || !parts.some(p => p.cat === group))) return false;
-   if (scope === 'pendentes' && !(consumo(r) && parts.some(p => p.cat === PEND))) return false;
+   if ((scope==='pendentes'||scope==='obra') && !consumo(r))return false;
    if (scope === 'natureza' && r.kind !== 'revisar') return false;
    if (scope === 'assinaturas' && !(consumo(r) && assinatura(r))) return false;
    if (scope === 'banco' && conta(r.account)?.type !== 'banco') return false;
@@ -279,13 +345,17 @@ function listRows() {
    const {referencia,dia,compra}=datasDoRegistro(r);
    if (!diasExatos.every(d=>d && (d===dia || d===compra))) return false;
    const fields = [r.desc, dono(r.owner), conta(r.account)?.name, referencia, dataBR(referencia), nomeMes(referencia), dia, dataBR(dia), compra, dataBR(compra), r.cycle,
-     naturezas[r.kind], assinatura(r)?'assinatura':'', money(r.amount), ...parts.flatMap(p => [p.cat,p.sub])];
+     naturezas[r.kind], assinatura(r)?'assinatura':'', money(r.amount), money(amountInGroup(r)), ...parts.flatMap(p => [p.cat,p.sub])];
    if (parts.some(p => p.cat === 'Inteligência artificial')) fields.push('IA', 'I.A.');
    const searchable = norm(fields.join(' '));
    return tokens.every(t => searchable.includes(t));
  });
 }
-function amountInGroup(r){return group?soma(parcelas(r).filter(p=>p.cat===group),p=>p.amount):r.amount}
+function amountInGroup(r){
+ if(!consumo(r))return r.amount;
+ const partes=partesVisiveis(r);
+ return soma(group ? partes.filter(p=>p.cat===group) : partes,p=>p.amount);
+}
 function breakdown(rs){
  if(!group)return '';
  const subcategories=new Map();
@@ -305,13 +375,14 @@ function listArea(){const rs=listRows();
  (checked.size?'<div class="notice">'+checked.size+' selecionados · '+button('Classificar em lote','batch','','textbtn')+'</div>':'')+
  (rs.length?'<table class="list"><thead><tr><th></th><th scope="col" class="desktop">Data / referência</th><th scope="col">Lançamento</th><th scope="col" class="desktop">Categoria / natureza</th><th scope="col" class="num">Valor</th></tr></thead><tbody>'+visible.map(r=>{
    const quando=quandoDoRegistro(r);
-   const categoria=consumo(r)?(r.parts?.length?'Dividido em '+r.parts.length+' categorias':r.cat):naturezas[r.kind];
+   const categoria=consumo(r)?[...new Set(partesVisiveis(r).map(p=>p.cat||PEND))].join(' · '):naturezas[r.kind];
+   const parcial=r.parts?.length && amountInGroup(r)!==r.amount ? '<small class="sub">de '+money(r.amount)+'</small>' : '';
    return '<tr><td><label class="pick"><input type="checkbox" '+(r.locked?'disabled ':'')+'aria-label="Selecionar '+e(r.desc)+'" data-check="'+e(r.id)+'" '+(checked.has(r.id)?'checked':'')+'></label></td>'+
      '<td class="desktop data-linha">'+quando+'</td><td><span class="data-no-celular">'+quando+'</span>'+button(e(r.desc),'edit',r.id,'textbtn')+' '+iconeDoCartao(r)+
      '<span class="sub">'+e(conta(r.account).name)+' · '+e(dono(r.owner))+'</span><span class="mobilecat">'+e(categoria)+'</span></td>'+
      '<td class="desktop">'+e(categoria)+'<span class="sub">'+e(consumo(r)?[r.sub,r.cycle==='Avulsa'?'':r.cycle].filter(Boolean).join(' · '):'')+
-     '</span></td><td class="num">'+money(amountInGroup(r))+'</td></tr>';
- }).join('')+'</tbody></table>'+pager:query?'<p class="empty">Tente outra palavra, categoria ou data.</p>':'<p class="empty">Nenhum lançamento neste recorte. '+button('Importar arquivo','import','','textbtn')+'</p>');
+     '</span></td><td class="num">'+money(amountInGroup(r))+parcial+'</td></tr>';
+ }).join('')+'</tbody></table>'+pager:query?'<p class="empty">Tente outra palavra, categoria ou data.</p>':tab==='Conferências'?'<p class="empty">Nenhuma pendência neste recorte.</p>':'<p class="empty">Nenhum lançamento neste recorte. '+button('Importar arquivo','import','','textbtn')+'</p>');
 }
 function previousCompare(){
  if(range!=='mes')return '';
@@ -370,9 +441,6 @@ function dashboardBase() {
   metric('faturas', 'Pagamentos de fatura', movements.filter(r => bank(r) && r.kind === 'fatura' && r.amount > 0), {known: bankKnown, hint: 'Débitos bancários usados para liquidar a fatura. O consumo já aparece nas compras do cartão.'});
   metric('transferencias', 'Transferências próprias de saída', movements.filter(r => bank(r) && r.kind === 'transferencia' && r.amount > 0), {known: bankKnown});
   metric('reembolsos', 'Reembolsos recebidos no banco', movements.filter(r => bank(r) && r.kind === 'reembolso' && r.amount < 0), {known: bankKnown, value: r => -r.amount});
-  const pendingValue = r => soma(parcelas(r).filter(p => p.cat === PEND), p => p.amount);
-  metric('pendentes', 'Consumo a classificar', observed.filter(r => parcelas(r).some(p => p.cat === PEND)), {known, value: pendingValue});
-  metric('natureza', 'Movimentos a conferir', movements.filter(r => r.kind === 'revisar'), {known, hint: 'Natureza pendente. Valores em sentido de débito aparecem positivos e créditos, negativos.'});
   const accounts = contas.filter(a => !account || a.id === account);
   for (const a of accounts) {
     metric('conta-' + a.id, a.name, observed.filter(r => r.account === a.id), {known: observedSource(a), hint: 'Consumo líquido pago por esta fonte.'});
@@ -460,10 +528,11 @@ function dashboard() {
   const {records} = b;
   const averageByCat = new Map();
   for (const row of b.averageRows) {
-    for (const p of parcelas(row)) averageByCat.set(p.cat, (averageByCat.get(p.cat) || 0) + p.amount);
+    for (const p of parcelas(row).filter(p=>!tipoDeConferencia(p.cat))) averageByCat.set(p.cat, (averageByCat.get(p.cat) || 0) + p.amount);
   }
   const annualValue = name => b.closed.length ? Math.round((averageByCat.get(name) || 0) / b.closed.length) : null;
-  const visibleCategories = new Map(ds.groups.map(g => [g.name, g]));
+  const gruposConfirmados=ds.groups.filter(g=>!tipoDeConferencia(g.name));
+  const visibleCategories = new Map(gruposConfirmados.map(g => [g.name, g]));
   for (const name of averageByCat.keys()) {
     if (!visibleCategories.has(name)) visibleCategories.set(name, {name, total: b.known ? 0 : null, share: ds.total > 0 ? 0 : null});
   }
@@ -474,11 +543,11 @@ function dashboard() {
       dashboardDetailButton(id, missing ? (id === 'media' ? 'Sem média' : 'Sem dados') : money(item.amount), 'dash-amount' + (missing ? ' dash-unavailable' : '')) +
       '<small>' + hint + '</small></div>';
   }
-  function metricRows(ids, count = false) {
+  function metricRows(ids) {
     return '<div class="dash-lines">' + ids.map(id => {
       const item = records.get(id);
       return '<button type="button" data-a="dashDetail" data-id="' + e(id) + '"><span>' + e(item.name) + '</span><span>' +
-        (count && item.amount !== null ? '<small>' + item.list.length + ' lanç.</small> ' : '') + '<b>' + money(item.amount) + '</b></span></button>';
+        '<b>' + money(item.amount) + '</b></span></button>';
     }).join('') + '</div>';
   }
   function disclosure(title, subtitle, contents) {
@@ -498,13 +567,12 @@ function dashboard() {
   const top = '<div class="cards dash-cards">' +
     metricCard('consumo', [b.known ? 'Compras menos estornos' : 'Sem movimentos ou documentos no período', coverageHint, records.get('consumo').hint].filter(Boolean).join(' · '), coverageBadge) +
     metricCard('media', averageHint) + metricCard('assinaturas', subHint) + '</div>';
-  const positiveGroups = ds.groups.filter(g => g.total > 0);
+  const positiveGroups = gruposConfirmados.filter(g => g.total > 0);
   const ranked = positiveGroups.slice(0, 4);
   const showShare = ds.total > 0;
   const scale = Math.max(1, ranked[0]?.share || 0);
   const shareDescription = showShare ? 'Participação no consumo líquido do período.' : 'Percentuais exigem consumo líquido positivo.';
   function categoryTone(name) {
-    if (name === PEND || /\ba conferir\b/.test(norm(name))) return ' review';
     if (norm(name) === 'outros') return ' other';
     return '';
   }
@@ -523,17 +591,18 @@ function dashboard() {
       '</td>' + (showAverage ? '<td class="num dash-average-col">' + average + '</td>' : '') +
       (showShare ? '<td class="num">' + pct(g.share) + '</td>' : '') + '</tr>';
   }).join('');
+  const revisao=resumoDasConferencias(b.movements);
+  const participacao=ds.total ? ' ('+e(participacaoDoMes(revisao.valor/ds.total))+' do consumo líquido)' : '';
+  const notaRevisao=revisao.pendentes.length ? '<p class="category-notes">O consumo inclui '+money(revisao.valor)+participacao+' em '+button('Conferências','tab','Conferências','textbtn')+'.</p>' : '';
   const categories = '<section class="panel"><div class="section"><div><h2>Gastos por categoria</h2><small>Selecione uma categoria para ver suas subcategorias e compras.</small></div></div>' +
     (categoryRows ? '<div class="scroll"><table class="list dash-category-table"><thead><tr><th scope="col">Categoria</th><th scope="col" class="num">Total no período</th>' +
     (showAverage ? '<th scope="col" class="num dash-average-col">' + e(b.averageTitle) + '</th>' : '') +
     (showShare ? '<th scope="col" class="num">Participação</th>' : '') + '</tr></thead><tbody>' + categoryRows + '</tbody></table></div>' :
-    '<p class="empty">' + (b.known ? 'Nenhuma categoria com gastos nesta seleção.' : 'Sem dados para este período.') + '</p>') + '</section>';
-  const pending = new Set([...records.get('pendentes').list, ...records.get('natureza').list]).size;
+    '<p class="empty">' + (b.known ? 'Nenhuma categoria classificada nesta seleção.' : 'Sem dados para este período.') + '</p>') + notaRevisao + '</section>';
   const more = '<section class="panel dash-details">' +
     disclosure('Movimentação bancária', 'Entradas, saídas e faturas', metricRows(['entradas','saidas','faturas','transferencias','reembolsos'])) +
     disclosure('Composição do consumo', 'Compras e estornos', metricRows(['compras','estornos',...(records.has('futuros')?['ateAtual','futuros']:[]),'consumo'])) +
-    disclosure('Contas e cartões', 'Consumo por fonte de pagamento', metricRows(b.accounts.map(a => 'conta-' + a.id))) +
-    disclosure('Pendências', pending + (pending === 1 ? ' lançamento' : ' lançamentos'), metricRows(['pendentes','natureza'], true)) + '</section>';
+    disclosure('Contas e cartões', 'Consumo por fonte de pagamento', metricRows(b.accounts.map(a => 'conta-' + a.id))) + '</section>';
   return '<div class="dash-board">' + top + '<div class="grid2">' + dashboardSeries(b.months) + rank + '</div>' + categories + more + '</div>';
 }
 function recorrentes(){
@@ -567,6 +636,27 @@ function showCoverage(months=period()){
 }
 function editor(id){
  const existing=db.rows.find(x=>x.id===id);
+ if(tab==='Conferências' && existing?.classificacaoEditavel===true){
+   modal('Classificar lançamento','<p><strong>'+e(existing.desc)+'</strong> · '+money(existing.amount)+'</p><p>'+quandoDoRegistro(existing)+' · '+e(conta(existing.account).name)+'</p>'
+    +'<form id="classificar-historico">'+field('Categoria','<select name="cat">'+cats(existing.cat)+'</select>')
+    +field('Subcategoria','<input name="sub" maxlength="120" value="'+e(existing.sub)+'" list="subs"><datalist id="subs"></datalist>')
+    +'<button type="submit" class="primary">Salvar classificação</button></form>');
+   const form=$('#classificar-historico'),categoria=form.querySelector('[name="cat"]'),sub=form.querySelector('[name="sub"]');
+   const atualizarSugestoes=()=>{$('#subs').innerHTML=options(db.cats[categoria.value]||[],'')};
+   atualizarSugestoes();
+   categoria.onchange=()=>{sub.value='';atualizarSugestoes()};
+   form.onsubmit=ev=>{
+     ev.preventDefault();
+     const cat=categoria.value,detalhe=sub.value.trim();
+     save(d=>{
+       const registro=d.rows.find(r=>r.id===id);
+       if(!registro?.classificacaoEditavel)throw Error('Atualize a conta para conferir a origem deste lançamento.');
+       registro.cat=cat;
+       registro.sub=detalhe;
+     });
+   };
+   return;
+ }
  if(existing?.locked || existing?.monthOnly){
    modal(existing.desc,'<p>'+quandoDoRegistro(existing)+'</p><p>'+e(dono(existing.owner))+'</p><strong>'+money(existing.amount)+'</strong><p>Os detalhes e a edição deste registro ficam no cadastro de origem.</p>'+button('Abrir cadastros','legacy'));
    return;
@@ -826,6 +916,8 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]
  if(a==='pick'||a==='drillMonth'){m=id;range='mes';if(a==='drillMonth'){tab='Gastos do mês';scope='consumo';group='';query=''}close()}
  if(a==='pickYear'){m=id+'-'+m.slice(5);range='ano';close()}if(a==='subscriptionRows'){tab='Gastos do mês';scope='assinaturas';group='';query=''}if(a==='scope')scope=id;if(a==='drill'){tab='Gastos do mês';group=id;scope='todos';query=''}if(a==='clearGroup')group='';
  checked.clear();render();
+ if(a==='tab')$('#tabs [aria-current="true"]')?.focus();
+ if(a==='scope')$('.scope-tabs [aria-pressed="true"]')?.focus();
  if(a==='pick'||a==='currentMonth')$('.month-strip [aria-pressed="true"]')?.focus();
  if(a==='pickYear'||a==='pickEnd')$('.month .period')?.focus();
  if(a==='clearSearch')$('#q')?.focus();if(a==='prev'||a==='next'||a==='setRange')$(a==='setRange'?'[data-a="setRange"][aria-pressed="true"]':'[data-a="'+a+'"]')?.focus();
