@@ -1,4 +1,4 @@
-import {PEND,naturezas,money,pct,dataISO,mes,shift,ultimo,nomeMes,norm,soma,consumo,assinatura,parcelas,contas,conta,uuid,meses,mesesHistorico,coverage,filterRows,categorias,resumoComRecorrentes,preparar,setContas,catalogo} from './modelo.mjs?v=4c20b3a84ea1';
+import {PEND,naturezas,money,pct,dataISO,mes,shift,ultimo,nomeMes,norm,soma,consumo,assinatura,parcelas,contas,conta,uuid,meses,mesesHistorico,coverage,filterRows,categorias,resumoComRecorrentes,competenciasDoVinculo,preparar,setContas,catalogo} from './modelo.mjs?v=da8d3a1d1e2c';
 import {lerArquivo} from './leitor.mjs?v=366b9790453d';
 const $=s=>document.querySelector(s);
 const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -634,6 +634,11 @@ function showCoverage(months=period()){
    : '<p class="empty">Nenhuma fonte para conferir neste período.</p>';
  modal('Fontes e cobertura','<p class="muted">Um mês fica completo quando os documentos confirmados cobrem todos os dias das fontes selecionadas. Meses completos sem compras entram na média com valor zero.</p>'+table);
 }
+function removerVinculoRecorrente(linha){
+ delete linha.recorrenteId;
+ delete linha.recorrenteCompetencia;
+ delete linha.recorrenteCompetenciasAdicionais;
+}
 function editor(id){
  const existing=db.rows.find(x=>x.id===id);
  if(tab==='Conferências' && existing?.classificacaoEditavel===true){
@@ -664,7 +669,8 @@ function editor(id){
  if(!existing&&!fontePadrao()){novaFonte(()=>editor(''));return}
  const r=db.rows.find(x=>x.id===id)||{id:'',account:fontePadrao()?.id,owner:'pessoal',desc:'',date:m===mes(now)?now:m+'-01',kind:'compra',cycle:'Avulsa',cat:PEND,sub:''};
  const planoVinculado=r.recorrenteId&&db.plans.find(plano=>plano.id===r.recorrenteId);
- const desfazerVinculo=r.recorrenteId?'<label class="pick"><input type="checkbox" name="removerVinculo">Remover vínculo com o recorrente'+(planoVinculado?' · '+e(planoVinculado.desc):'')+(r.recorrenteCompetencia?' · '+e(nomeMes(r.recorrenteCompetencia)):'')+'</label>':'';
+ const mesesVinculados=competenciasDoVinculo(r).sort().map(mm=>nomeMes(mm)).join(', ');
+ const desfazerVinculo=r.recorrenteId?'<label class="pick"><input type="checkbox" name="removerVinculo">Remover vínculo com o recorrente'+(planoVinculado?' · '+e(planoVinculado.desc):'')+(mesesVinculados?' · '+e(mesesVinculados):'')+'</label>':'';
  const vinculoOpcional='<details class="dash-disclosure"><summary>Vínculo do lançamento'
    +(r.owner&&r.owner!=='pessoal'?' · '+e(dono(r.owner)):'')+'</summary>'
    +field('Vincular a','<select name="owner">'+ownerOpts(r.owner)+'</select>')+'</details>';
@@ -673,7 +679,7 @@ function editor(id){
  $('#editform').onsubmit=ev=>{ev.preventDefault();const {removerVinculo,...f}=Object.fromEntries(new FormData(ev.target));const amount=Math.round(Number(f.amount)*100);if((f.kind==='compra'&&amount<0)||(f.kind==='estorno'&&amount>0))return note('Informe compra positiva e estorno negativo.');
  if(r.parts?.length&&consumo(f)&&amount!==r.amount)return note('Ajuste a divisão antes de alterar o valor.');
  save(d=>{const row={...r,...f,id:r.id||uuid(),amount,subscription:!!f.subscription};if(!consumo(row))delete row.parts;delete row.remember;
- if(removerVinculo&&r.recorrenteId){delete row.recorrenteId;delete row.recorrenteCompetencia}
+ if(removerVinculo&&r.recorrenteId)removerVinculoRecorrente(row);
  if(r.id)d.rows[d.rows.findIndex(x=>x.id===r.id)]=row;else d.rows.push(row);
  if(f.remember&&consumo(row)&&row.cat!==PEND){const key=norm(f.desc);d.rules=d.rules.filter(v=>v.key!==key||v.owner!==f.owner||v.account!==f.account);d.rules.unshift({key,owner:f.owner,account:f.account,cat:f.cat,sub:f.sub,cycle:f.cycle,subscription:!!f.subscription})}
  if(consumo(row)&&['Mensal','Anual'].includes(row.cycle)&&!d.plans.some(p=>norm(p.desc)===norm(row.desc)&&p.owner===row.owner&&p.account===row.account))d.plans.push({...row,id:uuid()});
@@ -884,8 +890,8 @@ function review(){
    +'<details><summary>Informar período completo do documento</summary><p class="muted">Confira o intervalo coberto antes de incluí-lo nas médias.</p><div class="flex"><input aria-label="Data inicial" type="date" id="from'+si+'" value="'+e(doc.from)+'"><input aria-label="Data final" type="date" id="to'+si+'" value="'+e(doc.to)+'"><label class="pick"><input id="confirm'+si+'" type="checkbox">Confirmo a cobertura</label></div></details></section>';
  modal('Conferir importação','<div class="notice">'+flat.length+' movimentos lidos · '+flat.filter(r=>r.dup).length+' já importados · '+flat.filter(r=>r.similar).length+' possíveis duplicados</div>'
    +resumoDocumentos()+'<form id="commit"><div id="review-totals" aria-live="polite">'+saldoDaSelecao()+'</div>'+staged.map(docView).join('')+'<div class="actions">'+button('Cancelar','close')+'<button class="primary">Confirmar importação</button></div></form>');
- const confirmadosNaConta=new Set(db.rows.filter(r=>r.recorrenteId&&r.recorrenteCompetencia)
-   .map(r=>JSON.stringify([r.recorrenteId,r.recorrenteCompetencia])));
+ const confirmadosNaConta=new Set(db.rows.flatMap(r=>competenciasDoVinculo(r)
+   .map(mm=>JSON.stringify([r.recorrenteId,mm]))));
  const opcoes=Array.from($('#commit').querySelectorAll('[data-vinculo]'),controle=>{
    const key=controle.dataset.vinculo;
    const [si,ri]=key.split('-').map(Number),r=staged[si].lines[ri];
@@ -914,8 +920,7 @@ function review(){
      r.recorrenteCompetencia=r.statementMonth;
    }
    if(!r.include || r.kind!=='compra' || (t.dataset.vinculo && !t.checked)){
-     delete r.recorrenteId;
-     delete r.recorrenteCompetencia;
+     removerVinculoRecorrente(r);
    }
    atualizarVinculos();
    const aberto=$('#review-totals details')?.open;

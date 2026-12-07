@@ -193,39 +193,46 @@
     delete g.categoria;
     const extra = {};
     for(const k of ['account','owner','sub','cycle','subscription','parts','ref','doc','key','installment','purchaseDate','purchaseDayMonth','statementMonth',
-      'statementType','cardLast4','cardCategory','statementCharge','recorrenteId','recorrenteCompetencia']) {
+      'statementType','cardLast4','cardCategory','statementCharge','recorrenteId','recorrenteCompetencia','recorrenteCompetenciasAdicionais']) {
       if(r[k]!==undefined)extra[k]=r[k];
     }
     g.detalheGastos=extra;
     return g;
   }
 
-  function validarVinculosRecorrentes(antes,depois,base,aceitaVinculo) {
+  function temVinculo(r) {
+    return r?.recorrenteId!==undefined || r?.recorrenteCompetencia!==undefined || r?.recorrenteCompetenciasAdicionais!==undefined;
+  }
+
+  function validarVinculosRecorrentes(antes,depois,base,modeloVinculos) {
     const planosAntes=new Map(antes.plans.map(p=>[p.id,p]));
     const planosDepois=new Map(depois.plans.map(p=>[p.id,p]));
     const periodos=new Set();
     for(const r of depois.rows){
-      if(r.recorrenteId===undefined && r.recorrenteCompetencia===undefined)continue;
-      const mes=r.recorrenteCompetencia;
-      if(typeof r.recorrenteId!=='string'||!r.recorrenteId||typeof mes!=='string'||!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes)){
+      if(!temVinculo(r))continue;
+      const competencias=modeloVinculos.competenciasDoVinculo(r);
+      if(typeof r.recorrenteId!=='string'||!r.recorrenteId||!competencias.length){
         throw Error('Informe o recorrente e a competência da cobrança.');
       }
-      const chave=JSON.stringify([r.recorrenteId,mes]);
-      if(periodos.has(chave))throw Error('Este recorrente já está vinculado a outro lançamento na competência.');
-      periodos.add(chave);
+      for(const mes of competencias){
+        const chave=JSON.stringify([r.recorrenteId,mes]);
+        if(periodos.has(chave))throw Error('Este recorrente já está vinculado a outro lançamento na competência.');
+        periodos.add(chave);
+      }
       const original=base.get(r.id);
       // Uma alteração de categoria ou do preço atual do plano preserva um
       // vínculo que já foi conferido e salvo neste mês.
       if(original && ['recorrenteId','recorrenteCompetencia','amount','owner','account','kind','statementMonth'].every(k=>original[k]===r[k]) &&
+        igual(original.recorrenteCompetenciasAdicionais,r.recorrenteCompetenciasAdicionais) &&
         texto(original.date).slice(0,7)===texto(r.date).slice(0,7))continue;
       const antigo=planosAntes.get(r.recorrenteId),novo=planosDepois.get(r.recorrenteId);
       // Os dados dos planos vindos dos cadastros só mudam na própria origem.
       const plano=antigo?.origin==='cadastro'?antigo:novo?.origin==='cadastro'?null:novo;
-      if(!aceitaVinculo(plano,r,mes))throw Error('Confira recorrente, titular, fonte, competência e valor da cobrança.');
+      if(!modeloVinculos.competenciasVinculadas(plano,r).length)throw Error('Confira recorrente, titular, fonte, competência e valor da cobrança.');
     }
   }
 
-  function prepararAlteracao(estado, antes, depois, aceitaVinculo) {
+  function prepararAlteracao(estado, antes, depois, modeloVinculos) {
     const accounts=validarLista(depois.accounts,'fontes');
     const rowIds=validarLista(depois.rows,'movimentos');
     validarLista(depois.plans,'recorrências');
@@ -238,7 +245,7 @@
       if(registered.get(a.id)?.origin==='cadastro'&&!igual(registered.get(a.id),a))throw Error('Edite esta fonte no cadastro de bancos.');
     }
     const base=new Map(antes.rows.map(r=>[r.id,r]));
-    validarVinculosRecorrentes(antes,depois,base,aceitaVinculo);
+    validarVinculosRecorrentes(antes,depois,base,modeloVinculos);
     if(antes.rows.some(r=>!rowIds.has(r.id)))throw Error('Um lançamento existente foi removido da seleção. Reabra a tela antes de salvar.');
     const anteriores=lista(estado.gastos);
     const gastos=new Map(anteriores.filter(g=>g?.id).map(g=>[texto(g.id),g]));
@@ -335,12 +342,11 @@
       if(!opcoes.autorizado())throw Error('Entre na sua conta da Central para salvar.');
       gravando=true;
       try {
-        const temVinculos=lista(db?.rows).some(r=>r?.recorrenteId!==undefined||r?.recorrenteCompetencia!==undefined);
-        const aceitaVinculo=temVinculos ? (await import('./gastos/modelo.mjs?v=4c20b3a84ea1')).aceitaVinculoRecorrente : null;
+        const modeloVinculos=lista(db?.rows).some(temVinculo) ? await import('./gastos/modelo.mjs?v=da8d3a1d1e2c') : null;
         await opcoes.confirmarBase();
         if(!base||snapshot().version!==revisao)throw Error('Os gastos mudaram em outro acesso. Reabra a tela e confira os dados.');
         const estado=opcoes.estado();
-        const alteracao=prepararAlteracao(estado,base,db,aceitaVinculo);
+        const alteracao=prepararAlteracao(estado,base,db,modeloVinculos);
         const anterior={gastos:estado.gastos,gastosPainel:estado.gastosPainel,_mt:estado._mt};
         Object.assign(estado,alteracao);
         try{await opcoes.persistir()}

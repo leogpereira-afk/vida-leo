@@ -248,3 +248,41 @@ test('a confirmação do recorrente valida valor e competência uma vez e preser
   assert.equal(resumoComRecorrentes(desfeito.db,['2030-11']).previsto,1500);
   assert.equal(desfeito.db.rows[0].amount,1234);
 });
+
+test('um débito bancário concilia duas mensalidades sem trocar a data nem duplicar o consumo',async()=>{
+  const conta={id:'banco-teste',type:'banco',name:'Banco',owner:'pessoal'};
+  const p={id:'plano-teste',desc:'Serviço',amount:1234,cat:'Casa',cycle:'Mensal',account:'sem-fonte',owner:'pessoal'};
+  const {api,E}=fixture({gastos:[],gastosPainel:{plans:[p],accounts:[conta]}});
+  const {db,version}=await api.ler(catalogo);
+  const pagamento={id:'pagamento',date:'2030-10-08',desc:'Pix confirmado',kind:'compra',owner:'pessoal',account:conta.id,
+    cat:'Casa',amount:2468,key:'chave-do-pix',recorrenteId:p.id,recorrenteCompetencia:'2030-10',
+    recorrenteCompetenciasAdicionais:['2030-09']};
+  for(const mudanca of [{amount:1234},{recorrenteCompetenciasAdicionais:['2030-10']},
+    {recorrenteCompetenciasAdicionais:['2030-09','2030-09']},{recorrenteCompetenciasAdicionais:['2030-13']}]){
+    const invalido=structuredClone(db);
+    invalido.rows.push({...pagamento,...mudanca});
+    await assert.rejects(api.salvar(version,invalido),/recorrente|cobrança/);
+  }
+  const emDuplicidade=structuredClone(db);
+  const {recorrenteCompetenciasAdicionais,...singular}=pagamento;
+  emDuplicidade.rows.push(pagamento,{...singular,id:'ja-confirmado',key:'outra-chave',amount:1234,
+    date:'2030-09-01',recorrenteCompetencia:'2030-09'});
+  await assert.rejects(api.salvar(version,emDuplicidade),/já está vinculado/);
+  db.rows.push(pagamento);
+  await api.salvar(version,db);
+  assert.equal(E.gastos.length,1);
+  assert.deepEqual(E.gastos[0].detalheGastos.recorrenteCompetenciasAdicionais,['2030-09']);
+  const {resumoComRecorrentes}=await import('../publico/gastos/modelo.mjs');
+  const relido=fixture(structuredClone(E)).api;
+  const salvo=(await relido.ler(catalogo)).db;
+  assert.equal(salvo.rows[0].date,'2030-10-08');
+  assert.deepEqual([salvo.rows[0].account,salvo.rows[0].key],[conta.id,'chave-do-pix']);
+  const setembro=resumoComRecorrentes(salvo,['2030-09']);
+  const outubro=resumoComRecorrentes(salvo,['2030-10']);
+  assert.deepEqual([setembro.lancado,setembro.previsto,outubro.lancado,outubro.previsto],[0,0,2468,0]);
+  salvo.plans[0].amount=1500;
+  const atual=await relido.ler(catalogo);
+  const reajustado=await relido.salvar(atual.version,salvo);
+  assert.equal(resumoComRecorrentes(reajustado.db,['2030-09','2030-10']).previsto,0);
+  assert.equal(resumoComRecorrentes(reajustado.db,['2030-11']).previsto,1500);
+});

@@ -224,6 +224,25 @@ export function aceitaVinculoRecorrente(plano, linha, competencia, conferirValor
   return previsto!==null && (!conferirValor || previsto===linha.amount);
 }
 
+export function competenciasDoVinculo(linha) {
+  const {recorrenteCompetencia,recorrenteCompetenciasAdicionais}=linha;
+  if(recorrenteCompetenciasAdicionais!==undefined &&
+    (!Array.isArray(recorrenteCompetenciasAdicionais) || !recorrenteCompetenciasAdicionais.length))return [];
+  const competencias=[recorrenteCompetencia,...(recorrenteCompetenciasAdicionais||[])];
+  if(competencias.some(m=>typeof m!=='string'||!m||mes(m)!==m) ||
+    new Set(competencias).size!==competencias.length)return [];
+  return competencias;
+}
+
+export function competenciasVinculadas(plano,linha,conferirValor=true) {
+  const competencias=competenciasDoVinculo(linha);
+  if(!aceitaVinculoRecorrente(plano,linha,competencias[0],false) ||
+    (competencias.length>1 && recorrenciaAnual(plano)))return [];
+  const valores=competencias.map(m=>previsaoNoMes(plano,m));
+  if(valores.includes(null) || (conferirValor && soma(valores,v=>v)!==linha.amount))return [];
+  return competencias;
+}
+
 function periodoDaCobranca(plano, competencia) {
   return recorrenciaAnual(plano) ? competencia.slice(0,4) : competencia;
 }
@@ -231,13 +250,12 @@ function periodoDaCobranca(plano, competencia) {
 function identificarCobrancas(planos, lancamentos, anosSelecionados) {
   const periodosPagos = new Map(planos.map(plano => [plano, new Set()]));
   const porId = new Map(planos.map(p=>[p.id,p]));
-  // Um vínculo confirmado vale somente para a competência escolhida, inclusive
-  // quando outra compra de mesmo nome aparece antes dela na ordenação.
+  // Um vínculo confirmado só baixa as competências escolhidas. A data
+  // continua sendo a do lançamento, mesmo quando ele quita vários meses.
   for(const linha of lancamentos){
-    const plano=porId.get(linha.recorrenteId),quando=linha.recorrenteCompetencia;
-    if(typeof quando==='string' && anosSelecionados.has(quando.slice(0,4)) && aceitaVinculoRecorrente(plano,linha,quando,false)){
-      periodosPagos.get(plano).add(quando);
-    }
+    const plano=porId.get(linha.recorrenteId);
+    for(const quando of competenciasVinculadas(plano,linha,false))
+      if(anosSelecionados.has(quando.slice(0,4)))periodosPagos.get(plano).add(quando);
   }
   const porNome = new Map();
   for (const plano of planos) {
