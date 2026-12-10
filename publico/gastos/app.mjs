@@ -40,21 +40,24 @@ function datasDoRegistro(r){
  const referencia=mes(r.date);
  const dia=r.monthOnly ? '' : dataISO(r.date);
  const compra=dataISO(r.purchaseDate);
- const fatura=Boolean(compra || String(r.account||'').startsWith('fatura:conferida:'));
- return {referencia,dia,compra,rotulo:fatura?'Mês da fatura':'Mês de referência'};
+ const mesFatura=/^\d{4}-(0[1-9]|1[0-2])$/.test(r.statementMonth||'')?r.statementMonth:'';
+ const fatura=Boolean(compra || mesFatura || String(r.account||'').startsWith('fatura:conferida:'));
+ const faturaOriginal=mesFatura && mesFatura!==referencia ? mesFatura : '';
+ return {referencia,dia,compra,faturaOriginal,rotulo:fatura&&!faturaOriginal?'Mês da fatura':'Mês de referência'};
 }
 function quandoDoRegistro(r){
- const {referencia,dia,compra,rotulo}=datasDoRegistro(r);
+ const {referencia,dia,compra,faturaOriginal,rotulo}=datasDoRegistro(r);
  const principal=dia ? '<time datetime="'+e(dia)+'">'+dataBR(dia)+'</time>' :
    '<span class="quando-tipo">'+rotulo+' </span><time datetime="'+e(referencia)+'">'+e(nomeMes(referencia))+'</time>';
  const compraReal=compra && compra!==dia ? '<span class="quando-compra">Compra em <time datetime="'+e(compra)+'">'+dataBR(compra)+'</time></span>' : '';
- return '<span class="quando-registro">'+principal+compraReal+'</span>';
+ const faturaReal=faturaOriginal?'<span class="quando-compra">Fatura original de <time datetime="'+e(faturaOriginal)+'">'+e(nomeMes(faturaOriginal))+'</time></span>':'';
+ return '<span class="quando-registro">'+principal+compraReal+faturaReal+'</span>';
 }
 const fonteImportavel=a=>['banco','cartao'].includes(a.type);
 const fontePadrao=()=>contas.find(a=>a.id===account&&fonteImportavel(a))||contas.find(fonteImportavel);
 const statusConta=texto=>{$('#sync-status').textContent=texto};
 function note(t){if($('#modal').open){let n=$('#dialogstatus');if(!n){n=document.createElement('p');n.id='dialogstatus';n.className='notice';n.setAttribute('role','status');$('#form').prepend(n)}n.textContent=t;return}$('#msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('#msg').textContent='',5500)}
-function modal(title,body,detalheCategoria=false){const dialog=$('#modal');dialog.classList.toggle('category-detail-modal',detalheCategoria);$('#form').innerHTML='<div class="section"><h2>'+e(title)+'</h2>'+button('Fechar','close')+'</div>'+body;if(!dialog.open)dialog.showModal()}
+function modal(title,body,detalheCategoria=false){const dialog=$('#modal');dialog.classList.remove('record-action-modal');dialog.classList.toggle('category-detail-modal',detalheCategoria);dialog.setAttribute('aria-labelledby','dialog-title');$('#form').innerHTML='<div class="section"><h2 id="dialog-title">'+e(title)+'</h2>'+button('Fechar','close')+'</div>'+body;if(!dialog.open)dialog.showModal()}
 function close(){if($('#modal').open)$('#modal').close()}
 const field=(label,html)=>'<label class="field">'+label+html+'</label>';
 const card=(label,value,hint,highlight=false)=>'<div class="card '+(highlight?'highlight':'')+'"><h3>'+label+'</h3><strong>'+value+'</strong><small>'+hint+'</small></div>';
@@ -248,7 +251,11 @@ function itemDaCategoria(item,editor) {
    if (r.kind==='estorno') detalhes.push('Estorno');
    const original = dataISO(r.purchaseDate) ? dataBR(r.purchaseDate) : r.purchaseDayMonth;
    if (original) detalhes.push((r.kind==='estorno'?'Data original ':'Compra em ')+original);
-   if (original || r.statementMonth || String(r.account||'').startsWith('fatura:conferida:')) detalhes.push('Fatura de '+nomeMes(competencia));
+   if (original || r.statementMonth || String(r.account||'').startsWith('fatura:conferida:')) {
+     const {faturaOriginal}=datasDoRegistro(r);
+     detalhes.push('Fatura de '+nomeMes(faturaOriginal||competencia));
+     if(faturaOriginal)detalhes.push('Referência em '+nomeMes(competencia));
+   }
    else detalhes.push(r.monthOnly ? nomeMes(competencia) : dataBR(r.date));
    detalhes.push(fonte.name);
    if (r.installment) detalhes.push('Parcela '+r.installment);
@@ -454,9 +461,9 @@ function listRows() {
    if (scope === 'assinaturas' && !(consumo(r) && assinatura(r))) return false;
    if (scope === 'banco' && conta(r.account)?.type !== 'banco') return false;
    if (!tokens.length && !diasExatos.length) return true;
-   const {referencia,dia,compra}=datasDoRegistro(r);
+   const {referencia,dia,compra,faturaOriginal}=datasDoRegistro(r);
    if (!diasExatos.every(d=>d && (d===dia || d===compra))) return false;
-   const fields = [r.desc, dono(r.owner), conta(r.account)?.name, referencia, dataBR(referencia), nomeMes(referencia), dia, dataBR(dia), compra, dataBR(compra), r.cycle,
+   const fields = [r.desc, dono(r.owner), conta(r.account)?.name, referencia, dataBR(referencia), nomeMes(referencia), dia, dataBR(dia), compra, dataBR(compra), faturaOriginal, faturaOriginal?nomeMes(faturaOriginal):'', r.cycle,
      naturezas[r.kind], assinatura(r)?'assinatura':'', money(r.amount), money(amountInGroup(r)), ...parts.flatMap(p => [p.cat,p.sub])];
    if (parts.some(p => p.cat === 'Inteligência artificial')) fields.push('IA', 'I.A.');
    const searchable = norm(fields.join(' '));
@@ -485,7 +492,7 @@ function listArea(){const rs=listRows();
  const pager=pages>1?'<div class="list-meta pager"><span>'+String(listPage*pageSize+1)+'–'+Math.min((listPage+1)*pageSize,rs.length)+' de '+rs.length+'</span><button data-a="pagePrev" '+(listPage===0?'disabled':'')+'>Anterior</button><button data-a="pageNext" '+(listPage===pages-1?'disabled':'')+'>Próxima</button></div>':'';
  return searchInfo+breakdown(rs)+
  (checked.size?'<div class="notice">'+checked.size+' selecionados · '+button('Classificar em lote','batch','','textbtn')+'</div>':'')+
- (rs.length?'<table class="list"><thead><tr><th></th><th scope="col" class="desktop">Data / referência</th><th scope="col">Lançamento</th><th scope="col" class="desktop">Categoria / natureza</th><th scope="col" class="num">Valor</th></tr></thead><tbody>'+visible.map(r=>{
+ (rs.length?'<table class="list"><thead><tr><th></th><th scope="col" class="desktop">Data / referência</th><th scope="col">Lançamento</th><th scope="col" class="desktop">Categoria / natureza</th><th scope="col" class="num">Valor</th><th scope="col" class="row-actions-heading">Ações</th></tr></thead><tbody>'+visible.map(r=>{
    const quando=quandoDoRegistro(r);
    const categoria=consumo(r)?[...new Set(partesVisiveis(r).map(p=>p.cat||PEND))].join(' · '):naturezas[r.kind];
    const parcial=r.parts?.length && amountInGroup(r)!==r.amount ? '<small class="sub">de '+money(r.amount)+'</small>' : '';
@@ -493,7 +500,7 @@ function listArea(){const rs=listRows();
      '<td class="desktop data-linha">'+quando+'</td><td><span class="data-no-celular">'+quando+'</span>'+button(e(r.desc),'edit',r.id,'textbtn')+' '+iconeDoCartao(r)+
      '<span class="sub">'+e(conta(r.account).name)+' · '+e(dono(r.owner))+'</span><span class="mobilecat">'+e(categoria)+'</span></td>'+
      '<td class="desktop">'+e(categoria)+'<span class="sub">'+e(consumo(r)?[r.sub,r.cycle==='Avulsa'?'':r.cycle].filter(Boolean).join(' · '):'')+
-     '</span></td><td class="num">'+money(amountInGroup(r))+parcial+'</td></tr>';
+     '</span></td><td class="num">'+money(amountInGroup(r))+parcial+'</td><td class="row-actions-cell"><button type="button" class="row-actions" data-a="rowActions" data-id="'+e(r.id)+'" aria-label="Ações de '+e(r.desc)+'" aria-haspopup="dialog"><span class="row-actions-label">Ações</span><span aria-hidden="true">⋯</span></button></td></tr>';
  }).join('')+'</tbody></table>'+pager:query?'<p class="empty">Tente outra palavra, categoria ou data.</p>':tab==='Conferências'?'<p class="empty">Nenhuma pendência neste recorte.</p>':'<p class="empty">Nenhum lançamento neste recorte. '+button('Importar arquivo','import','','textbtn')+'</p>');
 }
 function previousCompare(){
@@ -751,9 +758,103 @@ function removerVinculoRecorrente(linha){
  delete linha.recorrenteCompetencia;
  delete linha.recorrenteCompetenciasAdicionais;
 }
-function editor(id){
+function acoesDoRegistro(r){
+ return r.acoes || (r.locked?{}:{editar:'painel',data:'painel',excluir:'painel'});
+}
+function resumoDoRegistro(r){
+ return '<div class="record-summary"><strong>'+e(r.desc)+'</strong><b>'+money(r.amount)+'</b>'+quandoDoRegistro(r)+'<small>'+e(conta(r.account).name)+'</small></div>';
+}
+function acoesDoLancamento(id){
+ const r=db.rows.find(x=>x.id===id);if(!r)return;
+ const acoes=acoesDoRegistro(r);
+ const item=(label,action,route,hint,danger=false)=>'<button type="button" data-a="'+action+'" data-id="'+e(id)+'"'+(action==='edit'?' data-full-edit="true"':'')+' class="record-action'+(danger?' danger':'')+'"'+(!route?' disabled':'')+'><strong>'+label+'</strong><small>'+e(hint)+'</small><span aria-hidden="true">›</span></button>';
+ modal('Ações do lançamento',resumoDoRegistro(r)+'<div class="record-actions">'
+   +item('Editar','edit',acoes.editar,'Descrição, valor e demais informações.')
+   +item('Mudar data','changeDate',acoes.data,r.monthOnly?'Alterar o mês de referência ou informar o dia.':'Alterar a data deste lançamento.')
+   +item('Excluir','deleteRow',acoes.excluir,'Conferir e confirmar a exclusão.',true)+'</div>'
+   +(acoes.origem?'<p class="muted">Cadastro de origem: '+e(acoes.origem)+'.</p>':'')
+   +(acoes.motivo?'<p class="notice">'+e(acoes.motivo)+'</p>':''));
+ $('#modal').classList.add('record-action-modal');
+ $('#form .record-action:not(:disabled)')?.focus();
+}
+async function abrirOrigemDoLancamento(id,acao){
+ if(busy)return;
+ busy=true;
+ const reabrirAcoes=$('#modal').open;
+ try{
+   if(typeof host().abrirOrigem!=='function')throw Error('Atualize a Central para abrir o cadastro deste lançamento.');
+   statusConta('Abrindo o lançamento…');
+   close();
+   await host().abrirOrigem(version,id,acao);
+   statusConta('Dados da conta');
+ }catch(err){atualizarDepois=true;if(reabrirAcoes)acoesDoLancamento(id);note(err.message||'Não foi possível abrir o lançamento.');statusConta(err.message||'Não foi possível abrir o lançamento.')}
+ finally{busy=false}
+}
+function camposDeData(r){
+ return r.monthOnly
+   ?field(datasDoRegistro(r).rotulo,'<input type="month" name="month" required value="'+e(mes(r.date))+'">')
+     +field('Data da transação (opcional)','<input type="date" name="date" value="">')
+   :field('Data da transação','<input type="date" name="date" required value="'+e(r.date)+'">');
+}
+function dataDoFormulario(r,form){
+ const dia=form.querySelector('[name="date"]').value;
+ if(dia && dataISO(dia)!==dia)throw Error('Informe uma data válida.');
+ if(!r.monthOnly){if(!dia)throw Error('Informe a data.');return {date:dia,monthOnly:false}}
+ const month=form.querySelector('[name="month"]').value;
+ if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw Error('Informe o mês de referência.');
+ if(dia && mes(dia)!==month)throw Error('A data precisa pertencer ao mês de referência informado.');
+ return {date:dia||month+'-01',monthOnly:!dia};
+}
+function mudarDataDoLancamento(id){
+ const r=db.rows.find(x=>x.id===id);if(!r)return;
+ const rota=acoesDoRegistro(r).data;
+ if(rota==='origem')return abrirOrigemDoLancamento(id,'data');
+ if(rota!=='painel')return note('Abra o cadastro de origem para alterar a data deste lançamento.');
+ modal('Mudar data',resumoDoRegistro(r)+'<form id="dateform"><div class="grid2">'+camposDeData(r)+'</div>'
+   +(r.monthOnly?'<p class="muted">Este lançamento tem apenas o mês informado. Preencha o dia somente se souber a data da transação.</p>':'')
+   +'<p class="muted">Ao mudar o mês, o lançamento passa para o novo período e os totais são atualizados.</p>'
+   +(r.recorrenteId?'<label class="pick"><input type="checkbox" name="removerVinculo">Remover vínculo com o recorrente</label><p class="muted">Para mover esta cobrança para outro mês, remova o vínculo. O recorrente continuará ativo e poderá voltar a aparecer como previsão.</p>':'')
+   +'<div class="actions">'+button('Cancelar','close')+'<button type="submit" class="primary">Salvar data</button></div></form>');
+ $('#modal').classList.add('record-action-modal');
+ $('#dateform [name="'+(r.monthOnly?'month':'date')+'"]').focus();
+ $('#dateform').onsubmit=async ev=>{
+   ev.preventDefault();if(busy)return;
+   let dates;try{dates=dataDoFormulario(r,ev.target)}catch(err){return note(err.message)}
+   const removerVinculo=ev.target.querySelector('[name="removerVinculo"]')?.checked;
+   if(r.recorrenteId && mes(dates.date)!==mes(r.date) && !removerVinculo)return note('Marque “Remover vínculo com o recorrente” para mover esta cobrança para outro mês.');
+   const submit=ev.target.querySelector('[type="submit"]');submit.disabled=true;
+   const ok=await save(d=>{const row=d.rows.find(x=>x.id===id);if(!row)throw Error('Este lançamento não está mais disponível.');Object.assign(row,dates);if(removerVinculo)removerVinculoRecorrente(row)});
+   submit.disabled=false;
+   if(ok)note('Data atualizada'+(mes(dates.date)!==mes(r.date)?' · '+nomeMes(mes(dates.date)):'')+'.');
+ };
+}
+function excluirLancamento(id){
+ const r=db.rows.find(x=>x.id===id);if(!r)return;
+ const rota=acoesDoRegistro(r).excluir;
+ if(rota==='origem')return abrirOrigemDoLancamento(id,'excluir');
+ if(rota!=='painel')return note('Abra o cadastro de origem para excluir este lançamento.');
+ modal('Excluir lançamento?',resumoDoRegistro(r)+'<form id="deleteform">'
+   +'<p>Este lançamento será retirado da lista e dos totais. O histórico e os comprovantes serão preservados.</p>'
+   +(r.recorrenteId?'<p class="notice">O recorrente continuará ativo. Sem este lançamento, a cobrança pode voltar a aparecer como previsão.</p>':'')
+   +'<div class="actions">'+button('Cancelar','close')+'<button type="submit" class="danger danger-solid">Excluir lançamento</button></div></form>');
+ $('#modal').classList.add('record-action-modal');
+ $('#deleteform [data-a="close"]').focus();
+ $('#deleteform').onsubmit=async ev=>{
+   ev.preventDefault();if(busy)return;
+   const submit=ev.target.querySelector('[type="submit"]');submit.disabled=true;busy=true;
+   try{
+     if(typeof host().excluir!=='function')throw Error('Atualize a Central para excluir este lançamento.');
+     statusConta('Excluindo lançamento…');
+     aplicar(await host().excluir(version,id));checked.delete(id);atualizarDepois=false;
+     close();render();statusConta('Salvo na conta');note('Lançamento excluído.');
+   }catch(err){atualizarDepois=true;note(err.message||'Não foi possível excluir.');statusConta(err.message||'Não foi possível excluir.')}
+   finally{busy=false;submit.disabled=false}
+ };
+}
+function editor(id,{completo=false}={}){
  const existing=db.rows.find(x=>x.id===id);
- if(tab==='Conferências' && existing?.classificacaoEditavel===true){
+ if(existing?.acoes?.editar==='origem' && (completo || tab!=='Conferências' || !existing.classificacaoEditavel))return abrirOrigemDoLancamento(id,'editar');
+ if(!completo && tab==='Conferências' && existing?.classificacaoEditavel===true){
    modal('Classificar lançamento','<p><strong>'+e(existing.desc)+'</strong> · '+money(existing.amount)+'</p><p>'+quandoDoRegistro(existing)+' · '+e(conta(existing.account).name)+'</p>'
     +'<form id="classificar-historico">'+field('Categoria','<select name="cat">'+cats(existing.cat)+'</select>')
     +field('Subcategoria','<input name="sub" maxlength="120" value="'+e(existing.sub)+'" list="subs"><datalist id="subs"></datalist>')
@@ -774,7 +875,7 @@ function editor(id){
    };
    return;
  }
- if(existing?.locked || existing?.monthOnly){
+ if(existing?.locked){
    modal(existing.desc,'<p>'+quandoDoRegistro(existing)+'</p><p>'+e(dono(existing.owner))+'</p><strong>'+money(existing.amount)+'</strong><p>Os detalhes e a edição deste registro ficam no cadastro de origem.</p>'+button('Abrir cadastros','legacy'));
    return;
  }
@@ -786,11 +887,30 @@ function editor(id){
  const vinculoOpcional='<details class="dash-disclosure"><summary>Vínculo do lançamento'
    +(r.owner&&r.owner!=='pessoal'?' · '+e(dono(r.owner)):'')+'</summary>'
    +field('Vincular a','<select name="owner">'+ownerOpts(r.owner)+'</select>')+'</details>';
- modal(r.id?'Editar lançamento':'Novo gasto','<form id="editform">'+field('Estabelecimento ou descrição','<input name="desc" required value="'+e(r.desc)+'">')+'<div class="grid2">'+field('Data da transação','<input type="date" name="date" required value="'+e(r.date)+'">')+field('Valor em reais','<input type="number" step=".01" required name="amount" value="'+(r.amount==null?'':r.amount/100)+'">')+field('Quem pagou','<select name="account">'+accountOpts(r.account)+'</select>')+field('Natureza','<select name="kind">'+Object.entries(naturezas).map(([v,t])=>opt(v,t,r.kind)).join('')+'</select>')+field('Frequência','<select name="cycle">'+options(['Avulsa','Mensal','Anual'],r.cycle)+'</select>')+field('Categoria','<select name="cat" id="editcat">'+cats(r.cat)+'</select>')+field('Subcategoria','<input name="sub" id="editsub" list="subs" value="'+e(r.sub)+'"><datalist id="subs">'+(db.cats[r.cat]||[]).map(s=>opt(s,s,'')).join('')+'</datalist>')+'</div>'+vinculoOpcional+desfazerVinculo+'<label class="pick"><input type="checkbox" name="subscription" '+(assinatura(r)?'checked':'')+'>É uma assinatura</label><label class="pick"><input type="checkbox" name="remember">Usar esta classificação nas próximas compras deste fornecedor nesta conta e para este responsável</label>'+((r.parts?.length)?'<p class="notice">Este gasto está dividido. Use “Dividir gasto” para editar as partes.</p>':'')+'<div class="actions">'+(r.id&&consumo(r)?button('Dividir gasto','split',r.id):'')+'<button class="primary">Salvar lançamento</button></div></form>');
+ modal(r.id?'Editar lançamento':'Novo gasto','<form id="editform">'
+   +field('Estabelecimento ou descrição','<input name="desc" required value="'+e(r.desc)+'">')
+   +'<div class="grid2">'+camposDeData(r)
+   +field('Valor em reais','<input type="number" step=".01" required name="amount" value="'+(r.amount==null?'':r.amount/100)+'">')
+   +field('Quem pagou','<select name="account">'+accountOpts(r.account)+'</select>')
+   +field('Natureza','<select name="kind">'+Object.entries(naturezas).map(([v,t])=>opt(v,t,r.kind)).join('')+'</select>')
+   +field('Frequência','<select name="cycle">'+options(['Avulsa','Mensal','Anual'],r.cycle)+'</select>')
+   +field('Categoria','<select name="cat" id="editcat">'+cats(r.cat)+'</select>')
+   +field('Subcategoria','<input name="sub" id="editsub" list="subs" value="'+e(r.sub)+'"><datalist id="subs">'+(db.cats[r.cat]||[]).map(s=>opt(s,s,'')).join('')+'</datalist>')+'</div>'
+   +(r.monthOnly?'<p class="muted">Preencha a data somente se souber o dia da transação. O mês pode ser mantido sem um dia específico.</p>':'')
+   +vinculoOpcional+desfazerVinculo
+   +'<label class="pick"><input type="checkbox" name="subscription" '+(assinatura(r)?'checked':'')+'>É uma assinatura</label>'
+   +'<label class="pick"><input type="checkbox" name="remember">Usar esta classificação nas próximas compras deste fornecedor nesta conta e para este responsável</label>'
+   +(r.parts?.length?'<p class="notice">Este gasto está dividido. Use “Dividir gasto” para editar as partes.</p>':'')
+   +'<div class="actions">'+(r.id&&acoesDoRegistro(r).excluir?button('Excluir','deleteRow',r.id,'danger'): '')
+   +(r.id&&consumo(r)?button('Dividir gasto','split',r.id):'')+button('Cancelar','close')+'<button type="submit" class="primary">Salvar lançamento</button></div></form>');
  $('#editcat').onchange=()=>{$('#editsub').value='';$('#subs').innerHTML=(db.cats[$('#editcat').value]||[]).map(s=>opt(s,s,'')).join('')};
- $('#editform').onsubmit=ev=>{ev.preventDefault();const {removerVinculo,...f}=Object.fromEntries(new FormData(ev.target));const amount=Math.round(Number(f.amount)*100);if((f.kind==='compra'&&amount<0)||(f.kind==='estorno'&&amount>0))return note('Informe compra positiva e estorno negativo.');
+ $('#editform').onsubmit=ev=>{ev.preventDefault();if(busy)return;const {removerVinculo,month,...f}=Object.fromEntries(new FormData(ev.target));const amount=Math.round(Number(f.amount)*100);
+ let dates;try{dates=dataDoFormulario(r,ev.target)}catch(err){return note(err.message)}
+ if(r.recorrenteId && mes(dates.date)!==mes(r.date) && !removerVinculo)return note('Marque “Remover vínculo com o recorrente” para mover esta cobrança para outro mês.');
+ if(!f.desc?.trim() || !f.amount?.trim() || !Number.isSafeInteger(amount))return note('Confira a descrição e o valor do lançamento.');
+ if((f.kind==='compra'&&amount<0)||(f.kind==='estorno'&&amount>0))return note('Informe compra positiva e estorno negativo.');
  if(r.parts?.length&&consumo(f)&&amount!==r.amount)return note('Ajuste a divisão antes de alterar o valor.');
- save(d=>{const row={...r,...f,id:r.id||uuid(),amount,subscription:!!f.subscription};if(!consumo(row))delete row.parts;delete row.remember;
+ save(d=>{const row={...r,...f,...dates,id:r.id||uuid(),amount,subscription:!!f.subscription};if(!consumo(row))delete row.parts;delete row.remember;
  if(removerVinculo&&r.recorrenteId)removerVinculoRecorrente(row);
  if(r.id)d.rows[d.rows.findIndex(x=>x.id===r.id)]=row;else d.rows.push(row);
  if(f.remember&&consumo(row)&&row.cat!==PEND){const key=norm(f.desc);d.rules=d.rules.filter(v=>v.key!==key||v.owner!==f.owner||v.account!==f.account);d.rules.unshift({key,owner:f.owner,account:f.account,cat:f.cat,sub:f.sub,cycle:f.cycle,subscription:!!f.subscription})}
@@ -1104,9 +1224,13 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-a]
  if(a==='clearSearch'){query=''}
  if(a==='pagePrev'||a==='pageNext'){listPage=Math.max(0,listPage+(a==='pagePrev'?-1:1));$('#table').innerHTML=listArea();$('#q')?.scrollIntoView({block:'nearest'});return}
  if(a==='close')return close();
+ if(a==='rowActions')return acoesDoLancamento(id);
+ if(a==='changeDate')return mudarDataDoLancamento(id);
+ if(a==='deleteRow')return excluirLancamento(id);
+ if(a==='edit')return editor(id,{completo:b.dataset.fullEdit==='true'});
  listPage=0;
  if(a==='picker'){pickerYear=Number(m.slice(0,4));return picker()}if(a==='year'){pickerYear+=Number(id);return picker()}
- if(a==='coverage')return showCoverage(id==='evolucao' && range==='mes' ? meses(m,'ano') : period());if(a==='novo'||a==='edit')return editor(id);if(a==='split')return split(id);if(a==='batch')return batch();if(a==='import')return importer();if(a==='addSource')return novaFonte(importer);if(a==='addpart')return;
+ if(a==='coverage')return showCoverage(id==='evolucao' && range==='mes' ? meses(m,'ano') : period());if(a==='novo')return editor(id);if(a==='split')return split(id);if(a==='batch')return batch();if(a==='import')return importer();if(a==='addSource')return novaFonte(importer);if(a==='addpart')return;
  if(a==='tab'){tab=id;scope='todos';group='';query=''}if(range!=='todo'&&(a==='prev'||a==='next'))m=shift(m,(a==='prev'?-1:1)*(range==='ano'?12:1));
  if(a==='currentMonth'){m=mes(now);range='mes'}
  if(a==='pickEnd'){m=id;range='12';close()}

@@ -62,6 +62,38 @@
     return lista(estado.gastos).filter(g => !ocultos.has(g?.id));
   }
 
+  // Os documentos já excluídos continuam na conferência de importação. O
+  // histórico é separado do livro ativo e nunca volta a somar como despesa.
+  function gastosParaConferencia(estado) {
+    return [...lista(estado.gastos),...lista(estado.gastosPainel?.excluidos).flatMap(h => {
+      const gasto=h.tipo==='gasto'?h.registro:h.registro?.gastoOriginal;
+      return gasto?.id?[gasto]:[];
+    })];
+  }
+
+  // Uma referência incompleta também pertence à origem: não autoriza
+  // transformar um pagamento sem origem resolvida em lançamento avulso.
+  function temVinculoOrigem(gasto,opcoes) {
+    return Boolean(opcoes.vinculado?.(gasto)||['origemRef','aviaoTipo','aviaoRegistroId',
+      'viagemId','viagemCustoId','holdingImovelId','holdingParcelaId','holdingPagamentoId','holdingDespesaId']
+      .some(campo=>texto(gasto?.[campo])));
+  }
+
+  function acoesDoGasto(gasto,opcoes,locked) {
+    const vinculado=temVinculoOrigem(gasto,opcoes);
+    const acoes=locked?{}:{editar:'painel',data:'painel'};
+    if(!vinculado)acoes.excluir='painel';
+    const origem=opcoes.acoes?.(gasto)||{};
+    for(const acao of ['editar','data','excluir']){
+      if(origem[acao]==='origem')acoes[acao]='origem';
+    }
+    for(const campo of ['origem','motivo'])if(texto(origem[campo]))acoes[campo]=texto(origem[campo]);
+    if(vinculado&&!acoes.editar&&!acoes.data&&!acoes.excluir&&!acoes.motivo){
+      acoes.motivo='Abra o cadastro vinculado para corrigir este pagamento.';
+    }
+    return acoes;
+  }
+
   function projetar(estado, opcoes, catalogo) {
     const meta = estado.gastosPainel || {};
     const ids = identidade(estado);
@@ -103,7 +135,7 @@
         ? ids.empresa(gasto.empresaId,gasto.empresa||gasto.empresaNome) : more.owner || PESSOAL;
       const fatura=gasto.importacaoFatura;
       const emissor=texto(fatura?.banco);
-      const vinculado=Boolean(opcoes.vinculado?.(gasto)||gasto.origemRef);
+      const vinculado=temVinculoOrigem(gasto,opcoes);
       let fonte=more.account;
       if(!fonte && emissor){
         // O arquivo conferido identifica o emissor, sem últimos dígitos ou titular.
@@ -120,6 +152,7 @@
         ...(dia(fatura?.dataCompra)?{purchaseDate:fatura.dataCompra}:{}),
         ...(fatura?.parcela?{installment:fatura.parcela}:{}),
         locked: Boolean(projeto||gasto.idImportacaoFatura||vinculado)};
+      row.acoes=acoesDoGasto(gasto,opcoes,row.locked);
       // A permissão deriva do livro original a cada leitura, nunca dos metadados importados.
       delete row.classificacaoEditavel;
       const compraConferida=texto(gasto.idImportacaoFatura)&&emissor&&!vinculado;
@@ -133,8 +166,16 @@
     }
     for(const item of lista(meta.movimentos)) {
       const row = {...item};delete row.gastoOriginal;delete row.classificacaoEditavel;
+      row.acoes={editar:'painel',data:'painel',excluir:'painel'};
       row.account=source(row.account||SEM_FONTE,row.owner||PESSOAL);
       (ocultos.has(row.id) ? arquivados : rows).push(row);
+    }
+    for(const historico of lista(meta.excluidos)){
+      if(!historico?.linha?.id)continue;
+      const row={...clone(historico.linha),excluido:true};
+      delete row.acoes;
+      row.account=source(row.account||SEM_FONTE,row.owner||PESSOAL);
+      arquivados.push(row);
     }
     const plans=[];
     for(const [key,cat,name] of [
@@ -172,6 +213,8 @@
   function validarMovimento(r,contas,titulares) {
     if (!dia(r.date)||!Number.isSafeInteger(r.amount)||!naturezas.has(r.kind)||!texto(r.desc)
        || !contas.has(r.account)||!titulares.has(r.owner)) throw Error('Confira data, descrição, responsável, fonte e valor do movimento.');
+    if(r.monthOnly!==undefined&&(typeof r.monthOnly!=='boolean'||r.monthOnly&&!r.date.endsWith('-01')))
+      throw Error('Informe o mês de referência sem inventar um dia para o lançamento.');
     if(r.cardLast4!==undefined&&(typeof r.cardLast4!=='string'||!/^\d{4}$/.test(r.cardLast4)))throw Error('O final do cartão precisa ter quatro dígitos.');
     if(r.kind==='compra'&&r.amount<0||r.kind==='estorno'&&r.amount>0)throw Error('Sinal incompatível com a natureza do movimento.');
     if(consumo(r)&&!texto(r.cat))throw Error('Informe uma categoria ou deixe o gasto em A classificar.');
@@ -181,7 +224,7 @@
 
   function gravarGasto(r,anterior,antes,titulares) {
     const g={...anterior,id:anterior?.id||r.id,oque:r.desc,mes:r.date.slice(0,7),
-      data:antes?.monthOnly && r.date===antes.date?'':r.date,classe:r.cat,valor:r.amount/100,natureza:r.kind==='estorno'?'Estorno':anterior?.natureza && anterior.natureza!=='Estorno'?anterior.natureza:'Despesa pessoal'};
+      data:r.monthOnly===true?'':r.date,classe:r.cat,valor:r.amount/100,natureza:r.kind==='estorno'?'Estorno':anterior?.natureza && anterior.natureza!=='Estorno'?anterior.natureza:'Despesa pessoal'};
     if(!anterior)g.situacao='Não informado';
     if(!antes || antes.owner!==r.owner){
       if(r.owner.startsWith('obra:')){
@@ -255,13 +298,16 @@
     const meta=estado.gastosPainel||{};
     const movimentos=new Map(lista(meta.movimentos).map(r=>[r.id,r]));
     const ocultos=idsForaDoPainel(estado);
+    const excluidos=new Set(antes.arquivados.filter(r=>r.excluido).map(r=>r.id));
     const keys=new Set(antes.arquivados.map(r=>r.key).filter(Boolean));
     for(const r of depois.rows){
       if(ocultos.has(r.id))throw Error('Este lançamento está fora de Gastos pessoais.');
+      if(excluidos.has(r.id))throw Error('Este lançamento já foi excluído e está preservado no histórico.');
       if(r.key && keys.has(r.key))throw Error('O documento contém um movimento já importado.');
       if(r.key)keys.add(r.key);
       const original=base.get(r.id);
       if(igual(original,r))continue;
+      if(!igual(r.acoes,original?.acoes))throw Error('As ações deste lançamento são definidas na origem.');
       if(r.classificacaoEditavel!==original?.classificacaoEditavel)throw Error('A permissão de classificação é definida na origem.');
       if(original?.classificacaoEditavel){
         const esperado={...original,cat:r.cat,sub:r.sub};
@@ -286,7 +332,7 @@
         movimentos.delete(r.id);
       }else{
         const previous=gastos.get(r.id)||movimentos.get(r.id)?.gastoOriginal;
-        const entry={...r};delete entry.dup;delete entry.similar;delete entry.include;
+        const entry={...r};delete entry.dup;delete entry.similar;delete entry.include;delete entry.acoes;
         if(previous)entry.gastoOriginal=previous;
         movimentos.set(r.id,entry);gastos.delete(r.id);
       }
@@ -363,7 +409,53 @@
         return snapshot();
       } finally {gravando=false}
     }
-    return {ler,salvar};
+    async function conferirAcao(revisao,id,acao,local) {
+      if(!opcoes.autorizado())throw Error('Entre na sua conta da Central para alterar o lançamento.');
+      await opcoes.confirmarBase();
+      if(!base||snapshot().version!==revisao)throw Error('Os gastos mudaram em outro acesso. Reabra a tela e confira os dados.');
+      const linha=base.rows.find(r=>r.id===id);
+      if(!linha)throw Error('O lançamento não está mais nesta lista. Atualize os gastos.');
+      if(linha.acoes?.[acao]!==local)throw Error(linha.acoes?.motivo||'Esta ação deve ser realizada no cadastro de origem.');
+      return linha;
+    }
+    async function excluir(revisao,id) {
+      if(gravando)throw Error('Aguarde a confirmação da gravação anterior.');
+      gravando=true;
+      try {
+        const linha=await conferirAcao(revisao,id,'excluir','painel');
+        const estado=opcoes.estado(),meta=estado.gastosPainel||{};
+        const gastos=lista(estado.gastos),movimentos=lista(meta.movimentos);
+        const originais=gastos.filter(g=>g?.id===id),bancarios=movimentos.filter(r=>r.id===id);
+        if(originais.length+bancarios.length!==1)throw Error('O lançamento não possui uma origem única. Reabra o cadastro antes de excluir.');
+        const registro=originais[0]||bancarios[0];
+        if(originais.length&&temVinculoOrigem(registro,opcoes))throw Error('Exclua este pagamento no cadastro de origem para preservar seus vínculos.');
+        const historico={id,em:new Date().toISOString(),tipo:originais.length?'gasto':'movimento',registro:clone(registro),linha:clone(linha)};
+        delete historico.linha.acoes;
+        const alteracao={gastos:gastos.filter(g=>g?.id!==id),gastosPainel:{...meta,
+          movimentos:movimentos.filter(r=>r.id!==id),excluidos:[...lista(meta.excluidos),historico]}};
+        const anterior={gastos:estado.gastos,gastosPainel:estado.gastosPainel,_mt:estado._mt};
+        Object.assign(estado,alteracao);
+        try{await opcoes.persistir()}
+        catch(e){
+          if(e.gravacaoLocalFalhou&&estado.gastos===alteracao.gastos){
+            for(const [k,v] of Object.entries(anterior)){if(v===undefined)delete estado[k];else estado[k]=v;}
+          }
+          throw e;
+        }
+        return snapshot();
+      } finally {gravando=false}
+    }
+    async function abrirOrigem(revisao,id,acao='editar') {
+      if(gravando)throw Error('Aguarde a confirmação da gravação anterior.');
+      if(!['editar','data','excluir'].includes(acao))throw Error('Ação de lançamento inválida.');
+      gravando=true;
+      try {
+        await conferirAcao(revisao,id,acao,'origem');
+        if(typeof opcoes.abrirOrigem!=='function')throw Error('Reabra a Central para acessar o cadastro de origem.');
+        await opcoes.abrirOrigem(id,acao);
+      } finally {gravando=false}
+    }
+    return {ler,salvar,excluir,abrirOrigem};
   }
-  globalThis.GastosConta=Object.freeze({criar,gastosVisiveis});
+  globalThis.GastosConta=Object.freeze({criar,gastosVisiveis,gastosParaConferencia});
 })();

@@ -13,7 +13,7 @@ const begin=index.indexOf('function vGastos(m){'), end=index.indexOf('function v
 assert.ok(begin>0 && end>begin);
 const route=index.slice(begin,end);
 const host='<!doctype html><html lang="pt-BR"><meta name="viewport" content="width=device-width,initial-scale=1">'+
-  '<button id="menu">Gastos</button><main id="main"></main><script src="./gastos-conta.js"></script><script>'+
+  '<button id="menu">Gastos</button><main id="main"></main><script src="./gastos-conta.js"></script><script src="./gastos-acoes-central.js"></script><script>'+
   'let E={},atual="",gastosCadastros=false,_tabBase=true;const bancosFonte={contas:[]};'+
   'const naNuvem=()=>true, bancosReunidos=(b)=>b, bancosCarregar=async()=>{}, gastoVinculado=()=>false;'+
   'const conferirBaseInicial=async()=>true;const salvar=()=>{};const enviarNuvem=async()=>(await fetch("/estado-teste",{method:"POST",body:JSON.stringify(E)})).ok;'+

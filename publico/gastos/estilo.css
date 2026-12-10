@@ -98,6 +98,9 @@ th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #eeedf2; v
 .list tbody tr:hover { background: #fbfafe; }
 .list tr:last-child td { border-bottom: 0; }
 .list td.num { font-weight: 600; }
+.list .row-actions-heading,.list .row-actions-cell { width: 76px; text-align: right; }
+.list .row-actions { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 34px; padding: 4px 8px; font-size: .76rem; color: var(--soft); white-space: nowrap; }
+.row-actions > span[aria-hidden] { font-size: 1.1rem; line-height: 1; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sub { display: block; font-size: .75rem; font-weight: 450; }
 [data-a=edit] { color: #342b43; }
@@ -118,6 +121,20 @@ dialog { width: min(790px,calc(100vw - 24px)); max-height: 90dvh; padding: 20px;
 dialog::backdrop { background: #20182e70; }
 dialog form { display: grid; gap: 12px; }
 dialog .actions { justify-content: flex-end; }
+dialog.record-action-modal { width: min(550px,calc(100vw - 24px)); }
+.record-summary { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 5px 14px; margin: 16px 0; padding: 13px; border: 1px solid var(--line); border-radius: 9px; background: #faf9fc; }
+.record-summary strong { overflow-wrap: anywhere; }
+.record-summary b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.record-summary .quando-registro,.record-summary > small { grid-column: 1/-1; color: var(--soft); font-size: .81rem; }
+.record-actions { display: grid; gap: 8px; margin-block: 14px; }
+.record-action { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 3px 10px; padding: 12px 13px; text-align: left; }
+.record-action strong { font-size: .92rem; }
+.record-action small { grid-column: 1; font-weight: 450; }
+.record-action > span { grid-column: 2; grid-row: 1/3; align-self: center; font-size: 1.5rem; }
+button.danger { color: #a12c3d; }
+button.danger:hover { border-color: #cc9aa1; background: #fff6f7; color: #8d2333; }
+button.danger-solid,button.danger-solid:hover { background: #a12c3d; border-color: #a12c3d; color: white; }
+#dateform > p,#deleteform > p { margin: 0; font-size: .85rem; }
 dialog summary, .panel summary { cursor: pointer; }
 dialog details, .panel details { margin-top: 7px; }
 .notice { background: #f4f0f9; padding: 10px; border-radius: 7px; margin: 8px 0; color: #4f3d62; }
@@ -173,6 +190,10 @@ dialog details, .panel details { margin-top: 7px; }
   .list td, .list th { padding: 6px 3px; }
   .list td { font-size: .82rem; }
   .list .textbtn { min-height: 26px; }
+  .list .row-actions-heading,.list .row-actions-cell { width: 40px; }
+  .list .row-actions { min-width: 36px; min-height: 40px; padding: 4px; }
+  .row-actions-label { display: none; }
+  .record-summary { grid-template-columns: minmax(0,1fr); gap: 6px; }
   .pick { min-height: 30px; }
   .spark { gap: 1px; }
   .spark button { font-size: .65rem; }

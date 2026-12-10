@@ -76,6 +76,7 @@ const GastosImportacao=(()=>{
   return {novos,ignorados,conflitos,total:moeda(novos),obra:moeda(novos.filter(isObra)),demais:moeda(novos.filter(r=>!isObra(r)))};
  }
  function abrir(aoSalvar){
+  const existentes=()=>globalThis.GastosConta?.gastosParaConferencia?.(E)||E.gastos;
   abrirModal('Importar faturas CSV','Selecione a base conferida. A prévia não altera os lançamentos.',(c,fechar)=>{
    const arquivo=el('<input type="file" accept=".csv,text/csv" aria-label="Arquivo CSV de faturas">'),
      resultado=el('<p role="status" aria-live="polite"></p>'),
@@ -97,12 +98,12 @@ const GastosImportacao=(()=>{
     try{
      if(f.size>1_000_000)throw Error('Selecione um CSV de até 1 MB.');
      const dados=ler(await f.text());if(pedido!==leitura)return;
-     lote=dados;mostrar(planejar(lote,E.gastos));
+     lote=dados;mostrar(planejar(lote,existentes()));
     }catch(e){if(pedido===leitura)resultado.textContent=e.message}
    };
    async function gravar(){
     if(emCurso||!lote||!prev||!temSessao())return;
-    const agora=planejar(lote,E.gastos);
+    const agora=planejar(lote,existentes());
     if(assinatura(agora)!==assinatura(prev)){mostrar(agora);resultado.textContent+=' A base mudou. Confira a nova prévia.';return}
     if(agora.conflitos.length||!agora.novos.length)return;
     emCurso=true;botao.disabled=arquivo.disabled=fecharBtn.disabled=true;

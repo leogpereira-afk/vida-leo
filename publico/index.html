@@ -803,8 +803,9 @@ tr:hover .lixo{opacity:1}
 <script src="./rendimentos-dashboards.js?v=584e2abab5d7"></script>
 <script src="./rendimentos-avancado.js?v=e0f0c51cc606"></script>
 <script src="./gastos-modelo.js?v=140c20dfd008"></script>
-<script src="./gastos-conta.js?v=2ad069e86bf5"></script>
-<script src="./gastos-painel.js?v=9a5f69cacd65"></script>
+<script src="./gastos-conta.js?v=3d2903f258a6"></script>
+<script src="./gastos-acoes-central.js?v=48cdd9567c69"></script>
+<script src="./gastos-painel.js?v=1939d6d319d1"></script>
 <script src="./saude-modelo.js?v=f4466fcfb8e5"></script>
 <script src="./saude-documentos.js?v=0607d7cf9d4a"></script>
 <script src="./saude-evolucao.js?v=12f05d21e858"></script>
@@ -3339,7 +3340,7 @@ function modalValoresAviao(){
     c.append(sec,acoes);
   });
 }
-function modalRegistroAviao(tipo,item,natureza='viagem',aoFechar=null){
+function modalRegistroAviao(tipo,item,natureza='viagem',aoFechar=null,opcoesModal={}){
   const avulso=tipo==='despesas'&&(item?.natureza||natureza)==='avulso';
   const estadoLido=E,baseItem=item?structuredClone(item):null;
   let salvando=false;
@@ -3421,7 +3422,7 @@ function modalRegistroAviao(tipo,item,natureza='viagem',aoFechar=null){
       const situacao=fs.querySelector('[data-k=status]'),dataPg=fs.querySelector('[data-k=pagoEm]');
       situacao?.addEventListener('change',()=>{if(situacao.value==='Pago'&&!dataPg.value){dataPg.value=hoje();d.pagoEm=dataPg.value;}});
       c.append(sec,acoes);
-    },aoFechar,{antesFechar:()=>!salvando});
+    },aoFechar,{...opcoesModal,antesFechar:()=>!salvando});
 }
 function modalGastoViagemAviao(viagem,aoFechar=null){
   const viagemId=viagem.id,estadoLido=E;
@@ -3450,7 +3451,7 @@ function modalGastoViagemAviao(viagem,aoFechar=null){
     }));c.append(sec,acoes);
   },aoFechar,{antesFechar:()=>!salvando});
 }
-function modalEditarCustoViagem(viagem,item=null,aoFechar=null){
+function modalEditarCustoViagem(viagem,item=null,aoFechar=null,opcoesModal={}){
   const viagemId=viagem.id,base=item?structuredClone(item):null;
   const d=item?structuredClone(item):{id:uid(),descricao:'',categoria:'Outros',valor:0,data:hoje(),situacao:'Pago',pagoEm:hoje(),pago:''};
   if(!d.id){alert('Este gasto está sem identificador. Confira o cadastro antes de editar.');return;}
@@ -3463,15 +3464,23 @@ function modalEditarCustoViagem(viagem,item=null,aoFechar=null){
     const sec=el('<div class="secao"></div>'),fs=campos(d,defs.map(x=>({...x,rascunho:true}))),erro=el('<p class="form-erro" role="alert"></p>');
     fs.querySelectorAll('input,select').forEach((x,i)=>x.dataset.k=defs[i].k);
     sec.append(fs,erro,el('<p class="ff-note">Ao salvar como pago, o valor entra uma única vez em Gastos. Os comprovantes são os mesmos nos dois lugares.</p>'));
-    const acoes=el('<div class="secao modal-acoes"></div>');acoes.append(acao('Cancelar',fechar,'ghost'),acao('Salvar gasto',async()=>{
+    const acoes=el('<div class="secao modal-acoes"></div>');
+    async function persistir(excluir=false){
       if(salvando)return;
-      for(const x of fs.querySelectorAll('input,select'))if(x.gravarEntrada?.()===false)return;
-      if(d.situacao!=='Pago')d.pagoEm='';
+      if(!excluir){
+        for(const x of fs.querySelectorAll('input,select'))if(x.gravarEntrada?.()===false)return;
+        if(d.situacao!=='Pago')d.pagoEm='';
+      }
       salvando=true;const controles=[...c.querySelectorAll('input,select,button')].filter(x=>!x.disabled);controles.forEach(x=>x.disabled=true);erro.textContent='Salvando…';
-      try{await viagemGravarCusto(viagemId,d,base);salvando=false;fechar();}
+      try{await viagemGravarCusto(viagemId,excluir?base:d,base,{excluir});salvando=false;fechar();}
       catch(e){erro.textContent=e.message||'Não foi possível salvar.';salvando=false;controles.forEach(x=>x.disabled=false);}
-    }));c.append(sec,acoes);
-  },aoFechar,{antesFechar:()=>!salvando});
+    }
+    acoes.append(acao('Cancelar',fechar,'ghost'));
+    if(item)acoes.append(acao('Apagar registro',()=>{
+      if(confirm('Apagar este gasto da viagem e seu lançamento vinculado em Gastos? Os dados e comprovantes ficam preservados no histórico.'))persistir(true);
+    },'ghost'));
+    acoes.append(acao('Salvar gasto',()=>persistir()));c.append(sec,acoes);
+  },aoFechar,{...opcoesModal,antesFechar:()=>!salvando});
 }
 function modalGastosViagem(viagem){
   const viagemId=viagem.id;let salvando=false;
@@ -13869,7 +13878,7 @@ function financeiroValidarGasto(g){
  if((+g.valor<0)!==(g.natureza==='Estorno'))throw Error('Use Estorno para um valor negativo e Despesa pessoal para valor positivo.');
 }
 function financeiroPagamentos(itens){return {pagos:itens.filter(g=>g.situacao==='Pago').reduce((s,g)=>s+(+g.valor||0),0),pendentes:itens.filter(g=>g.situacao==='Pendente').reduce((s,g)=>s+(+g.valor||0),0),semSituacao:itens.filter(g=>!g.situacao||g.situacao==='Não informado').length};}
-function modalLancamentoGasto(g,novo=false){
+function modalLancamentoGasto(g,novo=false,aoFechar=null,opcoesModal={}){
   const empresaAnterior=g.empresa,empresaNomeAnterior=g.empresaNome;
   if(novo)g._ffNovo=true;
   abrirModal(esc(g.oque||'Novo gasto'),'Este lançamento entra nos totais depois de salvar.',(c,fechar)=>{
@@ -13883,7 +13892,11 @@ function modalLancamentoGasto(g,novo=false){
       {k:'pagoEm',t:'Data do pagamento',tipo:'date',secaoFormulario:'Pagamento'},
       {k:'natureza',t:'Natureza',opcoes:['Despesa pessoal','Estorno'],inicial:(+g.valor<0?'Estorno':'Despesa pessoal'),secaoFormulario:'Pagamento'},
       {k:'obs',t:'Observações',tipo:'textarea',full:true,secaoFormulario:'Observações'}],
-      g,(v,patch)=>{financeiroValidarGasto(v);if(Object.hasOwn(patch,'empresaId')){if(v.empresaId==='__sem_empresa__')patch.empresaId=v.empresaId='';const empresa=(E.empresasPJ||[]).find(e=>String(e.id)===v.empresaId);if(v.empresaId&&!empresa)throw Error('A empresa não está mais no cadastro. Confira o vínculo.');if(g.empresa!==empresaAnterior||g.empresaNome!==empresaNomeAnterior)throw Error('O vínculo mudou em outra sessão. Reabra a ficha.');patch.empresa=v.empresa=empresa?.nome||'';if(g.empresaNome!==undefined)patch.empresaNome=v.empresaNome=empresa?.nome||'';}financeiroSalvarRegistro(E.gastos,g,v,patch)},fechar);
+      g,(v,patch)=>{financeiroValidarGasto(v);if(Object.hasOwn(patch,'empresaId')){if(v.empresaId==='__sem_empresa__')patch.empresaId=v.empresaId='';const empresa=(E.empresasPJ||[]).find(e=>String(e.id)===v.empresaId);if(v.empresaId&&!empresa)throw Error('A empresa não está mais no cadastro. Confira o vínculo.');if(g.empresa!==empresaAnterior||g.empresaNome!==empresaNomeAnterior)throw Error('O vínculo mudou em outra sessão. Reabra a ficha.');patch.empresa=v.empresa=empresa?.nome||'';if(g.empresaNome!==undefined)patch.empresaNome=v.empresaNome=empresa?.nome||'';}
+        if(g.idImportacaoFatura&&(Object.hasOwn(patch,'mes')||Object.hasOwn(patch,'data'))&&!Object.hasOwn(g.detalheGastos||{},'statementMonth')){
+          patch.detalheGastos={...g.detalheGastos,statementMonth:g.mes};
+        }
+        financeiroSalvarRegistro(E.gastos,g,v,patch)},fechar);
     if(gastoVinculado(g)){
       for(const nome of ['valor','mes','data','vencimento','situacao','pagoEm','empresaId','natureza'])camposGasto.controles[nome].disabled=true;
       const origem=el('<p class="ff-note">Pagamento vinculado ao cadastro de origem. O comprovante é o mesmo nos dois lugares.</p>');
@@ -13904,7 +13917,7 @@ function modalLancamentoGasto(g,novo=false){
     camposGasto.form.querySelector('.ff-actions').before(origemEmpresa);
     c.appendChild(el('<p class="ff-note">Confira se este lançamento já existe. Os gráficos usam os lançamentos; recorrentes atuais são estimativas apresentadas separadamente. Evite duplicar a mesma despesa.</p>'));
     if(!novo){const arqs=el('<details class="ff-attachments"><summary>Comprovantes</summary></details>');arqs.appendChild(areaArquivos('gasto:'+g.id,'Nota fiscal, recibo, comprovante'));c.appendChild(arqs)}
-  });
+  },aoFechar,opcoesModal);
 }
 function financeiroRepetirGastos(itens,mes){
   itens=itens.filter(g=>!gastoVinculado(g));
@@ -13976,13 +13989,15 @@ function vGastos(m){
         try{salvar()}catch(erro){erro.gravacaoLocalFalhou=true;throw erro}
         if(!await enviarNuvem())throw Error('Alteração pendente de sincronização. Confira o estado da conta antes de repetir.');
       },
-      vinculado:g=>gastoVinculado(g)
+      vinculado:g=>gastoVinculado(g),
+      acoes:gastosAcoesCentral,
+      abrirOrigem:abrirOrigemGastosCentral
     });
   }
   const quadro=document.createElement('iframe');
   quadro.title='Gastos pessoais · lançamentos e gráficos';
   quadro.dataset.gastosApp='';
-  quadro.src='./gastos/index.html?v=b5232003073e';
+  quadro.src='./gastos/index.html?v=0240732d6bd2';
   quadro.style.cssText='display:block;width:100%;height:calc(100dvh - 70px);min-height:450px;border:0;background:transparent;';
   m.appendChild(quadro);
 }
