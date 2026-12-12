@@ -1,0 +1,88 @@
+.rc-painel {
+  --rc-ativo:var(--leo-ui,#3840e8);
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;
+  gap:16px;
+  padding:20px;
+  border:1px solid var(--linha);
+  border-radius:16px;
+  background:var(--card);
+}
+.rc-painel > header h2 {font-size:19px;margin:0;letter-spacing:-.4px}
+.rc-painel > header p,.rc-painel .rc-vazio {font-size:13px;color:var(--suave);margin:4px 0 0}
+.rc-painel .rc-controles {display:flex;gap:8px;min-width:0}
+.rc-painel .rc-controles :is(input,select) {
+  min-width:0;
+  max-width:210px;
+  width:100%;
+  font-size:13px;
+  min-height:40px;
+  background:var(--card);
+  border:1px solid var(--linha);
+  color:var(--tinta);
+  padding:8px 11px;
+  border-radius:10px;
+}
+.rc-painel .rc-grupos,.rc-painel .rc-linhas,.rc-painel .ff-error {grid-column:1/-1}
+.rc-painel .rc-grupos {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.rc-painel .rc-grupos button {
+  display:grid;
+  gap:3px;
+  text-align:left;
+  min-width:0;
+  color:var(--tinta);
+  border-radius:12px;
+  padding:12px 15px;
+  background:var(--card);
+  border:1px solid var(--linha);
+  cursor:pointer;
+  font:inherit;
+  overflow-wrap:anywhere;
+}
+.rc-painel .rc-grupos button[aria-pressed=true] {
+  background:color-mix(in srgb,var(--rc-ativo) 6%,var(--card));
+  border-color:var(--rc-ativo);
+  box-shadow:inset 0 0 0 1px var(--rc-ativo);
+}
+.rc-painel .rc-grupos button span {font-size:12px;color:var(--suave)}
+.rc-painel .rc-grupos button[aria-pressed=true] span {font-weight:700;color:var(--rc-ativo)}
+.rc-painel .rc-grupos strong {font-size:19px;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
+.rc-painel .rc-linha {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto auto;
+  align-items:center;
+  gap:16px;
+  padding:13px 0;
+  border-top:1px solid var(--linha);
+  overflow-wrap:anywhere;
+}
+.rc-painel .rc-linha small,.rc-painel .rc-acoes {font-size:12px;color:var(--suave)}
+.rc-painel .rc-linha .rc-candidato {color:var(--rc-ativo);font-weight:600}
+.rc-painel .rc-ausentes {grid-column:1/-1;font-size:13px}
+.rc-painel .rc-ausentes summary {cursor:pointer;padding:10px 0}
+.rc-painel .rc-linha strong {font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rc-painel .rc-linha p {font-size:14px;font-weight:600;line-height:1.4;margin:2px 0}
+.rc-painel .rc-acoes {display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:5px}
+.rc-painel .rc-acoes .btn {min-height:36px;padding:6px 10px;white-space:normal;font-size:12px}
+.rc-painel .rc-vazio {padding:22px 10px;text-align:center;border:1px dashed var(--linha);border-radius:10px}
+.rc-opcoes {display:grid;gap:8px;max-height:50vh;overflow:auto;padding:4px}
+.rc-opcoes .btn {text-align:left;justify-content:flex-start;overflow-wrap:anywhere;white-space:normal;min-height:44px}
+.rc-opcoes .btn:focus-visible,.rc-painel :is(input,button,select):focus-visible {outline:3px solid #7882fb;outline-offset:2px}
+@container rendimentos (max-width:950px) {
+  .rc-painel {grid-template-columns:minmax(0,1fr)}
+  .rc-painel .rc-controles :is(input,select) {max-width:none}
+  .rc-painel .rc-linha {grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .rc-painel .rc-acoes {grid-column:1/-1;justify-content:flex-start}
+}
+@media(max-width:760px) {
+  .rc-painel {padding:12px;gap:12px;grid-template-columns:minmax(0,1fr)}
+  .rc-painel .rc-grupos {grid-template-columns:minmax(0,1fr);gap:6px}
+  .rc-painel .rc-grupos button {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;min-height:44px}
+  .rc-painel .rc-grupos strong {font-size:15px;flex-shrink:0}
+  .rc-painel .rc-controles {flex-wrap:wrap}
+  .rc-painel .rc-controles :is(input,select) {min-height:44px;max-width:none;font-size:16px}
+  .rc-painel .rc-linha {grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  .rc-painel .rc-acoes {grid-column:1/-1;justify-content:flex-start}
+  .rc-painel .rc-acoes .btn {min-height:44px;flex:auto}
+}

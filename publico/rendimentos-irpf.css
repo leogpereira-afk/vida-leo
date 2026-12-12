@@ -1,0 +1,96 @@
+.ri-painel {
+  background:var(--card);
+  border:1px solid var(--linha);
+  border-radius:16px;
+  padding:20px;
+  display:grid;
+  gap:16px;
+  grid-template-columns:minmax(0,1fr);
+  font-variant-numeric:tabular-nums;
+}
+.ri-painel header,.ri-painel .ri-acoes {display:flex;align-items:center;gap:12px;justify-content:space-between}
+.ri-painel h2 {font-size:19px;margin:0;letter-spacing:-.4px}
+.ri-painel p {color:var(--suave);font-size:13px;line-height:1.5;margin:4px 0 0}
+.ri-painel .ri-acoes {flex-shrink:0}
+.ri-painel .ri-acoes label {display:flex;align-items:center;gap:7px;font-size:13px}
+.ri-painel .ri-acoes select {
+  background:var(--card);
+  color:var(--tinta);
+  border:1px solid var(--linha);
+  padding:8px;
+  border-radius:9px;
+  font-size:14px;
+}
+.ri-painel .ri-acoes :is(select,.btn) {min-height:40px}
+.ri-painel .ri-acoes .btn:disabled {opacity:.55;cursor:default}
+.ri-painel .ri-resumo {
+  background:var(--bg);
+  border-radius:12px;
+  padding:18px;
+  display:flex;
+  gap:24px;
+  align-items:center;
+}
+.ri-painel .ri-total {display:grid;gap:5px}
+.ri-painel .ri-total strong {font-size:clamp(20px,2.25cqi,28px);letter-spacing:-.7px;overflow-wrap:anywhere}
+.ri-painel .ri-total span,.ri-painel .ri-legenda span,.ri-painel .ri-total small {font-size:12px;color:var(--suave)}
+.ri-painel .ri-composicao {display:grid;gap:12px;flex:1;min-width:0}
+.ri-painel [data-irpf="tributavel"] {--ri-cor:#4250d8}
+.ri-painel [data-irpf="isento"] {--ri-cor:#0d937b}
+.ri-painel [data-irpf="ganho_capital"] {--ri-cor:#9053c8}
+.ri-painel [data-irpf="nao_tributavel"] {--ri-cor:#2f91cf}
+.ri-painel [data-irpf="pendente"] {--ri-cor:#c58123}
+.ri-painel .ri-barra {height:11px;display:flex;overflow:hidden;border-radius:9px}
+.ri-painel .ri-barra span {background:var(--ri-cor)}
+.ri-painel .ri-legenda {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.ri-painel .ri-legenda > div {display:grid;align-content:space-between;gap:4px}
+.ri-painel .ri-legenda strong {font-size:14px;overflow-wrap:anywhere}
+.ri-painel .ri-legenda span::before {content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ri-cor);margin-right:5px}
+.ri-painel .ri-aviso {margin:0;padding-left:10px;border-left:3px solid #c58123;color:var(--tinta)}
+.ri-painel .ri-vazio {padding:24px 12px;text-align:center;border:1px dashed var(--linha);border-radius:10px}
+.ri-painel .ri-tabela {overflow:auto;border:1px solid var(--linha);border-radius:12px}
+.ri-painel .ri-tabela :is(th,td) {padding:12px;text-align:right;white-space:nowrap}
+.ri-painel .ri-tabela th:first-child {text-align:left;white-space:normal;min-width:145px;overflow-wrap:anywhere}
+.ri-painel .ri-tabela tbody th {background:var(--card);position:static;border-bottom:1px solid var(--linha)}
+.ri-painel .ri-tabela td:last-child,.ri-painel .ri-tabela tfoot {font-weight:700}
+.ri-painel .ri-tabela tfoot td {background:var(--bg);border-top:1px solid var(--linha)}
+.ri-painel .ri-tabela button {
+  color:var(--leo-ui,#3840e8);
+  background:transparent;
+  text-align:left;
+  padding:3px 0;
+  font:inherit;
+  border:0;
+  cursor:pointer;
+  overflow-wrap:anywhere;
+  text-decoration:underline;
+  text-underline-offset:3px;
+}
+.ri-painel :is(select,button):focus-visible {outline:3px solid #7882fb;outline-offset:2px}
+@container rendimentos (max-width:1100px) {
+  .ri-painel .ri-resumo {flex-direction:column;align-items:stretch;gap:14px}
+}
+@container rendimentos (max-width:900px) {
+  .ri-painel header {flex-direction:column;align-items:stretch}
+  .ri-painel .ri-acoes {justify-content:flex-start;flex-wrap:wrap}
+  .ri-painel .ri-tabela {border:0;overflow:visible}
+  .ri-painel .ri-tabela :is(table,tbody,tfoot) {display:block;min-width:0}
+  .ri-painel .ri-tabela thead {position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+  .ri-painel .ri-tabela tr {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0 0 10px;border:1px solid var(--linha);border-radius:10px;overflow:hidden}
+  .ri-painel .ri-tabela tr th {grid-column:1/-1;position:static;min-width:0;padding:10px}
+  .ri-painel .ri-tabela tr td {display:grid;max-width:none;min-width:0;gap:3px;padding:10px;text-align:left;white-space:normal;overflow-wrap:anywhere;border:none}
+  .ri-painel .ri-tabela tr td::before {content:attr(data-rotulo);font-weight:400;color:var(--suave);font-size:11px}
+}
+@container rendimentos (max-width:680px) {
+  .ri-painel {padding:12px;gap:12px}
+  .ri-painel .ri-resumo {padding:14px}
+  .ri-painel .ri-legenda {grid-template-columns:minmax(0,1fr)}
+  .ri-painel .ri-legenda > div {display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .ri-painel .ri-legenda strong {text-align:right}
+  .ri-painel .ri-acoes {gap:8px}
+  .ri-painel .ri-acoes :is(select,.btn) {min-height:44px;font-size:14px}
+  .ri-painel .ri-acoes select {font-size:16px}
+  .ri-painel .ri-tabela tr {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ri-painel .ri-tabela tbody th {padding:0 10px}
+  .ri-painel .ri-tabela button {min-height:44px;width:100%}
+}

@@ -5,7 +5,7 @@ import {setup} from './helpers/dom.mjs';
 // All records are synthetic. Exercise the existing save contracts rather than
 // coupling preservation checks to the visual groups or CSS used by each form.
 const json=value=>JSON.parse(JSON.stringify(value));
-const rendimento=()=>({id:'rendimento-demo',data:'2026-01-10',empresa:'Empresa de demonstração',valor:1234.56,tipo:'Distribuição',instituicao:'Banco fictício',obs:'Observação integral',vinculoExterno:{codigo:'ORIGEM-DEMO'}});
+const rendimento=()=>({id:'rendimento-demo',data:'2026-01-10',empresa:'Empresa de demonstração',valor:1234.56,tipo:'Distribuição',instituicao:'Banco fictício',natureza:'extraordinario',forma:'dinheiro',obs:'Observação integral',vinculoExterno:{codigo:'ORIGEM-DEMO'}});
 function app(){
   const a=setup(),storage=new Map();
   // LinkeDOM clears a sibling even when option.selected is set to false.

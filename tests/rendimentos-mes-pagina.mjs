@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {setup} from './helpers/dom.mjs';
 const button=(a,t)=>[...a.document.querySelectorAll('button')].find(b=>b.textContent===t);
 function app(){const a=setup();a.run(`E.rendimentos=[{id:'teste1',data:'2026-12-02',empresa:'Empresa fictícia',valor:100},{id:'teste2',data:'2026-11-02',empresa:'Empresa fictícia',valor:50}];E.rendHist={};filtro.rendAno=null;atual='rendimentos';tela()`);return a}
-test('mês vigente visível e lançamentos em segundo; trocar filtro não grava dados',()=>{
- const a=app(),antes=a.run('JSON.stringify(E)');assert.equal(a.run('RendimentosUI.estado().meses[0]'),+a.run('hoje().slice(5,7)'));
+test('ano vigente visível e lançamentos em segundo; trocar filtro não grava dados',()=>{
+ const a=app(),antes=a.run('JSON.stringify(E)');assert.equal(a.run('RendimentosUI.estado().meses.length'),0);assert.equal(a.run('RendimentosUI.estado().anos[0]'),+a.run('hoje().slice(0,4)'));
  const filtros=[...a.document.querySelectorAll('.ra-periodo>.ra-field')];assert.deepEqual(filtros.map(l=>l.firstElementChild.textContent),['Mês','Ano']);
  assert.match(a.document.querySelectorAll('.finance-tabs button')[1].textContent,/Lançamentos/);
  const s=filtros[0].querySelector('select');Object.defineProperty(s,'value',{value:'11',configurable:true});s.onchange();

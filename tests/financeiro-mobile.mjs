@@ -38,7 +38,10 @@ test('atalho de rendimento respeita busca, agrupamento e paginação da lista or
 test('edição pela primeira coluna mantém vínculos não exibidos e valores negativos',()=>{
  const a=rendimentos();
  a.document.querySelector('[data-ra-lanc="r-mobile-a"] .ra-lancamento-abrir').onclick({stopPropagation(){}});
- const form=a.document.querySelector('[role=dialog] .ff-form');form.querySelector('[name=obs]').value='Revisão fictícia';form.onsubmit({preventDefault(){}});
+ const form=a.document.querySelector('[role=dialog] .ff-form');
+ [...form.querySelector('[name=natureza]').options].find(o=>o.value==='extraordinario').selected=true;
+ form.querySelector('[name=obs]').value='Revisão fictícia';form.onsubmit({preventDefault(){}});
+ assert.equal(a.run("E.rendimentos.find(x=>x.id==='r-mobile-a').obs"),'Revisão fictícia');
  assert.equal(a.run("E.rendimentos.find(x=>x.id==='r-mobile-a').vinculoExterno"),'preservar');
  assert.equal(a.run("E.rendimentos.find(x=>x.id==='r-mobile-a').valor"),1234.56);
  assert.equal(a.run("E.rendimentos.find(x=>x.id==='r-mobile-b').valor"),-45);

@@ -11,6 +11,7 @@ function app(registros=[origem]){
 const base=a=>JSON.parse(a.run('JSON.stringify(E.rendimentos)'));
 const copiar=a=>a.document.querySelector('[data-ra-lanc="origem"] [data-ra-proximo-mes]');
 const enviar=f=>f.onsubmit({preventDefault(){}});
+function classificar(form){[...form.querySelector('[name=natureza]').options].find(o=>o.value==='extraordinario').selected=true}
 function situacao(form,valor){
   const opcoes=form.querySelector('[name=situacao]').options;
   [...opcoes].forEach(o=>o.selected=o.value===valor);
@@ -59,7 +60,7 @@ test('cópia respeita o limite do ano, datas válidas e o histórico sem mês',(
 
 test('ficha confirma o recebimento explicitamente, rejeita data futura e restaura a previsão em falha',()=>{
   const a=app();copiar(a).onclick();a.run('modalRendimento(E.rendimentos[1])');
-  const form=a.document.querySelector('.ff-form');situacao(form,'Registrado');form.querySelector('[name=data]').value='2099-02-01';enviar(form);
+  const form=a.document.querySelector('.ff-form');classificar(form);situacao(form,'Registrado');form.querySelector('[name=data]').value='2099-02-01';enviar(form);
   assert.match(form.querySelector('[role=alert]').textContent,/futura|futuro/i);assert.equal(base(a)[1].situacao,'Previsto');
   form.querySelector('[name=data]').value='2024-03-01';a.ctx.localStorage.setItem=()=>{throw Error('Falha de armazenamento')};enviar(form);
   assert.equal(base(a)[1].situacao,'Previsto');assert.equal(base(a)[1].data,'2024-02-29');
@@ -75,7 +76,7 @@ test('ficha usa o mesmo atalho e reconhece cópia antiga sem competência gravad
   const b=app([origem,{...origem,id:'anterior',copiadoDeId:origem.id,data:'2024-02-16'}]);
   assert.match(copiar(b).textContent,/já copiado/i);assert.ok(copiar(b).disabled);
   b.run('modalRendimento(E.rendimentos[1])');
-  const form=b.document.querySelector('.ff-form');form.querySelector('[name=data]').value='2024-03-01';enviar(form);
+  const form=b.document.querySelector('.ff-form');classificar(form);form.querySelector('[name=data]').value='2024-03-01';enviar(form);
   assert.equal(base(b)[1].copiadoParaMes,'2024-02');assert.ok(copiar(b).disabled);
 });
 

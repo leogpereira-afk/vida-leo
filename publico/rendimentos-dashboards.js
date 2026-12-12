@@ -7,7 +7,7 @@ const RendimentosDashboards=(()=>{
  const favKey='leo-rendimentos-dash-favoritos-v1';
  function lerFavoritos(){try{const v=JSON.parse(localStorage.getItem(favKey)||'[]');return Array.isArray(v)?v.filter(f=>typeof f.nome==='string'&&f.filtros&&typeof f.filtros==='object').slice(0,15):[]}catch{return[]}}
  function modelo(estado){
-  return RendimentosDashboardsModelo.criar(E.rendimentos,E.rendHist,hoje(),{...estado,tipo:estado.dbTipo||'',instituicao:estado.dbInstituicao||''});
+  return RendimentosDashboardsModelo.criar(E.rendimentos,E.rendHist,hoje(),{...estado,natureza:'',forma:'',tipo:estado.dbTipo||'',instituicao:estado.dbInstituicao||''});
  }
 
  function listarRegistros(c,consultar,{pesquisa=false,previsto,vazio='Nenhum lançamento neste recorte.'}={}){
@@ -327,7 +327,7 @@ const RendimentosDashboards=(()=>{
    heat('qualidade-meses','Cobertura mensal de '+ano,'— sem informação · R$ 0,00 somente quando informado. Intensidade representa o valor, não o fechamento.',nomes,rows.filter(r=>r.ano===ano).map(r=>({nome:r.nome,pontos:r.pontos.map(p=>({...p,empresa:r.nome}))})),{larga:true});
    const fontes=rows.map(r=>[r.nome,r.ano,r.valor===null?'Sem informação':r.valor,r.fonte,r.cobertura,r.parcial?'Parcial / em andamento':'Fechamento não informado']);
    chart('qualidade-fontes','Fonte e cobertura por empresa e ano','Sem indicação oficial de fechamento, o sistema informa apenas a cobertura registrada.',()=>tabela(['Empresa','Ano','R$','Fonte','Cobertura','Condição'],fontes),['Empresa','Ano','R$','Fonte','Cobertura','Condição'],fontes,{larga:true});
-   const conciliacao=g.analise.conciliacao.map(c=>[c.ano,c.base,c.atual,c.diferenca]);chart('qualidade-conciliacao','Conciliação do histórico e dos lançamentos','Conferência global por ano, sem filtro de empresa. Nenhuma correção é automática.',()=>tabela(['Ano','Histórico anual','Lançamentos','Diferença'],conciliacao.map(r=>[r[0],...r.slice(1).map(dinheiro)])),['Ano','Histórico anual','Lançamentos','Diferença'],conciliacao,{opcional:true,larga:true});
+   const conciliacao=g.analise.conciliacao.map(c=>[c.ano,c.base,c.atual,c.diferenca]);chart('qualidade-conciliacao','Conciliação do histórico e dos lançamentos','A planilha registra a data de importação. Os lançamentos posteriores explicam diferenças nos totais anuais.',()=>tabela(['Ano','Histórico anual','Lançamentos','Diferença'],conciliacao.map(r=>[r[0],...r.slice(1).map(dinheiro)])),['Ano','Histórico anual','Lançamentos','Diferença'],conciliacao,{opcional:true,larga:true});
    const erros=invalidos.map(x=>[x.empresa||'Sem empresa identificada',x.data||'Sem data',String(x.valor??''),!M.valor(x.valor)&&x.valor!==0?'Conferir data e valor':'Conferir data/valor na ficha']);chart('qualidade-invalidos','Registros a conferir','Valores inválidos ficam fora dos cálculos. Esta auditoria não altera nenhum lançamento.',()=>tabela(['Empresa','Data informada','Valor informado','Pendência'],erros),['Empresa','Data informada','Valor informado','Pendência'],erros,{opcional:true,larga:true});
    notice('Esta área distingue lacunas de cadastro de resultados financeiros. Não inferir ausência de recebimento, desempenho ou situação da empresa a partir de um mês sem dados.');
   }

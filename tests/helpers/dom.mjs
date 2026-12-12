@@ -32,6 +32,7 @@ vm.runInContext(readFileSync(new URL('../../publico/rendimentos-modelo.js',impor
 vm.runInContext(readFileSync(new URL('../../publico/rendimentos-dashboards-modelo.js',import.meta.url),'utf8'),ctx);
 vm.runInContext(readFileSync(new URL('../../publico/financeiro-graficos.js',import.meta.url),'utf8'),ctx);
 vm.runInContext(readFileSync(new URL('../../publico/rendimentos-dashboards.js',import.meta.url),'utf8'),ctx);
+for(const file of ['rendimentos-ganhos.js','rendimentos-conciliacao.js','rendimentos-irpf.js'])vm.runInContext(readFileSync(new URL('../../publico/'+file,import.meta.url),'utf8'),ctx);
 vm.runInContext(readFileSync(new URL('../../publico/rendimentos-avancado.js',import.meta.url),'utf8'),ctx);
 vm.runInContext(readFileSync(new URL('../../publico/gastos-modelo.js',import.meta.url),'utf8'),ctx);
 vm.runInContext(readFileSync(new URL('../../publico/gastos-painel.js',import.meta.url),'utf8'),ctx);

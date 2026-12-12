@@ -8,8 +8,9 @@ const RendimentosDashboardsModelo=(()=>{
  const fimMes=(y,m)=>new Date(Date.UTC(y,m,0)).getUTCDate();
  const noAno=(iso,y)=>{if(!iso)return '';const m=+iso.slice(5,7),d=Math.min(+iso.slice(8,10),fimMes(y,m));return mesISO(y,m)+'-'+String(d).padStart(2,'0')};
  function criar(registros,historico,hoje,f={}){
-  const natureza=!!(f.tipo||f.instituicao),originais=registros||[];
-  const filtrados=originais.filter(x=>(!f.tipo||x.tipo===f.tipo)&&(!f.instituicao||x.instituicao===f.instituicao));
+  const natureza=!!(f.tipo||f.instituicao||f.natureza||f.forma),originais=registros||[];
+  const filtrados=originais.filter(x=>(!f.tipo||x.tipo===f.tipo)&&(!f.instituicao||x.instituicao===f.instituicao)&&
+   (!f.natureza||RendimentosModelo.natureza(x)===f.natureza)&&(!f.forma||RendimentosModelo.forma(x)===f.forma));
   const d=RendimentosModelo.construir(filtrados,natureza?{}:historico,hoje);
   const anos=[...new Set((f.anos||d.anos).map(Number))].sort((a,b)=>a-b),empresas=f.empresas?.length?[...f.empresas]:d.empresas.slice(),meses=f.meses||[];
   const contexto={anos,empresas:f.empresas||[],meses,de:f.de||'',ate:f.ate||''};
@@ -59,11 +60,11 @@ const RendimentosDashboardsModelo=(()=>{
    const atribuida=soma(rows.map(r=>r.valor))||0,residual=total.valor===null?null:valor(total.valor-atribuida);
    return{...total,rows:rows.sort((a,b)=>Math.abs(b.valor)-Math.abs(a.valor)),semBase,atribuida,residual};
   }
-  function grupos(campo){const grupos=new Map();for(const x of d.recorte(contexto).filter(x=>!d.previsto(x))){const nome=x[campo]||'Não classificado';grupos.set(nome,(grupos.get(nome)||0)+Number(x.valor))}return [...grupos].map(([nome,v])=>({nome,valor:valor(v)})).sort((a,b)=>b.valor-a.valor)}
+  function grupos(campo){const grupos=new Map();for(const x of d.recorte(contexto).filter(d.ganho)){const nome=x[campo]||'Não classificado';grupos.set(nome,(grupos.get(nome)||0)+Number(x.valor))}return [...grupos].map(([nome,v])=>({nome,valor:valor(v)})).sort((a,b)=>b.valor-a.valor)}
   function cobertura(){return empresas.flatMap(nome=>anos.map(ano=>{const c=celula(ano,[nome]);return{nome,ano,...c,pontos:serieMensal(ano,[nome]),semEmpresa:nome==='Sem empresa identificada'}}))}
-  function diarios(ano,mes,emp=empresas,diaCorte){const ultimo=Math.min(fimMes(ano,mes),diaCorte||fimMes(ano,mes)),rows=d.recorte({anos:[ano],empresas:emp,meses:[mes]}).filter(x=>!d.previsto(x)&&RendimentosModelo.mensal(x)),out=[];let total=0,n=0;for(let dia=1;dia<=ultimo;dia++){const xs=rows.filter(x=>+x.data.slice(8,10)===dia);total=valor(total+xs.reduce((s,x)=>s+Number(x.valor),0));n+=xs.length;out.push({ano,mes,dia,diario:true,acumulado:true,rotulo:String(dia),iso:mesISO(ano,mes)+'-'+String(dia).padStart(2,'0'),valor:n?total:null,itens:xs,semMovimentoConfirmado:false})}return out}
+  function diarios(ano,mes,emp=empresas,diaCorte){const ultimo=Math.min(fimMes(ano,mes),diaCorte||fimMes(ano,mes)),rows=d.recorte({anos:[ano],empresas:emp,meses:[mes]}).filter(d.ganho),out=[];let total=0,n=0;for(let dia=1;dia<=ultimo;dia++){const xs=rows.filter(x=>+x.data.slice(8,10)===dia);total=valor(total+xs.reduce((s,x)=>s+Number(x.valor),0));n+=xs.length;out.push({ano,mes,dia,diario:true,acumulado:true,rotulo:String(dia),iso:mesISO(ano,mes)+'-'+String(dia).padStart(2,'0'),valor:n?total:null,itens:xs,semMovimentoConfirmado:false})}return out}
   function filtroGrafico(p){return{anos:p.anos|| (p.ano?[p.ano]:anos),empresas:p.empresa?[p.empresa]:contexto.empresas,meses:p.mes?[p.mes]:meses,de:p.dia?p.iso:contexto.de,ate:p.dia?p.iso:contexto.ate,tipo:f.tipo||'',instituicao:f.instituicao||''}}
-  function registrosDo(p={}){const scope=p.filtroOrigem?{...p.filtroOrigem,empresas:p.empresa?[p.empresa]:p.filtroOrigem.empresas}:filtroGrafico(p);return d.recorte(scope).filter(x=>!d.previsto(x))}
+  function registrosDo(p={}){const scope=p.filtroOrigem?{...p.filtroOrigem,empresas:p.empresa?[p.empresa]:p.filtroOrigem.empresas}:filtroGrafico(p);return d.recorte(scope).filter(d.ganho)}
   return{d,hoje,anos,empresas,meses,contexto,analise,natureza,originais,filtrados,celula,corte,serieMensal,cronologia,anual,comparar,acumulada,mediaMovel,variacoes,ranking,concentracao,composicao,normalizada,contribuicao,grupos,cobertura,diarios,registrosDo,tipos:[...new Set(originais.map(x=>x.tipo).filter(Boolean))].sort(),instituicoes:[...new Set(originais.map(x=>x.instituicao).filter(Boolean))].sort()};
  }
  return{criar,valor,soma,diferenca,noAno,MESES};

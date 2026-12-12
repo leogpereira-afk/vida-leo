@@ -5,9 +5,9 @@ import {setup} from './helpers/dom.mjs';
 test('Início calcula ganhos do mês e saldo dos seis meses com recebidos e ajustes',()=>{
   const a=setup();
   a.run(`E.rendimentos=[
-    {id:'r',data:mesAtual()+'-01',valor:100},
-    {id:'a',data:mesAtual()+'-01',valor:-7},
-    {id:'p',data:mesAtual()+'-01',valor:40,situacao:'Previsto'}
+    {id:'r',data:mesAtual()+'-01',natureza:'recorrente',valor:100},
+    {id:'a',data:mesAtual()+'-01',natureza:'recorrente',valor:-7},
+    {id:'p',data:mesAtual()+'-01',natureza:'recorrente',valor:40,situacao:'Previsto'}
   ];E.gastos=[{id:'g',mes:mesAtual(),valor:20,oque:'Material',classe:'Casa'}];
   atual='inicio';tela();`);
   const ganho=()=>a.document.querySelector('[data-kpi=rendimentos] .val').textContent;
