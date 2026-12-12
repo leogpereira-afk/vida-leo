@@ -1,3 +1,4 @@
+// Acervo preservado fora da navegação: a rota atual é coberta por fortemais-executivo-*.mjs.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {setup} from './helpers/dom.mjs';
@@ -39,7 +40,7 @@ test('Fortemais: backup antigo inicia links vazios e backup novo mantém a cole�
  const {run,ctx}=app();ctx.localStorage.setItem('centralLeo.v1',JSON.stringify({viagens:[],obras:[{id:'o',nome:'Existente'}]}));run('E=carregar()');assert.equal(run('E.fortemaisLinks.length'),0);run('fmSalvarLink({titulo:"Meu sistema",url:"https://example.com"});validarBackup(JSON.parse(JSON.stringify(E)))');assert.equal(run('E.obras[0].nome'),'Existente');assert.throws(()=>run('validarBackup({viagens:[],fortemaisLinks:"inválido"})'),/Lista inválida/);
 });
 test('Fortemais: atalhos aparecem antes de aguardar custos e obras continuam acessíveis',async()=>{
- const {run,document}=app();run('E.obras=[{id:"o",nome:"Obra preservada"}];fmResumo=()=>new Promise(r=>window.resumoPronto=r);var telaPendente=vFortemais(document.getElementById("main"))');
+ const {run,document}=app();run('E.obras=[{id:"o",nome:"Obra preservada"}];fmResumo=()=>new Promise(r=>window.resumoPronto=r);var telaPendente=vFortemaisLegado(document.getElementById("main"))');
  try{assert.ok(document.querySelector('.fm-links'));assert.match(document.querySelector('[data-bid=fm-obras]')?.textContent||'',/Obra preservada/)}finally{await run('window.resumoPronto({});telaPendente')}
  assert.match(document.querySelector('[data-bid=fm-obras]').textContent,/Obra preservada/);
 });

@@ -1,3 +1,4 @@
+// Acervo preservado fora da navegação: a rota atual é coberta por fortemais-executivo-*.mjs.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {setup} from './helpers/dom.mjs';
@@ -117,7 +118,7 @@ test('Inovações: atualização remota preserva os textos digitados para recupe
 });
 
 test('Inovações: nova aba abre e cadastra sem consultar custos do servidor',async()=>{
-  const a=app();a.run('filtro.fmVisao="inovacoes";var consultasCustos=0;fmResumo=async()=>{consultasCustos++;throw Error("Servidor indisponível")};var telaNova=vFortemais(document.getElementById("main"))');
+  const a=app();a.run('filtro.fmVisao="inovacoes";var consultasCustos=0;fmResumo=async()=>{consultasCustos++;throw Error("Servidor indisponível")};var telaNova=vFortemaisLegado(document.getElementById("main"))');
   await a.run('telaNova');assert.equal(a.run('consultasCustos'),0);
   const aba=a.document.querySelector('[data-fm-visao=inovacoes]');assert.ok(aba);assert.ok(a.document.querySelector('[data-fm-visao=obras]'));
   assert.equal(aba.getAttribute('aria-selected')||aba.getAttribute('aria-pressed'),'true');
@@ -127,7 +128,7 @@ test('Inovações: nova aba abre e cadastra sem consultar custos do servidor',as
 test('Inovações: troca superior não descarta uma edição de ROI da obra',async()=>{
   const a=app();let aviso='';a.ctx.alert=texto=>aviso=texto;
   a.run(`E.obras=[{id:'obra-aba',nome:'Obra de teste',fmPrevisao:{venda:400000,terreno:80000,construcao:160000,documentacaoPct:1,comissaoPct:5,impostoPct:6,outras:12000,investidores:[{id:'socio',nome:'Sócio sintético',pct:100,aporte:100000,roiPrevisto:{aporte:100000,recebimento:120000}}],fluxos:[]}}];filtro.fmVisao='obras';filtro.fmAberta='obra-aba';filtro.fmAbas={'obra-aba':'roi'}`);
-  await a.run('vFortemais(document.getElementById("main"))');
+  await a.run('vFortemaisLegado(document.getElementById("main"))');
   const roi=a.document.querySelector('[data-fm-pagina=roi]');assert.ok(roi);assert.equal(roi.hidden,false);
   const valor=roi.querySelector('input');assert.ok(valor);valor.value='150000';valor.dispatchEvent(new a.document.defaultView.Event('input',{bubbles:true}));
   a.document.querySelector('[data-fm-visao=inovacoes]').click();
@@ -167,7 +168,7 @@ test('Inovações: cartão e histórico mostram o dia e horário locais da alter
 });
 
 test('Inovações: primeiro item para próximas obras atualiza o badge superior sem recarregar',async()=>{
-  const a=app();a.run('filtro.fmVisao="inovacoes"');await a.run('vFortemais(document.getElementById("main"))');
+  const a=app();a.run('filtro.fmVisao="inovacoes"');await a.run('vFortemaisLegado(document.getElementById("main"))');
   const badge=a.document.querySelector('[data-fm-visao=inovacoes] .fmi-contagem');assert.ok(badge);assert.equal(badge.hidden,true);
   const novo=[...a.document.querySelectorAll('.fmi-cab button')].find(b=>b.textContent==='+ Nova inovação');assert.ok(novo);novo.click();
   preencher(a.document,'titulo','Solução para próximos projetos');preencher(a.document,'situacao','Aplicar nas próximas obras');enviar(a.document);
@@ -177,7 +178,7 @@ test('Inovações: primeiro item para próximas obras atualiza o badge superior 
 });
 
 test('Inovações: resposta antiga dos custos não adiciona obras nem erro após trocar a aba',async()=>{
-  const a=app();a.run(`filtro.fmVisao='obras';E.obras=[{id:'obra-atrasada',nome:'Obra de teste'}];var consultas=0;fmResumo=()=>{consultas++;return new Promise(resolve=>window.resumoAntigo=resolve)};tela=()=>{const main=document.getElementById('main');main.replaceChildren();vFortemais(main)};var carregamentoAntigo=vFortemais(document.getElementById('main'));`);
+  const a=app();a.run(`filtro.fmVisao='obras';E.obras=[{id:'obra-atrasada',nome:'Obra de teste'}];var consultas=0;fmResumo=()=>{consultas++;return new Promise(resolve=>window.resumoAntigo=resolve)};tela=()=>{const main=document.getElementById('main');main.replaceChildren();vFortemaisLegado(main)};var carregamentoAntigo=vFortemaisLegado(document.getElementById('main'));`);
   assert.equal(a.run('consultas'),1);a.document.querySelector('[data-fm-visao=inovacoes]').click();
   assert.equal(a.run('filtro.fmVisao'),'inovacoes');assert.ok(a.document.querySelector('.fmi-painel'));
   await a.run('window.resumoAntigo(null);carregamentoAntigo');

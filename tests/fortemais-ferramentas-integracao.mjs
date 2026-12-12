@@ -1,8 +1,9 @@
+// Testes do acervo legado preservado. Rota atual: fortemais-executivo-etapa2.mjs.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {setup} from './helpers/dom.mjs';
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-function app(){const a=setup();a.run("E=structuredClone(SEED);atual='fortemais';E.obras=[{id:'obra-teste',nome:'Obra sintética'}];");return a;}
+function app(){const a=setup({legacyFortemais:true});a.run("E=structuredClone(SEED);atual='fortemais';E.obras=[{id:'obra-teste',nome:'Obra sintética'}];");return a;}
 test('Fortemais permite chegar às ferramentas e dicas sem perder Obras ou Inovações',async()=>{
  const a=app();a.run('tela()');await tick();
  for(const id of ['obras','inovacoes','ferramentas','dicas'])assert.ok(a.document.querySelector('[data-fm-visao="'+id+'"]'),'Área acessível '+id);

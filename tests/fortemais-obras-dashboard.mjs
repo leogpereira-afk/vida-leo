@@ -1,9 +1,10 @@
+// Acervo preservado fora da navegação: a rota atual é coberta por fortemais-executivo-*.mjs.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {setup} from './helpers/dom.mjs';
 async function app(){
-  const a=setup();a.run(`E=structuredClone(SEED);E.obras=[{id:'a',nome:'Casa sintética A',status:'Em andamento',area:180,vendaValor:777,fmDemandas:{etapas:[{id:'e',nome:'Estrutura'}],itens:[{id:'d',titulo:'Conferir materiais',situacao:'A fazer',prazo:'2026-01-01',responsavel:'Equipe de teste',etapaId:'e'}]}},{id:'b',nome:'Casa sintética B',status:'Em planejamento'}];atual='fortemais';filtro.fmAberta='a';filtro.fmAbas={};`);
-  await a.run('vFortemais(document.getElementById("main"))');await new Promise(r=>setImmediate(r));return a;
+  const a=setup({legacyFortemais:true});a.run(`E=structuredClone(SEED);E.obras=[{id:'a',nome:'Casa sintética A',status:'Em andamento',area:180,vendaValor:777,fmDemandas:{etapas:[{id:'e',nome:'Estrutura'}],itens:[{id:'d',titulo:'Conferir materiais',situacao:'A fazer',prazo:'2026-01-01',responsavel:'Equipe de teste',etapaId:'e'}]}},{id:'b',nome:'Casa sintética B',status:'Em planejamento'}];atual='fortemais';filtro.fmAberta='a';filtro.fmAbas={};`);
+  await a.run('vFortemaisLegado(document.getElementById("main"))');await new Promise(r=>setImmediate(r));return a;
 }
 test('Obras abre o dashboard e os quatro acessos preservam o financeiro',async()=>{
   const a=await app(),antes=a.run('JSON.stringify(E)');assert.equal(a.document.querySelector('[data-fm-pagina=dashboard]').hidden,false);
@@ -33,7 +34,7 @@ test('Reabrir uma obra retorna à visão geral, sem cair no financeiro',async()=
   const a=await app();a.run("filtro.fmAbas.b='realizado'");a.document.querySelectorAll('.fm-projeto-abre')[1].click();await new Promise(r=>setImmediate(r));assert.equal(a.run('filtro.fmAbas.b'),'dashboard');assert.equal(a.document.querySelector('[data-fm-pagina=dashboard]').hidden,false);
 });
 test('Situação filtra obras e os indicadores usam o mesmo recorte',async()=>{
-  const a=await app();a.run("filtro.fmStatus='Em planejamento';document.getElementById('main').replaceChildren()");await a.run('vFortemais(document.getElementById("main"))');assert.equal(a.document.querySelectorAll('.fm-projeto').length,1);assert.equal(a.document.querySelector('.fmhub-carteira strong').textContent,'1');
+  const a=await app();a.run("filtro.fmStatus='Em planejamento';document.getElementById('main').replaceChildren()");await a.run('vFortemaisLegado(document.getElementById("main"))');assert.equal(a.document.querySelectorAll('.fm-projeto').length,1);assert.equal(a.document.querySelector('.fmhub-carteira strong').textContent,'1');
 });
 test('Backup valida compras e imóvel sem exigir demandas, aceita ausência antiga',async()=>{
   const a=await app();assert.doesNotThrow(()=>a.run('validarBackup({...E,obras:[{id:"x",nome:"Antiga"}]})'));
@@ -46,7 +47,7 @@ test('PDF do dashboard usa retrato completo de demandas e não grava no estado',
 });
 
 test('Filtro de situação preserva nomes legados e personalizados',async()=>{
-  const a=await app();a.run("E.obras[0].status='Em obra';E.obras[1].status='Aguardando vistoria';filtro.fmStatus='Em obra';document.getElementById('main').replaceChildren()");await a.run('vFortemais(document.getElementById("main"))');
+  const a=await app();a.run("E.obras[0].status='Em obra';E.obras[1].status='Aguardando vistoria';filtro.fmStatus='Em obra';document.getElementById('main').replaceChildren()");await a.run('vFortemaisLegado(document.getElementById("main"))');
   const select=a.document.querySelector('select[aria-label="Situação das obras"]');assert.ok([...select.querySelectorAll('option')].some(o=>o.value==='Em obra'));assert.ok([...select.querySelectorAll('option')].some(o=>o.value==='Aguardando vistoria'));assert.equal(a.document.querySelectorAll('.fm-projeto').length,1);assert.match(a.document.querySelector('.fmhub-carteira').textContent,/1 em andamento/);
 });
 

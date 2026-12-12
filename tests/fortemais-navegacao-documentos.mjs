@@ -1,3 +1,4 @@
+// Acervo preservado fora da navegação: a rota atual é coberta por fortemais-executivo-*.mjs.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {setup} from './helpers/dom.mjs';
@@ -9,13 +10,13 @@ function app(){
     {id:'obra-b',nome:'Obra de teste B'}];filtro.fmAberta='obra-a';filtro.fmAbas={'obra-a':'previsao'};`);
   return a;
 }
-async function abrir(a){await a.run('vFortemais(document.getElementById("main"))');await new Promise(r=>setImmediate(r));}
+async function abrir(a){await a.run('vFortemaisLegado(document.getElementById("main"))');await new Promise(r=>setImmediate(r));}
 
 test('Fortemais: projetos e documentos continuam acessíveis enquanto os custos aguardam o servidor',async()=>{
   const a=app();let liberar;
   a.ctx.aguardarCustos=new Promise(ok=>{liberar=ok});
   a.run('fmResumo=()=>aguardarCustos');
-  const render=a.run('vFortemais(document.getElementById("main"))');
+  const render=a.run('vFortemaisLegado(document.getElementById("main"))');
   try{
     const aba=a.document.querySelector('[data-pagina=documentos]');
     assert.ok(aba,'A área documental precisa abrir sem esperar pelo financeiro');
@@ -55,9 +56,9 @@ test('Fortemais: exportar pela ação comum respeita a edição não salva de RO
 
 test('Fortemais: resposta financeira antiga não adiciona comparativos na aba Inovações',async()=>{
   const a=app();let liberar;a.ctx.aguardarCustos=new Promise(ok=>{liberar=ok});a.run('fmResumo=()=>aguardarCustos');
-  const render=a.run('vFortemais(document.getElementById("main"))');
+  const render=a.run('vFortemaisLegado(document.getElementById("main"))');
   a.run('filtro.fmVisao="inovacoes";document.getElementById("main").replaceChildren()');
-  await a.run('vFortemais(document.getElementById("main"))');
+  await a.run('vFortemaisLegado(document.getElementById("main"))');
   liberar(null);await render;
   assert.ok(a.document.querySelector('.fmi-painel'));assert.equal(a.document.querySelector('.fm-comparativos'),null);
   assert.doesNotMatch(a.document.querySelector('main').textContent,/Não consegui falar com o servidor/);

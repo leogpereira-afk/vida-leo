@@ -1,3 +1,4 @@
+// Acervo preservado fora da navegação: a rota atual é coberta por fortemais-executivo-*.mjs.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {setup} from './helpers/dom.mjs';
@@ -63,7 +64,7 @@ test('Demandas: adoção da nuvem restaura demandas e backup rejeita coleções 
 test('Demandas: aba nova não altera cálculos nem permite abandonar edição de ROI',async()=>{
   const {run,document,ctx}=app();let aviso='';ctx.alert=t=>aviso=t;
   run('filtro.fmAberta="obra-a";filtro.fmAbas={"obra-a":"roi"}');
-  await run('vFortemais(document.getElementById("main"))');await new Promise(r=>setImmediate(r));
+  await run('vFortemaisLegado(document.getElementById("main"))');await new Promise(r=>setImmediate(r));
   const roi=document.querySelector('[data-fm-pagina=roi]');
   assert.equal(roi.hidden,false);
   assert.ok(document.querySelector('[data-pagina=demandas]'));

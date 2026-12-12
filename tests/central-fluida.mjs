@@ -27,7 +27,7 @@ test('recolher atua apenas na área visível, preservando estado de outras abas'
  assert.equal(document.querySelector('[data-bid=a]').classList.contains('fechado'),true);assert.equal(document.querySelector('[data-bid=b]').classList.contains('fechado'),false);
 });
 test('Fortemais: venda sem fim do recebimento fica em aberto e comparação usa o filtro',async()=>{
- const {run,document}=setup();run("E.obras=[{id:'a',nome:'Obra em aberto',vendaData:'2025-01-01'},{id:'b',nome:'Obra concluída',recebidoEm:'2026-01-01'}];filtro.fmAno='aberto';fmResumo=async()=>({a:{total:100,centros:{}},b:{total:200,centros:{}}});atual='fortemais'");
+ const {run,document}=setup({legacyFortemais:true});run("E.obras=[{id:'a',nome:'Obra em aberto',vendaData:'2025-01-01'},{id:'b',nome:'Obra concluída',recebidoEm:'2026-01-01'}];filtro.fmAno='aberto';fmResumo=async()=>({a:{total:100,centros:{}},b:{total:200,centros:{}}});atual='fortemais'");
  await run("vFortemais(document.getElementById('main'))");const obras=document.querySelector('[data-bid=fm-obras]');assert.match(obras.textContent,/Obra em aberto/);assert.doesNotMatch(obras.textContent,/Obra concluída/);assert.equal(document.querySelector('[data-bid=fm-comparar]'),null);
 });
 test('empresa com rendimentos ou planejamento não pode apagar seu histórico',async()=>{

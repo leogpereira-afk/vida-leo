@@ -1,3 +1,4 @@
+// Testes do acervo legado preservado. Rota atual: fortemais-executivo-etapa2.mjs.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -80,7 +81,7 @@ test('marketing UI: valores externos não se transformam em HTML',async()=>{
  const {document,m}=browser();m.montar(document.querySelector('main'),{empresa:'impresilk',api:async()=>resumirMarketing('impresilk',x,agora)});await flush();assert.equal(document.querySelector('img[onerror],img[src="x"]'),null);assert.match(document.querySelector('[data-tabelas]').textContent,/<img/);
 });
 test('marketing: navegação lateral e atalho Fortemais abrem a área integrada',async()=>{
- const {run,document,ctx}=setup();ctx.resposta=resumirMarketing('fortemais',[],agora);
+ const {run,document,ctx}=setup({legacyFortemais:true});ctx.resposta=resumirMarketing('fortemais',[],agora);
  run('E=structuredClone(SEED);apiSync=async()=>resposta;atual="fortemais";vFortemais(document.getElementById("main"))');await flush();
  document.querySelector('.fm-marketing-atalho button').click();await flush();
  assert.equal(run('atual'),'marketing');assert.ok(document.querySelector('.mkt-painel'));assert.equal(document.querySelector('[data-empresa]').value,'fortemais');

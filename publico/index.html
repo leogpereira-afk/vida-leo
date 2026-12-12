@@ -688,7 +688,6 @@ tr:hover .lixo{opacity:1}
 <link rel="stylesheet" href="./fortemais-demandas.css?v=a393c8abfff4">
 <link rel="stylesheet" href="./fortemais-compacto.css?v=0a97e1fae61a">
 <link rel="stylesheet" href="./fortemais-inovacoes.css?v=2bc4cbe8bd26">
-<link rel="stylesheet" href="./fortemais-ferramentas.css?v=0f6974a9da84">
 <link rel="stylesheet" href="./fortemais-documentos.css?v=e31b9144e2c7">
 <link rel="stylesheet" href="./fortemais-obras-moderno.css?v=28443b40ef95">
 <link rel="stylesheet" href="./donboy-painel.css?v=05a4255f7b34">
@@ -705,16 +704,15 @@ tr:hover .lixo{opacity:1}
 <link rel="stylesheet" href="./rendimentos-dashboards.css?v=b83506bd9cc8">
 <link rel="stylesheet" href="./rendimentos-pagina.css?v=d065c29d2f6c">
 <link rel="stylesheet" href="./gastos-painel.css?v=94e57832c4ee">
-<link rel="stylesheet" href="./fortemais-visual.css?v=4b49bedcb0e5">
 <link rel="stylesheet" href="./central-densidade.css?v=5dfbc2553a75">
 <link rel="stylesheet" href="./documentos-armas.css?v=7991eeac16d7">
 <link rel="stylesheet" href="./documentos-agenda.css?v=74800a54925c">
 <link rel="stylesheet" href="./documentos-habitualidade.css?v=5bfb4043be18">
 <link rel="stylesheet" href="./central-mobile.css?v=48cfe554c15f">
 <link rel="stylesheet" href="./documentos-chips.css?v=5ed1e3ee6eeb">
-<link rel="stylesheet" href="./fortemais-calculos.css?v=4cf4e1223690">
 <link rel="stylesheet" href="./fortemais-compras.css?v=41f54a3f0db6">
 <link rel="stylesheet" href="./fortemais-imovel.css?v=b73c7dc3db60">
+<link rel="stylesheet" href="./fortemais-executivo.css?v=48f172194582">
 <link rel="stylesheet" href="./fortemais-obras-dashboard.css?v=824a88aa1459">
 <link rel="stylesheet" href="./formularios-central.css?v=dbd635ee05be">
 <link rel="stylesheet" href="./formularios-modulos.css?v=8befba9462e3">
@@ -774,6 +772,8 @@ tr:hover .lixo{opacity:1}
 <script src="./documentos-armas.js?v=72b63ecaa8b8"></script>
 <script src="./documentos-revisao.js?v=f54d2ba958f9"></script>
 <script src="./organograma.js?v=3a5db1c22c87"></script>
+<script src="./fortemais-executivo-modelo.js?v=6f5d0441d5d4"></script>
+<script src="./fortemais-executivo.js?v=226240bebc5a"></script>
 <script src="./fortemais-financeiro.js?v=48296dd2f793"></script>
 <script src="./fortemais-demandas-modelo.js?v=e2ba946c28ef"></script>
 <script src="./fortemais-demandas.js?v=42cc60a6aad4"></script>
@@ -7450,7 +7450,10 @@ function fmPrevAbas(c,o,opcoes={}){
 function vMarketing(m){
   LeoMarketing.montar(m,{api:apiSync,empresa:filtro.marketingEmpresa||'fortemais'});
 }
-async function vFortemais(m){
+async function vFortemais(m){ return fmExecutivoPainel(m); }
+
+/* Acervo legado: fora da navegação principal. Dados e funções preservados. */
+async function vFortemaisLegado(m){
   m.classList.add('fortemais-fluida');const r=rr('fortemais');
   const vista=Symbol('fortemais');m._fmVista=vista;
   m.appendChild(el('<header class="fm-marca-topo"><div class="fm-marca-logo"><img src="fortemais-logo.png" width="220" height="49" alt="Fortemais Construtora"></div><div><h1>Obras e investimentos</h1><p>Acompanhe cada obra, suas compras, documentos, fotos e resultados.</p></div></header>'));
@@ -8422,10 +8425,10 @@ function contasVGV(){
   const permuta=porTipo('Permuta'), divida=porTipo('Dívida');
   const totalContas=E.contas.reduce((s2,x)=>s2+cxN(x.valor),0);
   const semTipo=E.contas.filter(x=>!['Dinheiro','Cheque','Permuta','Dívida'].includes(x.tipo||'')).reduce((s2,x)=>s2+cxN(x.valor),0);
-  const vgv=E.empreend.reduce((s2,x)=>s2+cxN(x.vgv),0);
-  const aporteResidual=E.empreend.reduce((s2,x)=>s2+cxN(x.aporteResidual),0);
-  const aporteTotal=E.empreend.reduce((s2,x)=>s2+cxN(x.aporteTotal),0);
-  const previsao=E.empreend.reduce((s2,x)=>s2+cxN(x.previsao),0);
+  const vgv=fmExecCaixaEmpreendimentos().reduce((s2,x)=>s2+cxN(x.vgv),0);
+  const aporteResidual=fmExecCaixaEmpreendimentos().reduce((s2,x)=>s2+cxN(x.aporteResidual),0);
+  const aporteTotal=fmExecCaixaEmpreendimentos().reduce((s2,x)=>s2+cxN(x.aporteTotal),0);
+  const previsao=fmExecCaixaEmpreendimentos().reduce((s2,x)=>s2+cxN(x.previsao),0);
   const casasRestante=E.casas.reduce((s2,x)=>s2+cxN(x.restante),0);
   const casasVgv=E.casas.reduce((s2,x)=>s2+cxN(x.vgv),0);
   const reservas=E.reservas.reduce((s2,x)=>s2+cxN(x.valor),0);
@@ -8455,7 +8458,7 @@ function contasVGV(){
 function avisosVGV(){
   const c=contasVGV(); const av=[];
   if(c.semTipo)av.push({t:'grave',x:`${brl(c.semTipo)} em contas sem tipo reconhecido — não entram em nenhum dos totais por tipo.`});
-  const nomesEmp=E.empreend.map(x=>(x.nome||'').toLowerCase().trim()).filter(Boolean);
+  const nomesEmp=fmExecCaixaEmpreendimentos().map(x=>(x.nome||'').toLowerCase().trim()).filter(Boolean);
   const dobra=E.casas.filter(x=>{
     const n2=(x.nome||'').toLowerCase().trim(); if(!n2||!cxN(x.restante))return false;
     return nomesEmp.some(e=>e&&(e.includes(n2.slice(0,10))||n2.includes(e.slice(0,10))));
@@ -8463,20 +8466,20 @@ function avisosVGV(){
   if(dobra.length)av.push({t:'grave',x:`${dobra.length} casa(s) com nome parecido a um empreendimento — o aporte pode estar contado DUAS vezes no "A pagar": ${dobra.map(x=>x.nome).join(', ')}.`});
   const devem=E.contas.filter(x=>x.tipo==='Dívida'&&/\bdeve\b/i.test(x.nome||'')&&!/^l[ée]o\s+deve/i.test((x.nome||'').trim()));
   if(devem.length)av.push({t:'medio',x:`${devem.length} lançamento(s) do tipo Dívida têm nome de quem deve A VOCÊ (${devem.map(x=>x.nome).join(', ')}). Somados com o que você deve, o total não é nem uma coisa nem outra.`});
-  const semValor=E.empreend.filter(x=>!cxN(x.vgv)&&!cxN(x.aporteResidual)&&!cxN(x.aporteTotal)&&!cxN(x.previsao)).length;
+  const semValor=fmExecCaixaEmpreendimentos().filter(x=>!cxN(x.vgv)&&!cxN(x.aporteResidual)&&!cxN(x.aporteTotal)&&!cxN(x.previsao)).length;
   if(semValor)av.push({t:'pequeno',x:`${semValor} empreendimento(s) sem nenhum valor preenchido — ocupam linha e não somam nada.`});
   /* nome repetido: o total soma as DUAS linhas, e ninguém percebe olhando a lista */
   const rep=lista=>{const c2={};lista.forEach(x=>{const k=(x.nome||'').trim().toLowerCase();if(k)c2[k]=(c2[k]||0)+1});
     return Object.entries(c2).filter(([,q])=>q>1).map(([k])=>k)};
-  const re=rep(E.empreend), rc=rep(E.contas), rk=rep(E.casas);
+  const re=rep(fmExecCaixaEmpreendimentos()), rc=rep(E.contas), rk=rep(E.casas);
   if(re.length)av.push({t:'medio',x:`Empreendimento repetido: ${re.join(', ')}. Os totais somam as duas linhas — confira se é intencional.`});
   if(rc.length)av.push({t:'medio',x:`Conta repetida: ${rc.join(', ')}. Pode ser a mesma conta lançada duas vezes, ou a mesma com saldo e dívida — só você sabe.`});
   if(rk.length)av.push({t:'medio',x:`Casa repetida: ${rk.join(', ')}.`});
   // empreendimento com aporte previsto mas sem VGV: não dá para saber se vale a pena
-  const semVgv=E.empreend.filter(x=>!cxN(x.vgv)&&(cxN(x.aporteResidual)||cxN(x.aporteTotal)));
+  const semVgv=fmExecCaixaEmpreendimentos().filter(x=>!cxN(x.vgv)&&(cxN(x.aporteResidual)||cxN(x.aporteTotal)));
   if(semVgv.length)av.push({t:'pequeno',x:`${semVgv.length} empreendimento(s) com aporte lançado e sem V.G.V (${semVgv.slice(0,3).map(x=>x.nome).join(', ')}${semVgv.length>3?'…':''}) — sem o V.G.V não dá para saber se o aporte se paga.`});
   // sanidade: aporte residual maior que o VGV é quase sempre erro de digitação
-  const invert=E.empreend.filter(x=>cxN(x.vgv)&&cxN(x.aporteResidual)>cxN(x.vgv));
+  const invert=fmExecCaixaEmpreendimentos().filter(x=>cxN(x.vgv)&&cxN(x.aporteResidual)>cxN(x.vgv));
   if(invert.length)av.push({t:'grave',x:`${invert.length} empreendimento(s) com aporte residual MAIOR que o V.G.V (${invert.map(x=>x.nome).join(', ')}) — quase sempre é vírgula no lugar errado.`});
   return av;
 }
@@ -8497,7 +8500,7 @@ function organizarCaixaVGV(pagina,alvo){
  const posicoes=E.contas.filter(x=>financeiroDataValida(String(x.atualizacao||'')));
  const qualidade=el('<div class="ff-source-quality"></div>');
  const datas=posicoes.map(x=>x.atualizacao).sort();
- qualidade.appendChild(el(`<span>${E.contas.length} contas · ${E.empreend.length} empreendimentos</span>`));qualidade.appendChild(el(`<span>${datas.length?'Posições entre '+fmtDataAno(datas[0])+' e '+fmtDataAno(datas.at(-1)):'Contas sem data da posição'}</span>`));
+ qualidade.appendChild(el(`<span>${E.contas.length} contas · ${fmExecCaixaEmpreendimentos().length} empreendimentos</span>`));qualidade.appendChild(el(`<span>${datas.length?'Posições entre '+fmtDataAno(datas[0])+' e '+fmtDataAno(datas.at(-1)):'Contas sem data da posição'}</span>`));
  const pendencias=avisosVGV().length,semData=E.contas.length-posicoes.length;
  if(pendencias||semData){const conferir=el(`<button type="button" class="btn ghost mini">Conferir ${pendencias?pendencias+' alertas':''}${pendencias&&semData?' · ':''}${semData?semData+' contas sem data':''}</button>`);conferir.onclick=()=>selecionar(pendencias?'conferencia':'lancamentos');qualidade.appendChild(conferir)}fonte.appendChild(qualidade);
  topo.after(fonte);
@@ -8514,14 +8517,14 @@ function organizarCaixaVGV(pagina,alvo){
   panes[dest].appendChild(node);
  });
  panes.painel.prepend(el('<div class="caixa-section-title"><h2>Painel VGV</h2><p>Mesma ordem e fórmulas da planilha Patrimonial.</p></div>'));
- panes.lancamentos.prepend(el('<p class="caixa-ajuda">Edite os campos diretamente. Contas e empreendimentos são listas independentes.</p>'));
+ panes.lancamentos.prepend(el('<p class="caixa-ajuda">Edite os campos diretamente. Os empreendimentos usam a mesma ficha da Fortemais. Contas continuam independentes.</p>'));
  panes.conferencia.prepend(el('<p class="caixa-ajuda">As projeções abaixo acrescentam hipóteses à planilha. Confira possíveis duplicidades entre casas e empreendimentos e a natureza das dívidas antes de usar o saldo.</p>'));
  pagina.appendChild(nav);Object.values(panes).forEach(p=>pagina.appendChild(p));
  function selecionar(id){abaCaixaVGV=id;Object.entries(panes).forEach(([k,p])=>{p.hidden=k!==id;p.setAttribute('aria-hidden',String(k!==id))});nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.caixaAba===id)));}
  const destino=alvo?Object.entries(panes).find(([,p])=>[...p.querySelectorAll('[data-bid]')].some(x=>x.dataset.bid===alvo))?.[0]:null;
  selecionar(destino||abaCaixaVGV);
  panes.lancamentos.querySelectorAll('.bloco').forEach(b=>{b.classList.remove('fechado');b.querySelector('header')?.setAttribute('aria-expanded','true')});
- [['cx-contas',E.contas,['nome','tipo','atualizacao'],'valor'],['cx-emp',E.empreend,['nome','ano','mes','obs'],'vgv'],['cx-casas',E.casas,['nome'],'vgv'],['cx-res',E.reservas,['nome'],'valor']].forEach(([id,lista,campos,valor])=>{const b=pagina.querySelector('[data-bid="'+id+'"]');financeiroFiltroTabela(b,lista,campos,valor);const adicionar=b?.querySelector('.mais');if(adicionar){adicionar.textContent='+ '+({'cx-contas':'Adicionar conta','cx-emp':'Adicionar empreendimento','cx-casas':'Adicionar casa','cx-res':'Adicionar reserva'}[id]);const topo=b.querySelector('.ff-list-filter');topo?.appendChild(adicionar)}});
+ [['cx-contas',E.contas,['nome','tipo','atualizacao'],'valor'],['cx-emp',fmExecCaixaEmpreendimentos(),['nome','ano','mes','obs'],'vgv'],['cx-casas',E.casas,['nome'],'vgv'],['cx-res',E.reservas,['nome'],'valor']].forEach(([id,lista,campos,valor])=>{const b=pagina.querySelector('[data-bid="'+id+'"]');financeiroFiltroTabela(b,lista,campos,valor);const adicionar=b?.querySelector('.mais');if(adicionar){adicionar.textContent='+ '+({'cx-contas':'Adicionar conta','cx-emp':'Adicionar empreendimento','cx-casas':'Adicionar casa','cx-res':'Adicionar reserva'}[id]);const topo=b.querySelector('.ff-list-filter');topo?.appendChild(adicionar)}});
 }
 function vCaixaVGV(m){
   const r=rr('caixavgv');
@@ -8532,7 +8535,7 @@ function vCaixaVGV(m){
      e as fórmulas da planilha — mexer nisso o obrigaria a reaprender o que
      já sabe de cor. O que eu acrescentei fica DEPOIS, nunca no lugar. */
   m.appendChild(el(`<div class="grade">
-    ${kpi('Total V.G.V',brl(c.vgv),E.empreend.length+' empreendimento(s)')}
+    ${kpi('Total V.G.V',brl(c.vgv),fmExecCaixaEmpreendimentos().length+' empreendimento(s)')}
     ${kpi('Aporte residual',brl(c.aporteResidual),'ainda devo aportar','a')}
     ${kpi('Aporte total',brl(c.aporteTotal),'já definido')}
   </div>`));
@@ -8629,23 +8632,11 @@ function vCaixaVGV(m){
     `<td>Total</td><td class="num">${brl(c.totalContas)}</td><td></td><td></td>`,E.contas));
   m.appendChild(bloco('cx-contas','🏦 Contas e dívidas','o que existe hoje, por tipo',t1));
 
-  /* ---- 2. empreendimentos ---- */
-  m.appendChild(bloco('cx-emp','🏢 Empreendimentos','V.G.V, aportes e o que está previsto receber',
-    tabelaBloco('cx-emp-t','','',E.empreend,[
-      {k:'nome',t:'Empreendimento'},
-      {k:'ano',t:'Ano',w:70},
-      {k:'mes',t:'Mês',w:70},
-      {k:'vgv',t:'V.G.V',tipo:'moeda',w:140},
-      {k:'aporteResidual',t:'Aporte residual',tipo:'moeda',w:140},
-      {k:'aporteTotal',t:'Aporte total',tipo:'moeda',w:130},
-      {k:'previsao',t:'Previsão de receb.',tipo:'moeda',w:140},
-      {k:'obs',t:'Observações'},
-    ],()=>({nome:'',ano:String(anoHoje),mes:'',vgv:0,aporteResidual:0,aporteTotal:0,previsao:0}),r,
-      `<td colspan="3">Totais</td><td class="num">${brl(c.vgv)}</td><td class="num">${brl(c.aporteResidual)}</td>`+
-      `<td class="num">${brl(c.aporteTotal)}</td><td class="num">${brl(c.previsao)}</td><td></td>`,E.empreend)));
+  /* Cadastro compartilhado com a Fortemais, sem segunda entrada. */
+  m.appendChild(bloco('cx-emp','🏢 Empreendimentos','Cadastro único · Fortemais e Caixa e VGV',fmExecCaixaCadastro()));
 
   /* ---- V.G.V por empreendimento: onde está o dinheiro grande ---- */
-  const comVgv=E.empreend.filter(x=>cxN(x.vgv)).sort((x,y)=>cxN(y.vgv)-cxN(x.vgv)).slice(0,10);
+  const comVgv=fmExecCaixaEmpreendimentos().filter(x=>cxN(x.vgv)).sort((x,y)=>cxN(y.vgv)-cxN(x.vgv)).slice(0,10);
   if(comVgv.length>1)
     m.appendChild(bloco('cx-gvgv','📊 V.G.V por empreendimento','os dez maiores',
       el(`<div class="corpo">${ranking(comVgv.map(x=>({r:x.nome||'—',v:cxN(x.vgv)})),{max:10})}
@@ -13951,6 +13942,11 @@ function financeiroFiltroTabela(bloco,lista,campos,valor){
   const tabela=bloco.querySelector('table'),linhas=[...(tabela?.querySelectorAll('tbody > tr')||[])];
   const pintar=()=>{const encontrados=new Set(financeiroBusca(lista,inp.value,campos));linhas.forEach((tr,i)=>tr.hidden=!encontrados.has(lista[i]));const vis=lista.filter(x=>encontrados.has(x));
     filtros.querySelector('[role=status]').textContent=vis.length+' de '+lista.length+' registros'+(valor?' · '+brl(vis.reduce((a,x)=>a+(+x[valor]||0),0)):'');if(tabela?.querySelector('tfoot'))tabela.querySelector('tfoot').hidden=!!inp.value;
+    const empreendimentos=bloco.querySelectorAll('[data-ff-empreendimento]');
+    if(empreendimentos.length){
+      const ids=new Set(vis.map(x=>x.id));
+      empreendimentos.forEach(row=>row.hidden=!ids.has(row.dataset.ffEmpreendimento));
+    }
     bloco.querySelectorAll('[data-ff-gasto]').forEach(el=>el.hidden=!vis.some(x=>x.id===el.dataset.ffGasto));};inp.oninput=pintar;alvo.prepend(filtros);pintar();
 }
 
@@ -18016,6 +18012,7 @@ function validarBackup(j){
       for(const x of item.historico||[])validarTextos(x,['id','em','autor','tipo','texto','de','para']);
     }
   }
+  if(j.fortemaisExecutivo!==undefined)FortemaisExecutivoModelo.validarEstado(j);
   if(j.fortemaisApoio!==undefined){
     if(typeof FortemaisApoioModelo==='undefined')throw Error('Atualize a página para validar o apoio da Fortemais antes de restaurar.');
     FortemaisApoioModelo.validar(j.fortemaisApoio);

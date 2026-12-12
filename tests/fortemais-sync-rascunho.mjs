@@ -1,10 +1,11 @@
+// Testes do acervo legado preservado. Rota atual: fortemais-executivo-etapa2.mjs.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {setup} from './helpers/dom.mjs';
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 async function app(aba='roi'){
-  const a=setup(),itens=new Map([['cl_token','token-ficticio']]);
+  const a=setup({legacyFortemais:true}),itens=new Map([['cl_token','token-ficticio']]);
   const memoria={getItem:k=>itens.get(k)||null,setItem:(k,v)=>itens.set(k,String(v)),removeItem:k=>itens.delete(k)};
   a.ctx.localStorage=memoria;a.ctx.sessionStorage=memoria;a.ctx.alert=()=>{};a.ctx.abaInicial=aba;
   a.run(`E=structuredClone(SEED);atual='fortemais';E.obras=[{

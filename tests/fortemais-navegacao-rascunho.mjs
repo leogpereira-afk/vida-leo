@@ -1,3 +1,4 @@
+// Testes do acervo legado preservado. Rota atual: fortemais-executivo-etapa2.mjs.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -8,7 +9,7 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const html=readFileSync(new URL('../publico/index.html',import.meta.url),'utf8');
 
 function app(){
-  const a=setup();
+  const a=setup({legacyFortemais:true});
   a.ctx.alert=()=>{};
   a.ctx.location.hash='#fortemais';
   const mover=(estado,titulo,url)=>{if(url!==undefined)a.ctx.location.hash=new URL(url,'https://example.test/').hash;};
