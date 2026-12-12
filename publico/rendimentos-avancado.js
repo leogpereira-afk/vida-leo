@@ -117,12 +117,12 @@ const RendimentosUI=(()=>{
   if(estado.aba==='historico'){historico(m,d,a,abrir);return}
   if(estado.aba==='graficos'){RendimentosDashboards.render(m,{estado,mudar,abrir,legacy:alvo=>graficos(alvo,d,a,mudar,abrir)});return}
   const resumo=el('<section class="ra-resumo" aria-label="Resumo do período"></section>');resumo.dataset.expandido=String(!!estado.resumoExpandido);m.appendChild(resumo);
-  RendimentosGanhos.render(resumo,{d,estado,mudar});
-  const resumoCab=el('<header class="ra-resumo-cab"><h2>Todos os registros por empresa</h2></header>');const expandir=btn('',()=>{estado.resumoExpandido=!estado.resumoExpandido;atualizarResumo()});expandir.setAttribute('aria-controls','ra-resumo-detalhes');resumoCab.appendChild(expandir);resumo.appendChild(resumoCab);
+  const graficosResumo=RendimentosGanhos.render(resumo,{d,estado,mudar});
+  const resumoCab=el('<header class="ra-resumo-cab"><h2>Lançamentos por empresa</h2></header>');const expandir=btn('',()=>{estado.resumoExpandido=!estado.resumoExpandido;atualizarResumo()});expandir.setAttribute('aria-controls','ra-resumo-detalhes');resumoCab.appendChild(expandir);resumo.appendChild(resumoCab);
   const detalhes=el('<div id="ra-resumo-detalhes" class="ra-resumo-detalhes"></div>');
   function atualizarResumo(){resumo.dataset.expandido=String(!!estado.resumoExpandido);detalhes.hidden=!estado.resumoExpandido;expandir.textContent=estado.resumoExpandido?'Recolher detalhes':'Expandir detalhes';expandir.setAttribute('aria-expanded',String(!!estado.resumoExpandido))}atualizarResumo();
   detalhes.appendChild(el('<p class="ra-note">'+(a.semMes?'Há totais sem detalhamento mensal. Eles aparecem no anual, mas não são distribuídos pelos meses. ':'')+'Meses vazios significam ausência de informação. Valores futuros ficam separados do total registrado.</p>'));
-  matrizEmpresas(resumo,d,abrir);resumo.appendChild(detalhes);
+  matrizEmpresas(resumo,d,graficosResumo);resumo.appendChild(detalhes);
   const pair=el('<div class="ra-grid"></div>');const c=card('Evolução anual','Clique em um ano para conferir a origem.');c.lastElementChild.appendChild(chartBars(a.cells.map(c=>({label:String(c.ano),valor:c.valor,cor:cor(c.ano),fn:()=>abrir(c.ano)}))));pair.appendChild(c);
   const rank=card('Participação por empresa','Valores registrados no recorte.');rank.lastElementChild.appendChild(ranking(a.rank,a.total,abrir));pair.appendChild(rank);detalhes.appendChild(pair);
   const mensal=serieMensal(d,estado.anos,estado.empresas,estado.meses).flatMap(s=>s.pontos.filter(p=>p.valor!==null).map(p=>({...p,ano:s.ano})));
@@ -199,24 +199,26 @@ const RendimentosUI=(()=>{
   const rows=meses.map((nome,i)=>{const a=d.celula(estado.compAnoA,estado.compEmpA==='Todas'?estado.empresas:[estado.compEmpA],[i+1],corteComparacao('A').de,corteComparacao('A').ate),b=d.celula(estado.compAnoB,estado.compEmpB==='Todas'?estado.empresas:[estado.compEmpB],[i+1],corteComparacao('B').de,corteComparacao('B').ate);return[nome,money(a.valor),money(b.valor),pct(RendimentosModelo.delta(a.valor,b.valor).percentual)]}).filter((_,i)=>!co.meses.length||co.meses.includes(i+1));c.lastElementChild.appendChild(tabela(['Mês','A','B','Variação descritiva'],rows));
  }
  function historico(m,d,a,abrir){const c=card('Histórico e cobertura','Nos anos com lançamentos, a soma deles substitui o histórico anual, sem somar as duas bases.');c.lastElementChild.appendChild(tabela(['Ano','Total do recorte','Fonte','Meses datados','Registros'],a.cells.map(c=>[btn(String(c.ano),()=>abrir(c.ano)),money(c.valor),c.fonte+(c.parcial?' · parcial':''),c.meses.length+'/12',String(c.itens.length)])));m.appendChild(c);const conc=card('Conferência da base original','Referência da importação, por ano e sem filtro de empresa. Novos lançamentos podem alterar os totais.');conc.lastElementChild.appendChild(tabela(['Ano','Histórico original','Lançamentos','Diferença'],a.conciliacao.map(x=>[x.ano,money(x.base),money(x.atual),money(x.diferenca)])));m.appendChild(conc);if(a.invalidos.length)m.appendChild(el('<p class="ra-note">'+a.invalidos.length+' registros com data ou valor inválido ficaram fora dos cálculos. Corrija os dados na ficha original.</p>'))}
- function matrizEmpresas(m,d,abrir){
+ function matrizEmpresas(m,d,{matriz,modo,abrir}){
+  const rotulos=[...meses.map(x=>x.toUpperCase()),'Sem mês'];
+  const filtroForma={todos:'Todos os ganhos registrados',dinheiro:'Só dinheiro',permuta:'Só permutas'}[modo];
+  const formatar=v=>v===null?'—':money(v/100);
   for(const ano of estado.anos.slice().sort((a,b)=>b-a)){
-   const es=estado.empresas.length?estado.empresas:d.empresas;
-   const rows=es.map(nome=>{const vals=meses.map((_,i)=>estado.meses.length&&!estado.meses.includes(i+1)?null:d.celula(ano,[nome],[i+1],estado.de,estado.ate).valor);const conhecidos=vals.filter(v=>v!==null);return{nome,vals,total:conhecidos.length?conhecidos.reduce((s,v)=>s+v,0):null}}).filter(x=>x.total!==null).sort((a,b)=>b.total-a.total);
-   const c=card('Por empresa, mês a mês','O mesmo recorte dos filtros · '+ano);c.classList.add('ra-matriz');c.dataset.bid='rd-mensal';
+   const rows=Array.from(matriz.get(ano)?.values()??[]).sort((a,b)=>b.total-a.total);
+   const c=card('Por empresa, mês a mês',filtroForma+' · '+ano);c.classList.add('ra-matriz');c.dataset.bid='rd-mensal';
    const corpo=c.lastElementChild;corpo.id='ra-matriz-'+ano;corpo.hidden=(estado.matrizesFechadas||[]).includes(ano);const collapse=btn('',()=>{corpo.hidden=!corpo.hidden;estado.matrizesFechadas=corpo.hidden?[...(estado.matrizesFechadas||[]),ano]:(estado.matrizesFechadas||[]).filter(y=>y!==ano);atualizarMatriz()});function atualizarMatriz(){collapse.textContent=corpo.hidden?'Expandir':'Recolher';collapse.setAttribute('aria-expanded',String(!corpo.hidden))}atualizarMatriz();collapse.setAttribute('aria-label','Recolher ou expandir empresas de '+ano);collapse.setAttribute('aria-controls',corpo.id);c.querySelector('header').appendChild(collapse);
    if(!rows.length){c.lastElementChild.appendChild(el('<p class="ra-contexto">'+ano+': sem detalhamento mensal neste recorte. '+(d.celula(ano,estado.empresas).fonte==='Histórico anual'?'O total histórico permanece disponível em Histórico.':'')+'</p>'));m.appendChild(c);continue}
-   const indices=meses.map((_,i)=>i).filter(i=>rows.some(r=>r.vals[i]!==null));
-   const table=tabela(['Empresa',...indices.map(i=>meses[i].toUpperCase()),'Total'],rows.map(row=>{
-    const nome=btn('',()=>abrir(ano,row.nome),'ra-empresa');nome.innerHTML=avatar(row.nome,22)+'<b>'+esc(row.nome)+'</b>';
-    return[nome,...indices.map(i=>row.vals[i]===null?'—':money(row.vals[i])),money(row.total)]
+   const indices=rotulos.map((_,i)=>i).filter(i=>rows.some(r=>r.vals[i]!==null));
+   const table=tabela(['Empresa',...indices.map(i=>rotulos[i]),'Total'],rows.map(row=>{
+    const nome=btn('',()=>abrir({anos:[ano],empresas:[row.nome]}),'ra-empresa');nome.innerHTML=avatar(row.nome,22)+'<b>'+esc(row.nome)+'</b>';
+    return[nome,...indices.map(i=>formatar(row.vals[i])),formatar(row.total)]
    }));
-   const foot=document.createElement('tfoot'),tr=document.createElement('tr');['Total',...indices.map(i=>money(rows.reduce((s,r)=>s+(r.vals[i]||0),0))),money(rows.reduce((s,r)=>s+r.total,0))].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});foot.appendChild(tr);table.querySelector('table').appendChild(foot);c.lastElementChild.appendChild(table);m.appendChild(c);
+   const foot=document.createElement('tfoot'),tr=document.createElement('tr');['Total',...indices.map(i=>formatar(rows.reduce((s,r)=>s+(r.vals[i]||0),0))),formatar(rows.reduce((s,r)=>s+r.total,0))].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});foot.appendChild(tr);table.querySelector('table').appendChild(foot);c.lastElementChild.appendChild(table);m.appendChild(c);
   }
  }
  function celulaEditavel(x,campo,rotulo,r){
   const td=document.createElement('td');td.className='ra-inline-cell';
-  const pinta=()=>{td.replaceChildren();const b=btn((campo==='instituicao'?instituicaoPadraoRendimento(x[campo]):tipoPadraoRendimento(x[campo]))||'—',abre,'ra-inline-edit');b.setAttribute('aria-label','Editar '+rotulo+' de '+dadoNome(x)+' em '+fmtDataAno(x.data));b.onclick=e=>{e.stopPropagation();abre()};td.appendChild(b)};
+  const pinta=()=>{td.replaceChildren();const b=btn((campo==='instituicao'?instituicaoPadraoRendimento(x[campo]):tipoPadraoRendimento(x[campo]))||'—',abre,'ra-inline-edit');b.title=b.textContent;b.setAttribute('aria-label','Editar '+rotulo+' de '+dadoNome(x)+' em '+fmtDataAno(x.data));b.onclick=e=>{e.stopPropagation();abre()};td.appendChild(b)};
   function dadoNome(x){return x.empresa||'rendimento'}
   function abre(){
    const base=String(x[campo]||''),input=el('<select required></select>'),erro=el('<small role="alert"></small>');
@@ -350,30 +352,47 @@ const RendimentosUI=(()=>{
   }
   return botao;
  }
+ function chaveGrupo(x,d){
+  if(estado.grupo==='mes')return d.mensal(x)?x.data.slice(0,7):x.data.slice(0,4)+'-00';
+  return estado.grupo==='ano'?x.data.slice(0,4):estado.grupo==='empresa'?d.nome(x):estado.grupo==='tipo'?tipoLista(x):'';
+ }
  function linhasLancamentos(body,d,list,r){
   const pages=Math.max(1,Math.ceil(list.length/40));estado.pagina=Math.min(estado.pagina,pages);const page=list.slice((estado.pagina-1)*40,estado.pagina*40);
-  const grupo=x=>estado.grupo==='mes'?x.data.slice(0,7):estado.grupo==='ano'?x.data.slice(0,4):estado.grupo==='empresa'?d.nome(x):estado.grupo==='tipo'?tipoLista(x):'';
-  const cols=estado.colunas,pre=['Data','Empresa',...(cols.includes('instituicao')?['Instituição']:[]),...(cols.includes('tipo')?['Tipo']:[])],headers=[...pre,'Valor','% do mês','% do ano',...(cols.includes('obs')?['Observação']:[]),...(cols.includes('acoes')?['Ações']:[])];
-  const wrap=tabela(headers,[]);wrap.classList.add('ra-extrato');const table=wrap.querySelector('table'),tbody=wrap.querySelector('tbody');
+  const grupo=x=>chaveGrupo(x,d);
+  const cols=estado.colunas,pre=['Data','Empresa',...(cols.includes('instituicao')?['Instituição']:[]),...(cols.includes('tipo')?['Tipo']:[]),'Classificação'],headers=[...pre,'Valor','% do mês','% do ano',...(cols.includes('obs')?['Observação']:[]),...(cols.includes('acoes')?['Ações']:[])];
+  const wrap=tabela(headers,[]);wrap.classList.add('ra-extrato');if(estado.tabelaCompleta)wrap.classList.add('ra-completo');const table=wrap.querySelector('table'),tbody=wrap.querySelector('tbody');
+  const larguras={'Data':'t-data','Empresa':'t-fonte','Instituição':'t-banco','Tipo':'t-tipo','Classificação':'t-status','Valor':'t-valor','% do mês':'t-pct','% do ano':'t-pct','Observação':'t-obs','Ações':'t-acoes'};
+  const colunas=document.createElement('colgroup');
+  table.querySelectorAll('th').forEach((th,i)=>{
+   th.className=larguras[headers[i]];
+   const col=document.createElement('col');col.className=th.className;colunas.appendChild(col);
+  });
+  table.prepend(colunas);
   const taxa=(v,base)=>base>0?(v/base*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'—';
-  const total=list.filter(d.ganho).reduce((s,x)=>s+(+x.valor),0),mesTotal={},anoTotal={};list.filter(d.ganho).forEach(x=>{const year=x.data.slice(0,4),month=x.data.slice(0,7);anoTotal[year]=(anoTotal[year]||0)+(+x.valor);if(d.mensal(x))mesTotal[month]=(mesTotal[month]||0)+(+x.valor)});
+  const total=RendimentosGanhos.soma(list.filter(d.ganho)),mesTotal={},anoTotal={};list.filter(d.ganho).forEach(x=>{const year=x.data.slice(0,4),month=x.data.slice(0,7);anoTotal[year]=(anoTotal[year]||0)+(+x.valor);if(d.mensal(x))mesTotal[month]=(mesTotal[month]||0)+(+x.valor)});
   if(!estado.gruposAbertos)estado.gruposAbertos={};
   [...new Set(page.map(grupo))].forEach((g,gi)=>{
-   const items=page.filter(x=>grupo(x)===g),todos=list.filter(x=>grupo(x)===g),valor=todos.filter(d.ganho).reduce((s,x)=>s+(+x.valor),0),key=estado.grupo+':'+g,aberto=estado.gruposAbertos[key]??(gi<2||!!estado.busca);
+   const items=page.filter(x=>grupo(x)===g),todos=list.filter(x=>grupo(x)===g),valor=RendimentosGanhos.soma(todos.filter(d.ganho)),key=estado.grupo+':'+g,aberto=estado.gruposAbertos[key]??(gi<2||!!estado.busca);
    const filhas=[];let trigger;
    if(g){const tr=document.createElement('tr'),td=document.createElement('td');tr.className='ra-grupo-mes';td.colSpan=pre.length;
-    const rot=estado.grupo==='mes'?meses[+g.slice(5,7)-1].toLowerCase()+' de '+g.slice(0,4):g;
-    trigger=btn('',()=>{const on=trigger.getAttribute('aria-expanded')!=='true';estado.gruposAbertos[key]=on;trigger.setAttribute('aria-expanded',String(on));trigger.querySelector('small').textContent=(on?'▾ ':'▸ ')+todos.length+' lançamento(s)'+(todos.length>items.length?' · '+items.length+' nesta página':'');filhas.forEach(tr=>tr.hidden=!on)},'ra-grupo-toggle');trigger.innerHTML='<b>'+esc(rot)+'</b><small>'+(aberto?'▾ ':'▸ ')+todos.length+' lançamento(s)'+(todos.length>items.length?' · '+items.length+' nesta página':'')+'</small>';trigger.setAttribute('aria-expanded',String(aberto));const cab=el('<div class="ra-grupo-cab"></div>');cab.appendChild(trigger);if(estado.grupo==='mes'&&todos.some(RendimentosModelo.mensal)){const copiar=btn('Copiar lançamentos → '+meses[(+g.slice(5,7))%12],()=>copiarLancamentos(g,r),'ghost mini');copiar.dataset.raCopiar=g;cab.appendChild(copiar)}td.appendChild(cab);tr.appendChild(td);
-    const reais=valor,valores=[money(valor),estado.grupo==='mes'&&reais>0?'100%':'—',estado.grupo==='mes'?taxa(reais,anoTotal[g.slice(0,4)]):'—',...(cols.includes('obs')?[todos.some(d.previsto)?'Previsões à parte':'']:[]),...(cols.includes('acoes')?['']:[])];valores.forEach(v=>{const cell=document.createElement('td');cell.textContent=v;tr.appendChild(cell)});tbody.appendChild(tr);
+    const semMes=estado.grupo==='mes'&&g.endsWith('-00');
+    const rot=semMes?'Sem mês · '+g.slice(0,4):estado.grupo==='mes'?meses[+g.slice(5,7)-1].toLowerCase()+' de '+g.slice(0,4):g;
+    trigger=btn('',()=>{const on=trigger.getAttribute('aria-expanded')!=='true';estado.gruposAbertos[key]=on;trigger.setAttribute('aria-expanded',String(on));trigger.querySelector('small').textContent=(on?'▾ ':'▸ ')+todos.length+' lançamento(s)'+(todos.length>items.length?' · '+items.length+' nesta página':'');filhas.forEach(tr=>tr.hidden=!on)},'ra-grupo-toggle');trigger.innerHTML='<b>'+esc(rot)+'</b><small>'+(aberto?'▾ ':'▸ ')+todos.length+' lançamento(s)'+(todos.length>items.length?' · '+items.length+' nesta página':'')+'</small>';trigger.setAttribute('aria-expanded',String(aberto));const cab=el('<div class="ra-grupo-cab"></div>');cab.appendChild(trigger);if(estado.grupo==='mes'&&todos.some(RendimentosModelo.mensal)){const copiar=btn('Copiar lançamentos → '+meses[(+g.slice(5,7))%12],()=>copiarLancamentos(g,r),'ghost mini');copiar.dataset.raCopiar=g;copiar.title='Copiar os lançamentos deste mês para '+meses[(+g.slice(5,7))%12];copiar.setAttribute('aria-label',copiar.title);cab.appendChild(copiar)}td.appendChild(cab);tr.appendChild(td);
+    const reais=valor,valores=[money(valor),estado.grupo==='mes'&&!semMes&&reais>0?'100%':'—',estado.grupo==='mes'?taxa(reais,anoTotal[g.slice(0,4)]):'—',...(cols.includes('obs')?[todos.some(d.previsto)?'Previsões à parte':'']:[]),...(cols.includes('acoes')?['']:[])];valores.forEach(v=>{const cell=document.createElement('td');cell.textContent=v;tr.appendChild(cell)});tbody.appendChild(tr);
    }
    items.forEach(x=>{const tr=document.createElement('tr');tr.dataset.raLanc=x.id;tr.className='ra-lancamento';tr.hidden=!!g&&!aberto;tr.tabIndex=0;tr.setAttribute('aria-label','Abrir rendimento de '+d.nome(x)+' em '+fmtDataAno(x.data));tr.onclick=()=>modalRendimento(x);tr.onkeydown=e=>{if(e.target===tr&&(e.key==='Enter'||e.key===' ')){e.preventDefault();modalRendimento(x)}};
     const add=(v,cl='')=>{const td=document.createElement('td');td.className=cl;if(v?.nodeType)td.appendChild(v);else td.textContent=v;tr.appendChild(td)};
-    const abrirFicha=btn('',e=>{e?.stopPropagation?.();modalRendimento(x)},'ra-lancamento-abrir');abrirFicha.setAttribute('aria-label','Abrir rendimento de '+d.nome(x)+' em '+fmtDataAno(x.data)+' · '+money(+x.valor));abrirFicha.innerHTML='<span>'+esc(fmtDataAno(x.data))+'</span><small>'+esc(d.nome(x))+'</small><strong>'+esc(money(+x.valor))+'</strong>';
+    const abrirFicha=btn('',e=>{e?.stopPropagation?.();modalRendimento(x)},'ghost ra-lancamento-abrir');abrirFicha.setAttribute('aria-label','Abrir rendimento de '+d.nome(x)+' em '+fmtDataAno(x.data)+' · '+money(+x.valor));abrirFicha.innerHTML='<span>'+esc(fmtDataAno(x.data))+'</span><small>'+esc(d.nome(x))+'</small><strong>'+esc(money(+x.valor))+'</strong>';
     const atalhos=el('<div class="ra-atalhos-lancamento"></div>'),copiar=acaoProximoMes(x,r);
-    atalhos.appendChild(abrirFicha);if(copiar)atalhos.appendChild(copiar);add(atalhos);
-    const emp=el('<span class="ra-empresa"></span>');emp.innerHTML=avatar(d.nome(x),22)+'<b>'+esc(d.nome(x))+'</b>';add(emp);tr.lastElementChild.appendChild(RendimentosGanhos.badges(x));
-    if(cols.includes('instituicao'))tr.appendChild(celulaEditavel(x,'instituicao','instituição',r));if(cols.includes('tipo'))tr.appendChild(celulaEditavel(x,'tipo','tipo',r));add(money(+x.valor),'ra-num ra-valor');add(d.ganho(x)&&d.mensal(x)?taxa(+x.valor,mesTotal[x.data.slice(0,7)]):'—','ra-num');add(d.ganho(x)?taxa(+x.valor,anoTotal[x.data.slice(0,4)]):'—','ra-num ra-muted');
-    if(cols.includes('obs'))add((d.previsto(x)?'Futuro / previsto · ':!d.mensal(x)?'Sem mês real · ':'')+(x.obs||''),'ra-obs');
+    atalhos.appendChild(abrirFicha);if(copiar)atalhos.appendChild(copiar);add(atalhos,'t-data');
+    const emp=el('<span class="ra-empresa"></span>');emp.innerHTML=avatar(d.nome(x),22)+'<b>'+esc(d.nome(x))+'</b>';emp.title=d.nome(x);add(emp,'t-fonte');
+    if(cols.includes('instituicao'))tr.appendChild(celulaEditavel(x,'instituicao','instituição',r));if(cols.includes('tipo'))tr.appendChild(celulaEditavel(x,'tipo','tipo',r));
+    const badges=RendimentosGanhos.badges(x);add(badges,'t-status');tr.setAttribute('aria-label',abrirFicha.getAttribute('aria-label')+' · '+badges.title);
+    add(money(+x.valor),'ra-num ra-valor');add(d.ganho(x)&&d.mensal(x)?taxa(+x.valor,mesTotal[x.data.slice(0,7)]):'—','ra-num');add(d.ganho(x)?taxa(+x.valor,anoTotal[x.data.slice(0,4)]):'—','ra-num ra-muted');
+    if(cols.includes('obs')){
+     const obs=[d.previsto(x)?'Futuro / previsto':!d.mensal(x)?'Sem mês real':'',x.obs].filter(Boolean).join(' · ');
+     add(obs,'ra-obs');tr.lastElementChild.title=obs;
+    }
     if(cols.includes('acoes')){const actions=el('<div class="ra-row-actions"></div>');actions.appendChild(btn('Duplicar',e=>{e?.stopPropagation?.();modalRendimento({...x,id:uid(),_raDuplicado:true},true)}));actions.onclick=e=>e.stopPropagation();add(actions)}tbody.appendChild(tr);filhas.push(tr);
    });
   });
@@ -391,47 +410,75 @@ const RendimentosUI=(()=>{
  function ordenarLancamentos(d){
   const lista=recorteLista(d,estado).sort((a,b)=>estado.ordem==='empresa'?d.nome(a).localeCompare(d.nome(b)):estado.ordem.startsWith('valor')?(+a.valor-+b.valor)*(estado.ordem.endsWith('desc')?-1:1):String(a.data).localeCompare(b.data)*(estado.ordem.endsWith('desc')?-1:1));
   if(estado.grupo==='nenhum')return lista;
-  const grupos=new Map();for(const x of lista){const chave=estado.grupo==='mes'?x.data.slice(0,7):estado.grupo==='ano'?x.data.slice(0,4):estado.grupo==='empresa'?d.nome(x):tipoLista(x);if(!grupos.has(chave))grupos.set(chave,[]);grupos.get(chave).push(x)}return [...grupos.values()].flat();
+  const grupos=new Map();for(const x of lista){const chave=chaveGrupo(x,d);if(!grupos.has(chave))grupos.set(chave,[]);grupos.get(chave).push(x)}return [...grupos.values()].flat();
  }
  function pesquisaLancamentos(body,d,mudar){
   const box=el('<section class="ra-pesquisa" aria-label="Pesquisa de lançamentos"></section>');
   const form=el('<form role="search" aria-label="Pesquisar rendimentos" class="ra-pesquisa-form"></form>');
   const label=texto('Buscar rendimento',estado.busca,'search',()=>{}),input=label.querySelector('input');
-  input.id='ra-pesquisa-texto';input.placeholder='Empresa, banco, tipo, observação, data ou valor';input.setAttribute('aria-describedby','ra-pesquisa-ajuda');input.setAttribute('autocomplete','off');input.onchange=null;
-  const aplicar=btn('Pesquisar',()=>{},'');aplicar.type='submit';aplicar.onclick=null;
+  input.id='ra-pesquisa-texto';input.placeholder='Buscar empresa, banco, data ou valor';input.setAttribute('aria-describedby','ra-pesquisa-ajuda');input.setAttribute('autocomplete','off');input.onchange=null;
+  const aplicar=btn('',()=>{},'');aplicar.type='submit';aplicar.onclick=null;
+  aplicar.setAttribute('aria-label','Pesquisar');aplicar.title='Pesquisar';
+  aplicar.innerHTML='<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>';
   form.append(label,aplicar);form.onsubmit=e=>{e.preventDefault();mudar({busca:input.value.trim()});document.getElementById('ra-pesquisa-texto')?.focus()};box.appendChild(form);
-  box.appendChild(el('<p class="ra-pesquisa-ajuda" id="ra-pesquisa-ajuda">Combine empresa, banco e tipo em qualquer ordem. Use 1.308,75 para buscar um valor exato.</p>'));
+  const ajuda=el('<p class="ra-pesquisa-ajuda" id="ra-pesquisa-ajuda">Combine empresa, banco, tipo e observação. Para buscar um valor exato, use 1.308,75.</p>');
   const ativos=el('<div class="ra-pesquisa-ativos" role="group" aria-label="Filtros ativos da pesquisa"></div>');
   const chip=(texto,patch)=>{const b=btn(texto+' ×',()=>{mudar(patch);document.getElementById('ra-pesquisa-texto')?.focus()},'ra-filtro-ativo');b.setAttribute('aria-label','Remover filtro: '+texto);ativos.appendChild(b)};
   if(estado.busca)chip('Busca: '+estado.busca,{busca:''});
   const limitado=estado.de||estado.ate||estado.meses.length||estado.anos.length!==d.anos.length;
-  if(limitado)chip('Período: '+(estado.de||estado.ate?((estado.de||'início')+' a '+(estado.ate||'fim')):estado.anos.join(', ')+' · '+(estado.meses.length?estado.meses.map(i=>meses[i-1]).join(', '):'todos os meses')),{anos:d.anos,meses:[],de:'',ate:''});
+  if(limitado&&(estado.de||estado.ate||estado.meses.length||estado.anos.length!==1||estado.anos[0]!==+hoje().slice(0,4)))chip('Período: '+(estado.de||estado.ate?((estado.de||'início')+' a '+(estado.ate||'fim')):estado.anos.join(', ')+' · '+(estado.meses.length?estado.meses.map(i=>meses[i-1]).join(', '):'todos os meses')),{anos:d.anos,meses:[],de:'',ate:''});
   estado.empresas.forEach(e=>chip('Empresa: '+e,{empresas:estado.empresas.filter(x=>x!==e)}));
   for(const [k,label,valor] of [['natureza','Natureza',RendimentosGanhos.tipos[estado.natureza]],['forma','Forma',estado.forma==='classificados'?'Dinheiro e permutas':RendimentosGanhos.formas[estado.forma]],['instituicao','Instituição',estado.instituicao]]){
    if(estado[k])chip(label+': '+valor,{[k]:''});
   }
   if(estado.tipo)chip('Tipo: '+estado.tipo,{tipo:''});
   if(estado.situacao!=='Todos')chip('Situação: '+estado.situacao,{situacao:'Todos'});
-  if(ativos.children.length){ativos.appendChild(btn('Limpar todos os filtros',()=>mudar({anos:d.anos,meses:[],de:'',ate:'',empresas:[],busca:'',tipo:'',natureza:'',forma:'',instituicao:'',situacao:'Todos'})));box.appendChild(ativos)}
+  if(ativos.children.length){ativos.appendChild(btn('Limpar todos os filtros',()=>mudar({anos:d.anos,meses:[],de:'',ate:'',empresas:[],busca:'',tipo:'',natureza:'',forma:'',instituicao:'',situacao:'Todos'})))}
   const tools=el('<div class="ra-tools ra-pesquisa-refinos"></div>');
   const refinamento=el('<div class="rg-filtros"></div>');
   refinamento.append(
-   selecionar('Natureza',estado.natureza,[['','Todas'],...Object.entries(RendimentosGanhos.tipos)],natureza=>mudar({natureza})),
-   selecionar('Forma',estado.forma,[['','Todas'],['classificados','Dinheiro e permutas'],...Object.entries(RendimentosGanhos.formas)],forma=>mudar({forma})),
-   selecionar('Instituição',estado.instituicao,[['','Todas'],...[...new Set(d.validos.map(bancoLista))].sort().map(x=>[x,x])],instituicao=>mudar({instituicao})));
-  box.insertBefore(refinamento,box.querySelector('.ra-pesquisa-ajuda'));
-  tools.append(selecionar('Situação',estado.situacao,['Todos','Registrados','Previstos','Ajustes'].map(x=>[x,x]),v=>mudar({situacao:v})),selecionar('Tipo',estado.tipo,[['','Todos os tipos'],...[...new Set(d.validos.map(tipoLista))].sort().map(x=>[x,x])],v=>mudar({tipo:v})),selecionar('Ordenar',estado.ordem,[['data-desc','Mais recentes'],['data-asc','Mais antigos'],['valor-desc','Maior valor'],['valor-asc','Menor valor'],['empresa','Empresa']],v=>mudar({ordem:v})),selecionar('Agrupar',estado.grupo,[['mes','Mês'],['ano','Ano'],['empresa','Empresa'],['tipo','Tipo'],['nenhum','Sem agrupamento']],v=>mudar({grupo:v})));
-  const cols=el('<details class="ra-picks"><summary>Colunas</summary><div></div></details>');[['instituicao','Instituição'],['tipo','Tipo'],['obs','Observação'],['acoes','Ações']].forEach(([k,n])=>{const l=el('<label><input type="checkbox"><span>'+n+'</span></label>');l.firstElementChild.checked=estado.colunas.includes(k);l.firstElementChild.onchange=e=>mudar({colunas:e.target.checked?[...estado.colunas,k]:estado.colunas.filter(x=>x!==k)});cols.lastElementChild.appendChild(l)});tools.appendChild(cols);const refinos=el('<details class="ra-pesquisa-opcoes"><summary>Refinar e organizar <small>Situação, tipo, ordem e colunas</small></summary></details>');refinos.open=!!estado.pesquisaOpcoes;refinos.ontoggle=()=>{estado.pesquisaOpcoes=refinos.open};refinos.appendChild(tools);box.appendChild(refinos);body.appendChild(box);
+   selecionar('Natureza',estado.natureza,[['','Natureza'],...Object.entries(RendimentosGanhos.tipos)],natureza=>mudar({natureza})),
+   selecionar('Forma',estado.forma,[['','Forma'],['classificados','Dinheiro e permutas'],...Object.entries(RendimentosGanhos.formas)],forma=>mudar({forma})),
+   selecionar('Instituição',estado.instituicao,[['','Instituição'],...[...new Set(d.validos.map(bancoLista))].sort().map(x=>[x,x])],instituicao=>mudar({instituicao})));
+  box.appendChild(refinamento);
+  tools.append(selecionar('Situação',estado.situacao,['Todos','Registrados','Ganhos registrados','Previstos','Ajustes'].map(x=>[x,x]),v=>mudar({situacao:v})),selecionar('Tipo',estado.tipo,[['','Todos os tipos'],...[...new Set(d.validos.map(tipoLista))].sort().map(x=>[x,x])],v=>mudar({tipo:v})),selecionar('Ordenar',estado.ordem,[['data-desc','Mais recentes'],['data-asc','Mais antigos'],['valor-desc','Maior valor'],['valor-asc','Menor valor'],['empresa','Empresa']],v=>mudar({ordem:v})),selecionar('Agrupar',estado.grupo,[['mes','Mês'],['ano','Ano'],['empresa','Empresa'],['tipo','Tipo'],['nenhum','Sem agrupamento']],v=>mudar({grupo:v})));
+  const cols=el('<details class="ra-picks"><summary>Colunas</summary><div></div></details>');[['instituicao','Instituição'],['tipo','Tipo'],['obs','Observação'],['acoes','Ações']].forEach(([k,n])=>{const l=el('<label><input type="checkbox"><span>'+n+'</span></label>');l.firstElementChild.checked=estado.colunas.includes(k);l.firstElementChild.onchange=e=>mudar({tabelaCompleta:true,colunas:e.target.checked?[...estado.colunas,k]:estado.colunas.filter(x=>x!==k)});cols.lastElementChild.appendChild(l)});tools.appendChild(cols);
+  const completo=btn(estado.tabelaCompleta?'Lista compacta':'Tabela completa',()=>mudar({tabelaCompleta:!estado.tabelaCompleta}),'ghost ra-tabela-completa');
+  tools.appendChild(completo);
+  const painel=el('<div id="ra-opcoes-lista"></div>');
+  painel.append(tools,ajuda);
+  const refinos=btn('Mais filtros',()=>{
+   estado.pesquisaOpcoes=!estado.pesquisaOpcoes;
+   exibir();
+  },'ghost ra-pesquisa-opcoes');
+  refinos.setAttribute('aria-controls',painel.id);
+  refinos.title='Situação, tipo, ordem, agrupamento e colunas';
+  function exibir(){
+   painel.hidden=!estado.pesquisaOpcoes;
+   refinos.setAttribute('aria-expanded',String(!painel.hidden));
+  }
+  exibir();box.append(refinos,painel);
+  if(ativos.children.length)box.appendChild(ativos);
+  body.appendChild(box);
  }
  function lancamentos(m,d,r,mudar){
   const c=card('Lançamentos'+(estado.anos.length===1?' de '+estado.anos[0]:' dos anos selecionados'));c.classList.add('ra-lancamentos-card');c.dataset.bid='rd-lanc';m.appendChild(c);const body=c.lastElementChild;
   pesquisaLancamentos(body,d,mudar);
   const list=ordenarLancamentos(d),base=d.recorte({...estado,busca:'',tipo:'',natureza:'',forma:'',instituicao:'',situacao:'Todos'});
-  const g=RendimentosModelo.resumoGanhos(list,hoje()),future=list.filter(d.previsto).reduce((s,x)=>s+(+x.valor),0);
-  const resultado=el('<section class="ra-pesquisa-resultado" aria-label="Resultado da pesquisa"><p role="status" aria-live="polite" aria-atomic="true"></p><div class="ra-pesquisa-totais"></div></section>');
-  resultado.firstElementChild.textContent=list.length+' de '+base.length+' lançamentos no período e empresas selecionados';
-  for(const [nome,valor] of [['Em dinheiro',g.dinheiro],['Permutas / bens',g.permuta],['Total classificado',g.total],...(g.nPendentes?[['A classificar',g.pendente]]:[]),...(g.repasse?[['Repasses',g.repasse]]:[]),['Futuros / previstos',future]]){const k=el('<div><span></span><strong></strong></div>');k.firstElementChild.textContent=nome;k.lastElementChild.textContent=money(valor);resultado.lastElementChild.appendChild(k)}
-  const acoes=el('<div class="ra-pesquisa-acoes"></div>');acoes.append(btn('Exportar resultados',()=>exportar('xlsx')),btn('+ Novo lançamento',novo,''));resultado.appendChild(acoes);body.appendChild(resultado);
+  const g=RendimentosModelo.resumoGanhos(list,hoje());
+  const registrado=RendimentosGanhos.soma(list.filter(d.ganho)),future=RendimentosGanhos.soma(list.filter(d.previsto));
+  const resultado=el('<section class="ra-pesquisa-resultado" aria-label="Resultado da pesquisa"><p role="status" aria-live="polite" aria-atomic="true"></p><div class="ra-pesquisa-totais" role="group" aria-label="Totais dos lançamentos selecionados"></div></section>');
+  resultado.firstElementChild.textContent=list.length+' de '+base.length+' lançamentos';
+  const totais=[['Total registrado',registrado],['Em dinheiro',g.dinheiro],['Permutas / bens',g.permuta]];
+  if(g.nPendentes)totais.push(['Total classificado',g.total],['A classificar',g.pendente]);
+  if(g.repasse)totais.push(['Repasses',g.repasse]);
+  if(g.nPrevistos)totais.push(['Previstos',future]);
+  for(const [nome,valor] of totais){
+   const k=el('<div><span></span><strong></strong></div>');
+   k.firstElementChild.textContent=nome;k.lastElementChild.textContent=money(valor);
+   resultado.lastElementChild.appendChild(k);
+  }
+  body.appendChild(resultado);
   if(!list.length){
    const vazio=el('<div class="ra-pesquisa-vazio"><strong>Nenhum lançamento encontrado</strong><p>Revise as palavras e os filtros ativos. Totais históricos sem lançamentos individuais ficam na aba Histórico.</p></div>');
    const ampla=recorteLista(d,{...estado,anos:d.anos,meses:[],de:'',ate:''});
@@ -444,13 +491,13 @@ const RendimentosUI=(()=>{
 
  function exportData(){if(estado.aba==='graficos'&&!estado.dbBiblioteca)return RendimentosDashboards.exportData();const d=dados(),a=d.analisar(estado.aba==='lancamentos'?estado:{...estado,busca:'',tipo:'',natureza:'',forma:'',instituicao:'',situacao:'Todos'}),compare=estado.aba==='comparar';const rows=[['Rendimentos',hoje()],['Anos',estado.anos.join(', ')],['Empresas',estado.empresas.join(', ')||'Todas'],['Meses',estado.meses.map(m=>meses[m-1]).join(', ')||'Todos'],['Intervalo',estado.de||'',estado.ate||''],['Data usada','Recebimento'],['Busca / tipo / situação',...(estado.aba==='lancamentos'?[estado.busca,estado.tipo,estado.situacao]:['Não se aplica nesta visão'])],[]];
  if(compare){const c=compararAtual(d);rows.push(['Cenário','Empresa','Ano','Total','Fonte'],['A',estado.compEmpA,estado.compAnoA,c.a.valor??'Sem informação',c.a.fonte],['B',estado.compEmpB,estado.compAnoB,c.b.valor??'Sem informação',c.b.fonte],['Diferença',c.valor??'Sem informação'],['Variação %',c.percentual??'Sem base comparável']);}
- else if(estado.aba==='lancamentos'){const lista=ordenarLancamentos(d);rows.push(['Ordem',estado.ordem],['Data','Empresa','Instituição','Tipo','Valor','Observações','Situação','Natureza','Forma','IRPF','Extrato'],...lista.map(x=>[x.data,d.nome(x),x.instituicao||'',x.tipo||'',+x.valor,x.obs||'',d.previsto(x)?'Futuro / previsto':'Registrado',...RendimentosGanhos.classificacao(x)]),[],['Total registrado no recorte',lista.filter(d.ganho).reduce((s,x)=>s+(+x.valor),0)],['Total futuro / previsto',lista.filter(d.previsto).reduce((s,x)=>s+(+x.valor),0)]);}
+ else if(estado.aba==='lancamentos'){const lista=ordenarLancamentos(d);rows.push(['Ordem',estado.ordem],['Data','Empresa','Instituição','Tipo','Valor','Observações','Situação','Natureza','Forma','IRPF','Extrato'],...lista.map(x=>[x.data,d.nome(x),x.instituicao||'',x.tipo||'',+x.valor,x.obs||'',d.previsto(x)?'Futuro / previsto':'Registrado',...RendimentosGanhos.classificacao(x)]),[],['Total registrado no recorte',RendimentosGanhos.soma(lista.filter(d.ganho))],['Total futuro / previsto',RendimentosGanhos.soma(lista.filter(d.previsto))]);}
  else rows.push(['Ano','Total','Fonte','Meses datados'],...a.cells.map(c=>[c.ano,c.valor??'Sem informação',c.fonte,c.meses.join(', ')]),[],['Empresa','Total'],...a.rank.map(x=>[x.nome,x.valor]),[],['Ano',...meses],...serieMensal(d,estado.anos,estado.empresas,estado.meses).map(s=>[s.ano,...s.pontos.map(p=>p.valor??'Sem informação')]));
  if(estado.aba==='resumo'){
   const g=RendimentosGanhos.calcular(d,estado,E,hoje(),fixoMensal());
-  rows.push([],['Resumo dos gráficos',g.modo==='todos'?'Dinheiro e permutas':RendimentosGanhos.formas[g.modo]],
-   ['Mês','Recorrente','Pontual','Permutas / bens','Total'],
-   ...g.serie.map(x=>[x.nome,...['recorrente','extraordinario','permuta','total'].map(k=>x.n?x[k]:'')]),
+  rows.push([],['Resumo dos gráficos',g.modo==='todos'?'Todos os ganhos registrados':RendimentosGanhos.formas[g.modo]],
+   ['Mês','Recorrente','Pontual','Permutas / bens','A classificar','Total'],
+   ...g.serie.map(x=>[x.nome,...['recorrente','extraordinario','permuta','pendente','total'].map(k=>x.n?x[k]:'')]),
    [],['Origem','Valor','Participação (%)'],...g.fontes.map(x=>[x.nome,x.valor,x.pct??'']),
    [],['Renda recorrente média',g.media??''],['Gastos pessoais do período',g.parcial||!g.comGasto?'':g.despesas],
    ['Poupança (%)',g.taxa??''],['Cobertura (meses)',g.cobertura??''],['Recebíveis atuais',g.aReceber??'']);

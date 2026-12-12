@@ -14,7 +14,9 @@ test('rendimento abre a ficha pela primeira coluna e preserva todas as colunas e
  assert.ok(abrir,'A ficha precisa estar acessível antes de qualquer deslocamento horizontal');
  assert.match(abrir.textContent,/Empresa fictícia de nome comprido/);
  assert.match(abrir.textContent,/1\.234,56/);
- assert.equal(row.querySelectorAll('td').length,8);
+ assert.equal(row.querySelectorAll('td').length,9);
+ assert.ok(row.querySelector('.t-status .rg-badges'));
+ assert.equal(row.querySelector('.t-fonte .rg-badges'),null);
  assert.match(row.textContent,/Banco fictício.*Distribuição/);
  assert.match(row.textContent,/Observação integral para conferência/);
  let parou=false;abrir.onclick({stopPropagation(){parou=true}});

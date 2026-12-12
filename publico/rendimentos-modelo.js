@@ -138,7 +138,7 @@ const RendimentosModelo=(()=>{
    const termos=termosBusca(busca);
    const corresponde=x=>{if(!termos.length)return true;const texto=textoBusca([x.data,x.data.slice(8,10)+'/'+x.data.slice(5,7)+'/'+x.data.slice(0,4),nome(x),x.instituicao,x.tipo,x.obs,x.valor].join(' '));return termos.every(t=>t.valor!==null?+x.valor===t.valor:texto.includes(t.texto))};
    return validos.filter(x=>selAnos.includes(+x.data.slice(0,4))&&(!selEmp.length||selEmp.includes(nome(x)))&&(!meses.length||(mensal(x)&&meses.includes(+x.data.slice(5,7))))&&(!de||(mensal(x)&&x.data>=de))&&(!ate||(mensal(x)&&x.data<=ate))&&(!tipo||x.tipo===tipo)&&
-    (!selNatureza||natureza(x)===selNatureza)&&(!selForma||forma(x)===selForma||(selForma==='classificados'&&['dinheiro','permuta'].includes(forma(x))))&&(!instituicao||x.instituicao===instituicao)&&corresponde(x)&&(situacao==='Todos'||(situacao==='Previstos'?previsto(x):situacao==='Ajustes'?+x.valor<0:!previsto(x))));
+    (!selNatureza||natureza(x)===selNatureza)&&(!selForma||forma(x)===selForma||(selForma==='classificados'&&['dinheiro','permuta'].includes(forma(x))))&&(!instituicao||x.instituicao===instituicao)&&corresponde(x)&&(situacao==='Todos'||(situacao==='Ganhos registrados'?ganho(x):situacao==='Previstos'?previsto(x):situacao==='Ajustes'?+x.valor<0:!previsto(x))));
   }
   function celula(ano,emp=[],meses=[],de='',ate=''){
    const registrosAno=realizadosPorAno.get(ano)||[];

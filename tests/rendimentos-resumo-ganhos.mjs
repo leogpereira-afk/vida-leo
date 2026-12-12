@@ -54,7 +54,7 @@ test('ambos os gráficos aplicam o mesmo filtro e abrem somente os itens corresp
  assert.equal(a.document.querySelectorAll('.rg-badges>span').length,4);
  a.run("Object.assign(RendimentosUI.estado(),{aba:'resumo',empresas:[],graficoForma:'todos'});tela()");
  a.document.querySelector('.rg-col[data-mes="3"]').onclick();
- assert.deepEqual([...a.document.querySelectorAll('[data-ra-lanc]')].map(x=>x.dataset.raLanc).sort(),['a','b']);
+ assert.deepEqual([...a.document.querySelectorAll('[data-ra-lanc]')].map(x=>x.dataset.raLanc).sort(),['a','b','e']);
  assert.equal(a.run('JSON.stringify(E)'),antes);
 });
 
@@ -144,4 +144,50 @@ test('guardar metas não deixa alterações locais se a gravação falhar',()=>{
  f.onsubmit({preventDefault(){}});
  assert.equal(a.run('JSON.stringify(E)'),antes);
  assert.match(f.querySelector('.ff-error').textContent,/Sem espaço/);
+});
+
+test('Todos bate com a tabela, inclui A classificar na barra, origem, detalhe e Excel sem aumentar a meta',()=>{
+ const a=app(),g=a.run('calcularGanhos()');
+ assert.equal(g.exibido,g.registrado);
+ assert.equal(g.exibido,270);
+ assert.equal(g.serie[2].total,190);
+ assert.equal(g.serie[2].pendente,30);
+ assert.equal(g.fontes.find(x=>x.nome==='Gama').valor,30);
+ assert.equal(g.r.total,240);
+ assert.match(a.document.querySelector('.rg-montante').textContent,/270,00/);
+ assert.equal(a.document.querySelector('.rg-montante b').textContent,a.document.querySelector('.ra-matriz tfoot td:last-child').textContent);
+ const barra=a.document.querySelector('.rg-col[data-mes="3"]');
+ assert.ok(barra.querySelector('i.rg-pendente'));
+ assert.match(barra.getAttribute('aria-label'),/190,00.*A classificar.*30,00.*320%/);
+ const rows=a.run('RendimentosUI.exportData()');
+ assert.deepEqual(Array.from(rows.find(r=>r[0]==='Mar')),['Mar',120,40,0,30,190]);
+ [...a.document.querySelectorAll('.rg-fonte')].find(b=>b.textContent.includes('Gama')).click();
+ assert.deepEqual([...a.document.querySelectorAll('[data-ra-lanc]')].map(x=>x.dataset.raLanc),['e']);
+});
+test('os filtros de dinheiro e bens atualizam a matriz e o detalhe sem incluir pendências e repasses',()=>{
+ const a=app();
+ for(const [chave,valor] of [['dinheiro',160],['permuta',80],['todos',270]]){
+  a.document.querySelector('[data-forma='+chave+']').click();
+  const total=a.document.querySelector('.ra-matriz tfoot td:last-child').textContent;
+  assert.equal(total,a.run('brl('+valor+')'));
+  assert.equal(a.document.querySelector('.rg-montante b').textContent,total);
+ }
+ a.document.querySelector('[data-forma=permuta]').click();
+ a.document.querySelector('.ra-matriz tbody button').click();
+ assert.deepEqual([...a.document.querySelectorAll('[data-ra-lanc]')].map(x=>x.dataset.raLanc),['c']);
+});
+test('mês só com pendências é navegável e total anual sem data fica em coluna própria',()=>{
+ const a=app();
+ a.run(`E.rendimentos=[
+   {id:'m',empresa:'X',data:'2025-03-05',valor:19.10},
+   {id:'anual',empresa:'X',data:'2025-12-31',granularidade:'anual',valor:10.15},
+   {id:'ajuste',empresa:'X',data:'2025-04-01',valor:-1.25}
+ ];tela()`);
+ assert.equal(a.run('calcularGanhos().exibido'),28);
+ assert.match(a.document.querySelector('.ra-matriz thead').textContent,/sem mês/i);
+ assert.match(a.document.querySelector('.ra-matriz tfoot').textContent,/28,00/);
+ assert.equal(a.document.querySelector('.rg-col[data-mes="12"]').disabled,true);
+ assert.equal(a.document.querySelector('.rg-k2 .rg-valor').textContent,'—');
+ a.document.querySelector('.rg-col[data-mes="3"]').click();
+ assert.deepEqual([...a.document.querySelectorAll('[data-ra-lanc]')].map(x=>x.dataset.raLanc),['m']);
 });

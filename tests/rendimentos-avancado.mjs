@@ -20,7 +20,7 @@ test('abrir, duplicar e fechar a ficha não grava rascunho',()=>{const a=app();c
 test('duplicação idêntica exige ciência e preserva o original',()=>{const a=app();a.run("tela=()=>{};E.config.empresas=['Empresa Alfa'];modalRendimento({...E.rendimentos[0],id:'duplicado',instituicao:'BTG',natureza:'extraordinario',_raDuplicado:true},true)");const f=a.document.querySelector('.ff-form');f.onsubmit({preventDefault(){}});assert.equal(a.run('E.rendimentos.length'),2);assert.match(f.querySelector('[role=alert]').textContent,/Já existe/);const c=a.document.querySelector('.ff-note input[type=checkbox]');c.onchange({target:{checked:true}});f.onsubmit({preventDefault(){}});assert.equal(a.run('E.rendimentos.length'),3);assert.equal(a.run("Object.hasOwn(E.rendimentos[2],'_raDuplicado')"),false)});
 test('busca de lançamentos não muda média do resumo ao alternar abas',()=>{const d=M.construir([tx('2025-01-01',10),tx('2025-02-01',30,'Empresa Beta')],{},'2026-10-17');const a=d.analisar({anos:[2025],busca:'Alfa'});assert.equal(a.total,40);assert.equal(a.media,20);assert.equal(a.linhas.length,1)});
 test('Resumo mantém empresas em linhas, meses em colunas, logos e totais',()=>{const a=app();const t=a.document.querySelector('.ra-matriz table');assert.ok(t);assert.deepEqual([...t.querySelectorAll('th')].map(t=>t.textContent),['Empresa','JAN','FEV','Total']);assert.equal(t.querySelectorAll('tbody tr').length,2);assert.ok(t.querySelector('.ra-empresa span'));assert.match(t.querySelector('tfoot').textContent,/150,00/);assert.match(t.querySelector('tbody').textContent,/—/)});
-test('extrato preserva cabeçalhos, agrupamento mensal, percentuais e expansão',()=>{const a=app();a.run("RendimentosUI.estado().aba='lancamentos';tela()");assert.deepEqual([...a.document.querySelectorAll('.ra-extrato th')].map(t=>t.textContent),['Data','Empresa','Instituição','Tipo','Valor','% do mês','% do ano','Observação']);const g=a.document.querySelector('.ra-grupo-toggle');assert.match(g.textContent,/fev de 2025/);g.onclick();assert.equal(a.document.querySelector('[data-ra-lanc="t2"]').hidden,true);g.onclick();assert.equal(a.document.querySelector('[data-ra-lanc="t2"]').hidden,false);assert.match(a.document.querySelector('[data-ra-lanc="t2"]').textContent,/33,3%/)});
+test('extrato preserva cabeçalhos, agrupamento mensal, percentuais e expansão',()=>{const a=app();a.run("RendimentosUI.estado().aba='lancamentos';tela()");assert.deepEqual([...a.document.querySelectorAll('.ra-extrato th')].map(t=>t.textContent),['Data','Empresa','Instituição','Tipo','Classificação','Valor','% do mês','% do ano','Observação']);const g=a.document.querySelector('.ra-grupo-toggle');assert.match(g.textContent,/fev de 2025/);g.onclick();assert.equal(a.document.querySelector('[data-ra-lanc="t2"]').hidden,true);g.onclick();assert.equal(a.document.querySelector('[data-ra-lanc="t2"]').hidden,false);assert.match(a.document.querySelector('[data-ra-lanc="t2"]').textContent,/33,3%/)});
 test('edição em linha salva só o campo e rejeita mudança concorrente',()=>{const a=app();a.run("RendimentosUI.estado().aba='lancamentos';tela()");const td=a.document.querySelector('[data-ra-lanc="t1"] .ra-inline-cell');td.querySelector('button').onclick({stopPropagation(){}});let input=td.querySelector('select');Object.defineProperty(input,'value',{value:'BTG'});input.onkeydown({key:'Enter',preventDefault(){},stopPropagation(){}});assert.equal(a.run("E.rendimentos.find(x=>x.id==='t1').instituicao"),'BTG');const other=a.document.querySelector('[data-ra-lanc="t1"] .ra-inline-cell');other.querySelector('button').onclick({stopPropagation(){}});input=other.querySelector('select');a.run("E.rendimentos.find(x=>x.id==='t1').instituicao='Alteração externa'");Object.defineProperty(input,'value',{value:'Caixa'});input.onkeydown({key:'Enter',preventDefault(){},stopPropagation(){}});assert.equal(a.run("E.rendimentos.find(x=>x.id==='t1').instituicao"),'Alteração externa');assert.match(other.textContent,/mudou/)});
 test('resumo compacto expande detalhes e mantém a escolha ao filtrar sem alterar a base',()=>{
  const a=app(),antes=a.run('JSON.stringify(E)');
@@ -42,4 +42,33 @@ test('tabela recolhida continua recolhida ao navegar e mostra os mesmos dados ao
  assert.equal(a.document.querySelector('#ra-matriz-2025').hidden,false);
  assert.match(a.document.querySelector('#ra-matriz-2025 tfoot').textContent,/150,00/);
  assert.equal(a.run('JSON.stringify(E)'),antes);
+});
+
+test('extrato compacto mantém pesquisa, opções e colunas acessíveis',()=>{
+ const a=app();
+ a.run("RendimentosUI.estado().aba='lancamentos';tela()");
+ const painel=a.document.querySelector('#ra-opcoes-lista'),mais=a.document.querySelector('.ra-pesquisa-opcoes');
+ assert.equal(painel.hidden,true);
+ assert.equal(mais.getAttribute('aria-expanded'),'false');
+ assert.equal(a.document.querySelectorAll('.ra-pesquisa .rg-filtros select').length,3);
+ mais.onclick();
+ assert.equal(painel.hidden,false);
+ assert.equal(mais.getAttribute('aria-expanded'),'true');
+ assert.equal(painel.querySelectorAll('select').length,4);
+ assert.equal(a.document.querySelectorAll('.ra-extrato colgroup col').length,9);
+ painel.querySelector('.ra-tabela-completa').onclick();
+ assert.ok(a.document.querySelector('.ra-extrato.ra-completo'));
+ assert.equal(a.document.querySelectorAll('.ra-extrato .ra-lancamento').length,2);
+});
+test('registros anuais não inflam dezembro no agrupamento do extrato',()=>{
+ const a=app();
+ a.run("E.rendimentos=[{id:'anual',empresa:'Empresa Alfa',data:'2025-12-31',granularidade:'anual',valor:70},{id:'dez',empresa:'Empresa Alfa',data:'2025-12-15',valor:5}];RendimentosUI.estado().aba='lancamentos';tela()");
+ const grupos=[...a.document.querySelectorAll('.ra-grupo-mes')];
+ assert.equal(grupos.length,2);
+ const anual=grupos.find(tr=>tr.textContent.includes('Sem mês'));
+ assert.equal(anual.children[1].textContent,a.run('brl(70)'));
+ assert.equal(anual.children[2].textContent,'—');
+ assert.equal(anual.querySelector('[data-ra-copiar]'),null);
+ assert.equal(grupos.find(tr=>tr.textContent.includes('dez de 2025')).children[1].textContent,a.run('brl(5)'));
+ assert.equal(a.document.querySelector('.ra-extrato tfoot td:nth-child(2)').textContent,a.run('brl(75)'));
 });

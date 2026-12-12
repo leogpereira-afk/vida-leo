@@ -19,11 +19,17 @@ const RendimentosGanhos=(()=>{
   return [tipos[n],formas[f],opcoesRendimento().irpf[x.irpf]||'IRPF a definir',
     vinculado?'Conciliado':n==='repasse'||n==='permuta'?'Sem conciliação bancária':M.previstoNaData(x,hoje())?'Previsto':'A conciliar'];
  }
+ const abreviado={
+  'Permuta / bem':'Bem','Fora dos ganhos':'Excluído','A definir':'—',
+  'IRPF a definir':'IRPF ?','Ganho de capital':'G. capital','Não tributável':'Não trib.',
+  'Sem conciliação bancária':'Sem extrato'
+ };
  function badges(x){
   const [n,f,i,c]=classificacao(x);
   const caixa=el('<span class="rg-badges"></span>');
+  caixa.title=[n,f,i,c].join(' · ');
   for(const [texto,cl,titulo] of [[n,M.natureza(x),'Natureza'],[f,'forma','Forma'],[i,'irpf','IRPF'],[c,c==='Conciliado'?'ok':'extrato','Extrato']]){
-   const b=el('<span></span>');b.className='rg-'+cl;b.textContent=texto;b.title=titulo+' · '+texto;caixa.append(b);
+   const b=el('<span></span>');b.className='rg-'+cl;b.textContent=abreviado[texto]||texto;b.title=titulo+' · '+texto;b.setAttribute('aria-label',b.title);caixa.append(b);
   }
   return caixa;
  }
@@ -59,17 +65,28 @@ const RendimentosGanhos=(()=>{
   const aReceber=reservas.length?soma(reservas):null;
   const metas=ano?e.rendimentosMetas?.[ano]||{}:{};
   const modo=f.graficoForma||'todos';
-  const linhas=confirmados.filter(x=>modo==='todos'||M.forma(x)===modo);
+  // O mesmo conjunto alimenta os gráficos e a matriz. Pendências ficam fora do caixa e das metas.
+  const linhas=modo==='todos'?recebidos:recebidos.filter(x=>M.forma(x)===modo);
   const serie=meses.map((nome,i)=>{
    const itens=linhas.filter(x=>d.mensal(x)&&+x.data.slice(5,7)===i+1);
-   return {nome,n:itens.length,...M.resumoGanhos(itens,h)};
+   const resumo=M.resumoGanhos(itens,h);
+   return {nome,n:itens.length,...resumo,classificado:resumo.total,total:soma(itens)};
   });
-  const mapa=new Map();
-  for(const x of linhas)mapa.set(d.nome(x),(mapa.get(d.nome(x))||0)+cent(x.valor));
+  const mapa=new Map(),matriz=new Map();
+  for(const x of linhas){
+   const fonte=d.nome(x),centavos=cent(x.valor),anoLinha=+x.data.slice(0,4);
+   mapa.set(fonte,(mapa.get(fonte)||0)+centavos);
+   if(!matriz.has(anoLinha))matriz.set(anoLinha,new Map());
+   const porFonte=matriz.get(anoLinha);
+   if(!porFonte.has(fonte))porFonte.set(fonte,{nome:fonte,vals:Array(13).fill(null),total:0});
+   const row=porFonte.get(fonte),mes=d.mensal(x)?+x.data.slice(5,7)-1:12;
+   row.vals[mes]=(row.vals[mes]??0)+centavos;
+   row.total+=centavos;
+  }
   const base=[...mapa.values()].reduce((a,v)=>a+Math.max(0,v),0);
   const fontes=[...mapa].map(([nome,c])=>({nome,valor:c/100,pct:base>0&&c>=0?100*c/base:null})).sort((a,b)=>b.valor-a.valor);
   return {ano,r,anual,temAnual,porEmpresa:!!empresas.length,metas,media,nMeses:ms.length,taxa,cobertura,saldo,parcial,anualSemMes,comGasto,despesas,fixo,
-   reservas,aReceber,serie,fontes,modo,semMes:linhas.filter(x=>!d.mensal(x)).length,
+   reservas,aReceber,serie,fontes,matriz,modo,semMes:linhas.filter(x=>!d.mensal(x)).length,
    registrado:soma(recebidos),exibido:linhas.length?soma(linhas):null,temDados:confirmados.length>0};
  }
  function editarMetas(ano){
@@ -101,6 +118,7 @@ const RendimentosGanhos=(()=>{
   const metaRec=progresso('Meta anual recorrente',rec,metas.anual)||(media!==null?progresso('Meta mensal · média',media,metas.mensal):'');
   k(0,moeda(media),`Média mensal · ${g.nMeses} ${g.nMeses===1?'mês':'meses'}<br><b>${moeda(rec)}</b>${labelAnual}`,metaRec);
   const total=k(1,moeda(g.temDados?r.total:null),`<div class="rg-quebra"><span>Em dinheiro<b>${moeda(g.temDados?r.dinheiro:null)}</b></span><span>Permutas / bens<b>${moeda(g.temDados?r.permuta:null)}</b></span></div>`);
+  if(r.nPendentes)total.querySelector('h3').lastChild.textContent='Ganhos classificados';
   if(g.temDados){
    total.classList.add('rg-acionavel');
    const b=el('<button type="button" aria-label="Ver os ganhos classificados do período">↗</button>');
@@ -136,10 +154,11 @@ const RendimentosGanhos=(()=>{
  function grafico(g,abrir){
   const {modo,metas,serie}=g;
   const chaves=modo==='permuta'?['permuta']:modo==='dinheiro'?['recorrente','extraordinario']:['recorrente','extraordinario','permuta'];
-  const legenda={recorrente:'Recorrente',extraordinario:'Pontual em dinheiro',permuta:'Permutas / bens'};
+  if(modo==='todos'&&g.r.nPendentes)chaves.push('pendente');
+  const legenda={recorrente:'Recorrente',extraordinario:'Pontual em dinheiro',permuta:'Permutas / bens',pendente:'A classificar'};
   const metasVisiveis=[];
   if(modo!=='permuta'&&metas.mensal>0)metasVisiveis.push(['Recorrente',metas.mensal,'rec']);
-  if(modo==='todos'&&metas.totalMensal>0)metasVisiveis.push(['Total',metas.totalMensal,'tot']);
+  if(modo==='todos'&&metas.totalMensal>0)metasVisiveis.push([g.r.nPendentes?'Total classificado':'Total',metas.totalMensal,'tot']);
   const col=el(`<section class="rg-graf"><h3>Ganhos por mês</h3><div class="rg-legenda">${chaves.map(k=>`<span><i class="rg-${k}"></i>${legenda[k]}</span>`).join('')}</div></section>`);
   const extremos=serie.map(x=>chaves.reduce(([n,p],k)=>[n+Math.min(0,x[k]),p+Math.max(0,x[k])],[0,0]));
   const lo=Math.min(0,...extremos.map(x=>x[0])),hi=Math.max(0,...extremos.map(x=>x[1]),...metasVisiveis.map(m=>m[1]));
@@ -148,8 +167,8 @@ const RendimentosGanhos=(()=>{
   const min=Math.floor(lo/passo),max=Math.ceil(hi/passo)||(lo===0?1:0);
   const y=v=>100*(v/passo-min)/(max-min);
   if(!serie.some(x=>x.n)){
-   col.append(el('<p class="rg-vazio">Sem lançamentos mensais classificados neste recorte.</p>'));
-   if(g.semMes)col.append(el('<small>Os registros anuais aparecem por origem.</small>'));
+   col.append(el('<p class="rg-vazio">Sem lançamentos mensais neste recorte.</p>'));
+   if(g.semMes)col.append(el('<small>Os registros anuais aparecem por origem e na coluna “Sem mês”.</small>'));
    return col;
   }
   const area=el('<div class="rg-plot" role="group" aria-label="Ganhos mensais em reais"></div>');
@@ -167,7 +186,7 @@ const RendimentosGanhos=(()=>{
     btn.append(el(`<i class="rg-${k}" style="bottom:${y(de)}%;height:${y(Math.abs(v))-y(0)}%"></i>`));
     if(v>0)pos+=v;else neg+=v;
    }
-   const realizado=metasVisiveis.map(([nome,alvo,cl])=>pct(100*(cl==='tot'?x.total:x.recorrente)/alvo)+' da meta '+nome.toLowerCase());
+   const realizado=metasVisiveis.map(([nome,alvo,cl])=>pct(100*(cl==='tot'?x.classificado:x.recorrente)/alvo)+' da meta '+nome.toLowerCase());
    const nota=x.nome+' · '+(x.n?brl(x.total)+' — '+[...chaves.map(k=>legenda[k]+' '+brl(x[k])),...realizado].join(' · '):'Sem lançamentos');
    btn.setAttribute('aria-label',nota);btn.disabled=!x.n;
    if(x.n){
@@ -179,13 +198,13 @@ const RendimentosGanhos=(()=>{
   });
   for(const [,valor,cl] of metasVisiveis)area.append(el(`<i class="rg-ref rg-linha-${cl}" style="bottom:${y(valor)}%"></i>`));
   col.append(area,info);
-  if(g.semMes)col.append(el(`<small>${g.semMes} registro(s) anuais sem mês identificado aparecem apenas por origem.</small>`));
+  if(g.semMes)col.append(el(`<small>${g.semMes} registro(s) anuais aparecem por origem e na coluna “Sem mês”.</small>`));
   return col;
  }
  function origens(g,abrir){
   const box=el('<section class="rg-graf"><h3>Participação por origem</h3><div class="rg-origens"></div></section>');
   const lista=box.lastElementChild;
-  if(!g.fontes.length)lista.textContent='Sem ganhos classificados nesta seleção.';
+  if(!g.fontes.length)lista.textContent='Sem lançamentos nesta seleção.';
   g.fontes.forEach(x=>{
    const item=el(`<button type="button" class="rg-fonte"><span>${esc(x.nome)}</span><b>${brl(x.valor)}</b><em>${x.pct===null?'—':pct(x.pct)}</em><i><i style="width:${x.pct||0}%"></i></i></button>`);
    item.onclick=()=>abrir({empresas:[x.nome]});lista.append(item);
@@ -195,17 +214,17 @@ const RendimentosGanhos=(()=>{
  }
  function render(m,{d,estado:f,mudar}){
   const g=calcular(d,f,E,hoje(),fixoMensal());
-  const abrir=patch=>mudar({aba:'lancamentos',situacao:'Registrados',busca:'',tipo:'',natureza:'',instituicao:'',forma:g.modo==='todos'?'classificados':g.modo,...patch});
+  const abrir=patch=>mudar({aba:'lancamentos',situacao:'Ganhos registrados',busca:'',tipo:'',natureza:'',instituicao:'',forma:g.modo==='todos'?'':g.modo,...patch});
   const root=el('<div class="rg-dashboard"></div>');
   root.append(indicadores(g,abrir));
   if(g.r.nPendentes){
-   const p=el(`<div class="rg-revisao"><span><strong>${brl(g.registrado)} registrados</strong> · ${brl(g.r.pendente)} a classificar. Essas entradas ficam fora dos indicadores e gráficos do resumo.</span><button type="button">Revisar ${g.r.nPendentes} →</button></div>`);
+   const p=el(`<div class="rg-revisao"><span><strong>${brl(g.registrado)} registrados</strong> · ${brl(g.r.pendente)} a classificar. O filtro “Todos” inclui essas entradas. Caixa, poupança e metas usam apenas valores classificados.</span><button type="button">Revisar ${g.r.nPendentes} →</button></div>`);
    p.querySelector('button').onclick=()=>abrir({forma:'',natureza:'pendente',grupo:'nenhum'});root.append(p);
   }
   const linha=el(`<div class="rg-controles"><div role="group" class="rg-segmentos" aria-label="Forma de recebimento nos dois gráficos"></div><span class="rg-montante">${g.ano||'Anos agrupados'} · <b>${moeda(g.exibido)}</b></span></div>`);
   for(const [valor,nome] of [['todos','Todos'],['dinheiro','Só dinheiro'],['permuta','Só permutas']]){
    const b=el(`<button type="button" data-forma="${valor}" aria-pressed="${g.modo===valor}">${nome}</button>`);
-   if(valor==='todos')b.title='Todos (dinheiro + permutas)';
+   if(valor==='todos')b.title='Todos os ganhos registrados, inclusive os que aguardam classificação';
    b.onclick=()=>{mudar({graficoForma:valor});document.querySelector('[data-forma="'+valor+'"]')?.focus({preventScroll:true})};
    linha.firstElementChild.appendChild(b);
   }
@@ -218,6 +237,7 @@ const RendimentosGanhos=(()=>{
   root.append(linha,grid);
   if(g.anual?.nPendentes&&!g.r.nPendentes)root.append(el('<small>O acumulado e as metas anuais são parciais. Existem entradas a classificar no ano.</small>'));
   m.append(root);
+  return {matriz:g.matriz,modo:g.modo,abrir};
  }
- return {render,calcular,badges,classificacao,tipos,formas};
+ return {render,calcular,badges,classificacao,tipos,formas,soma};
 })();
