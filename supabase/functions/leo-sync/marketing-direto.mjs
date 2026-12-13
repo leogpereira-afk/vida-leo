@@ -5,6 +5,14 @@ import {preservarHistoricoGA4} from './marketing-ga4-contatos.mjs';
 export const CALLBACK='https://heveemylixartyijxewh.supabase.co/functions/v1/leo-sync/googleCallback';
 const RETORNO='https://leogpereira-afk.github.io/vida-leo/';
 const TTL=600000;
+// Páginas públicas já selecionadas na autorização do aplicativo da Central.
+// A Meta pode omiti-las de /me/accounts. A descoberta só aceita o Instagram
+// se a página estiver acessível e o usuário corresponder ao da marca.
+const PAGINAS_INSTAGRAM=Object.freeze({
+ fortemais:'103816278787949',
+ domo:'722269940964544',
+ minaslab:'144675838723585'
+});
 export const FONTES=['ga4','search','perfil','instagram','meta_ads','google_ads'];
 export const SCOPES={google_ads:['https://www.googleapis.com/auth/adwords'],google:['analytics.readonly','webmasters.readonly','business.manage'].map(s=>'https://www.googleapis.com/auth/'+s),meta:['pages_show_list','pages_read_engagement','instagram_basic','instagram_manage_insights','ads_read']};
 const ehGoogle=p=>p==='google'||p==='google_ads';
@@ -69,7 +77,11 @@ export function criarDireto({banco,env,fetcher=fetch,agora=()=>Date.now(),empres
    return json(u,{headers,...(body?{method:'POST',body:JSON.stringify(body)}:{})});
   };
  }
- async function descoberta(f,api){const p=f==='instagram'?await banco.ler('pagina_instagram'):null;return descobrirAtivos(f,api,{paginaInstagram:p?.id,empresa})}
+ async function descoberta(f,api){
+  if(f!=='instagram')return descobrirAtivos(f,api,{empresa});
+  const pagina=await banco.ler('pagina_instagram');
+  return descobrirAtivos(f,api,{paginaInstagram:pagina?.id??PAGINAS_INSTAGRAM[empresa],empresa});
+ }
  async function listar(f){const api=await cliente(f);return {ok:true,...await descoberta(f,api)}}
  async function vincular(f,id){const api=await cliente(f);const {ativos}=await descoberta(f,api);const a=ativos.find(a=>a.id===id);if(!a)erro('vinculo');await validarAtivo(f,a,api,empresa);if(f==='ga4'){const anterior=await banco.ler('ativo_'+f);if(anterior?.id===a.id&&anterior.medicaoContatos)a.medicaoContatos=anterior.medicaoContatos}await banco.gravar('ativo_'+f,a);return {ok:true,ativo:{id:a.id,nome:a.nome}}}
  async function coletar(f){

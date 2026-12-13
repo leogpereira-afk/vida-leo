@@ -98,6 +98,28 @@ test('Instagram: página selecionada permite descoberta direta sem ampliar permi
 });
 
 
+test('Instagram: lista vazia consulta só a página confirmada da própria marca e confere o usuário',async()=>{
+ const marcas=[
+  ['fortemais','103816278787949','fortemais'],
+  ['domo','722269940964544','domoconstrutora'],
+  ['minaslab','144675838723585','minaslab_']
+ ];
+ for(const [empresa,pagina,usuario] of marcas){
+  const caminhos=[];
+  const banco={ler:async k=>k==='token_meta'?{access_token:'PRIVADO',exp:tempo+999999}:null};
+  const fetcher=async u=>{
+   const path=new URL(u).pathname;
+   caminhos.push(path);
+   return Response.json(path.endsWith('/me/accounts')?{data:[]}:
+     {instagram_business_account:{id:'1234567',username:usuario}});
+  };
+  const direto=criarDireto({empresa,banco,fetcher,env:()=>'',agora:()=>tempo});
+  assert.deepEqual((await direto.listar('instagram')).ativos,[{id:'1234567',nome:'@'+usuario}]);
+  assert.equal(caminhos.length,2);
+  assert.ok(caminhos[1].endsWith('/'+pagina));
+ }
+});
+
 test('Google Ads: conta não habilitada não bloqueia as demais; erros globais continuam visíveis',async()=>{
  const montar=codigo=>setup(async(u,b)=>{
   if(u.includes('listAccessibleCustomers'))return new Response(JSON.stringify({resourceNames:['customers/0000000001','customers/0000000002']}));
