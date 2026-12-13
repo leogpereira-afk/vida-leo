@@ -24,7 +24,8 @@ function leituraSimples(el,d){
 }
 function montar(container,{api,empresa='fortemais',filtro={}}={}){
  const consulta=root.location?.search?new URLSearchParams(root.location.search):null;
- let marca=[consulta?.get('mkt'),filtro.marketingEmpresa,empresa].find(id=>Object.hasOwn(marcas,id))||'fortemais';
+ // O retorno legado da Fortemais não incluía a marca. Nunca inferir pelo último filtro.
+ let marca=[consulta?.get('mkt'),consulta?.has('fm')?'fortemais':null,filtro.marketingEmpresa,empresa].find(id=>Object.hasOwn(marcas,id))||'fortemais';
  let idLeitura=0,controle=null,contas=null,conteudo=null,ocupado=false,edicao=false;
  const completo=!!root.LeoMarketingConteudo;
  const painel=container.ownerDocument.createElement('section');painel.className='mkt-painel';
@@ -46,7 +47,7 @@ function montar(container,{api,empresa='fortemais',filtro={}}={}){
  }
  function permitido(){
   if(!edicao&&controle?.podeAtualizar?.()!==false)return true;
-  painel.querySelector('[data-aviso]').textContent='Salve ou cancele a edição antes de continuar.';return false;
+  painel.querySelector('[data-aviso]').textContent=controle?.emConexao?.()?'Aguarde a conferência do acesso antes de trocar de tela.':'Salve ou cancele a edição antes de continuar.';return false;
  }
  function conectar(){
   painel.querySelector('[data-atualizar]').onclick=()=>{if(permitido())carregar()};

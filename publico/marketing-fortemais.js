@@ -22,7 +22,25 @@ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const data=x=>/^\d{4}-\d{2}-\d{2}$/.test(x||'')?x.split('-').reverse().join('/'):'—';
 const hora=x=>x&&Number.isFinite(Date.parse(x))?new Date(x).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Ainda sem coleta';
 function valor(v,t,moeda){if(typeof v!=='number'||!Number.isFinite(v))return '—';if(t==='moeda'){if(!/^[A-Z]{3}$/.test(moeda||''))return v.toLocaleString('pt-BR',{maximumFractionDigits:2})+' (moeda não informada)';try{return v.toLocaleString('pt-BR',{style:'currency',currency:moeda})}catch{return v.toLocaleString('pt-BR')+' '+moeda}}if(t==='percentual')return v.toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:2});if(t==='segundos')return v.toLocaleString('pt-BR',{maximumFractionDigits:1})+' s';return v.toLocaleString('pt-BR',{maximumFractionDigits:t==='decimal'?2:0})}
-function estado(f){return f.atrasado&&['ok','parcial'].includes(f.estado)?'Dados antigos':STATUS[f.estado]||'Sem confirmação'}
+function estado(f){
+ const atual=f.coleta?.estado||f.estado;
+ return f.atrasado&&['ok','parcial'].includes(atual)?'Dados antigos':STATUS[atual]||'Sem confirmação';
+}
+function orientacao(f){
+ const c=f.coleta||{},s=c.estado||f.estado;
+ if(c.motivo==='admin_pagina')return 'Confira se o perfil é administrador da página da Impresilk.';
+ if(c.motivo==='acesso_padrao')return 'Confira o acesso Padrão da conta de serviço para ler os leads dos formulários.';
+ if(c.motivo==='aguardando_coleta')return 'Acesso alterado. Use Coletar agora em Administração para validar a conta.';
+ if(s==='sem_permissao'||c.motivo==='permissao')return 'Confira se o perfil tem permissão para consultar esta conta.';
+ if(s==='reconectar')return 'Renove a autorização em Administração.';
+ if(s==='vinculo_divergente')return 'Confira se a conta corresponde à empresa.';
+ if(s==='aguardando_provedor')return 'Aguarde a aprovação do provedor.';
+ if(s==='erro')return 'Tente uma nova coleta e confira o resultado.';
+ if(s==='parcial')return 'Confira os indicadores indisponíveis no painel da fonte.';
+ if(s==='pendente')return 'Sem coleta confirmada. Teste a leitura.';
+ if(f.atrasado)return 'Atualize a leitura para conferir o acesso.';
+ return '';
+}
 function periodo(f,id){return f.periodos.find(p=>p.id===id)||null}
 function resumo(d,selecoes,empresa='fortemais'){const nome=NOMES[empresa]||empresa;return 'Marketing · '+nome+'\n'+d.fontes.map(f=>{const p=periodo(f,selecoes[f.id]);return '\n'+f.nome+' — '+estado(f)+'\nColeta: '+hora(f.coletadoEm)+(p?'\nPeríodo: '+data(p.inicio)+' a '+data(p.fim)+'\n'+DEFS[f.id].metricas.filter(([k])=>p.metricas[k]!==null).map(([k,n,t])=>n+': '+valor(p.metricas[k],t,f.moeda)).join('; '):'\nSem indicadores confirmados.')}).join('\n')+'\n\nAnalise oportunidades para '+nome+'. Diferencie visitantes, contatos e vendas; não atribua causas sem evidência.'}
 const IMAGENS={facebook:'instagram',pixel:'anuncios',linkedin:'site',pinterest:'instagram',ga4:'site',search:'search',perfil:'perfil',instagram:'instagram',google_ads:'anuncios',meta_ads:'anuncios',anuncios:'anuncios',visao:'visao',admin:'admin'};
@@ -107,12 +125,19 @@ function montar(container,{detalhe,api,atualizar,empresa='fortemais',dados=()=>n
  if(!valido(d)){container.innerHTML='<p role="alert">O detalhamento desta empresa precisa ser atualizado no servidor.</p>';return}
  const ps=janelas(d.fontes),semana=semanaPreferida(ps);
  let janela=ps.find(p=>p.id===anterior?.periodo)||semana||ps.find(p=>p.completo)||ps[0];
- let aba=root.location&&new URLSearchParams(root.location.search).has('fm')?'admin':anterior?.aba||'visao';
- let editando=null,salvando=false,metasAbertas=false,aviso='',bloco;
- const livre=()=>!editando&&!salvando&&!metasAbertas&&!bloqueado()&&bloco?.podeAtualizar?.()!==false;
+ const busca=root.location?new URLSearchParams(root.location.search):null;
+ let aba=busca?.has('fm')||busca?.has('conexoes')?'admin':anterior?.aba||'visao';
+ function registrarAba(){
+  if(!root.history?.replaceState||!root.location?.pathname)return;
+  const q=new URLSearchParams(root.location.search);
+  if(aba==='admin')q.set('conexoes','1');else q.delete('conexoes');
+  root.history.replaceState(root.history.state,'',root.location.pathname+'?'+q+'#marketing');
+ }
+ let editando=null,salvando=false,metasAbertas=false,aviso='',bloco,direto;
+ const livre=()=>!direto?.ocupado()&&!editando&&!salvando&&!metasAbertas&&!bloqueado()&&bloco?.podeAtualizar?.()!==false;
  function liberar(){
   if(livre())return true;
-  container.querySelector('.fmkt-msg').textContent='Salve ou cancele a edição antes de continuar.';return false;
+  container.querySelector('.fmkt-msg').textContent=direto?.ocupado()?'Aguarde a conferência do acesso.':'Salve ou cancele a edição antes de continuar.';return false;
  }
  function seletor(){
   const opcoes=ps.map(p=>`<option value="${esc(p.id)}" ${p===janela?'selected':''}>${data(p.inicio)} a ${data(p.fim)}${p.completo?'':' · parcial'}</option>`).join('');
@@ -199,11 +224,11 @@ function montar(container,{detalhe,api,atualizar,empresa='fortemais',dados=()=>n
  }
  function tabelas(f,p){const def=DEFS[f.id];let html='';if(p?.serie.length){const k=def.metricas[0][0];const linhas=p.serie;const max=Math.max(1,...linhas.map(x=>x[k]||0));html+=`<details class="fmkt-serie" open><summary>Evolução diária · ${def.metricas[0][1]}</summary><div class="fmkt-mini-serie" role="img" aria-label="Valores diários, sem soma de pessoas">${linhas.map(x=>`<i style="height:${!presente(x[k])?0:(x[k]/max)*100}%" title="${data(x.dia)}: ${valor(x[k],def.metricas[0][2],f.moeda)}"></i>`).join('')}</div><div class="fmkt-table-wrap"><table><thead><tr><th>Dia</th><th>${def.metricas[0][1]}</th></tr></thead><tbody>${linhas.map(x=>`<tr><td>${data(x.dia)}</td><td>${valor(x[k],def.metricas[0][2],f.moeda)}</td></tr>`).join('')}</tbody></table></div></details>`}
  for(const [id,nome] of Object.entries(def.tabelas)){const rows=p?.tabelas[id]||[];const ks=rows.length?Object.keys(rows[0]).filter(k=>k!=='nome'):[];html+=`<details class="fmkt-table"><summary>${nome} <span class="mkt-chip">${rows.length?rows.length+' linhas':'Sem dados'}</span></summary>${rows.length?`<div class="fmkt-table-wrap"><table><thead><tr><th>${nome}</th>${ks.map(k=>`<th>${def.metricas.find(x=>x[0]===k)?.[1]||esc(k)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr><td>${esc(row.nome)}</td>${ks.map(k=>`<td>${valor(row[k],def.metricas.find(x=>x[0]===k)?.[2],f.moeda)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'<p class="mkt-vazio">Esta listagem ainda não foi recebida para o período.</p>'}</details>`}return html}
- function admin(){return `${pendencias()}<div data-cadastro></div><section class="mkt-fonte"><header><div><h2>Administração digital da ${nome}</h2><p class="mkt-nota">Contas, responsáveis e próximos passos. Cadastro não concede acesso nem comprova coleta.</p></div></header><div class="fmkt-admin-grid">${ids.map(id=>{const a=d.administracao.fontes[id],f=fonte(id);return `<article class="fmkt-admin"><h3>${DEFS[id].nome}</h3><span class="mkt-chip">${ADMIN[a.situacao]}</span><dl><dt>Responsável</dt><dd>${esc(a.responsavel||'A definir')}</dd><dt>Conta administradora</dt><dd>${esc(a.conta||'A identificar')}</dd><dt>Propriedade / perfil</dt><dd>${esc(a.ativo||'A validar')}</dd><dt>Coleta</dt><dd>${esc(f.coleta?.mensagem||(falha(f)?'Revisar coleta':estado(f)))} · ${hora(f.coletadoEm)}</dd></dl>${a.observacao?`<p>${esc(a.observacao)}</p>`:''}<div class="fmkt-acoes"><button type="button" data-editar="${id}">Organizar cadastro</button>${link(id,'Abrir serviço')}</div></article>`}).join('')}</div><p class="mkt-nota">Guarde apenas identificação e orientação. Senhas, tokens e chaves ficam nos serviços de conexão, nunca neste cadastro.</p></section>${editando?editor():''}`}
+ function admin(){return `${pendencias()}<div data-cadastro></div><details class="mkt-fonte mkt-catalogo" ${editando?"open":""}><summary>Cadastros e responsáveis · ${nome}</summary><header><div><p class="mkt-nota">Contas, responsáveis e próximos passos. Cadastro não concede acesso nem comprova coleta.</p></div></header><div class="fmkt-admin-grid">${ids.map(id=>{const a=d.administracao.fontes[id],f=fonte(id);return `<article class="fmkt-admin"><h3>${DEFS[id].nome}</h3><span class="mkt-chip">Cadastro · ${ADMIN[a.situacao]}</span><dl><dt>Responsável</dt><dd>${esc(a.responsavel||'A definir')}</dd><dt>Conta administradora</dt><dd>${esc(a.conta||'A identificar')}</dd><dt>Propriedade / perfil</dt><dd>${esc(a.ativo||'A validar')}</dd><dt>Últimos dados</dt><dd>${f.coletadoEm?hora(f.coletadoEm):"Sem coleta confirmada"}</dd></dl>${a.observacao?`<p>${esc(a.observacao)}</p>`:''}<div class="fmkt-acoes"><button type="button" data-editar="${id}">Organizar cadastro</button>${link(id,'Abrir serviço')}</div></article>`}).join('')}</div><p class="mkt-nota">Guarde apenas identificação e orientação. Senhas, tokens e chaves ficam nos serviços de conexão, nunca neste cadastro.</p></details>${editando?editor():''}`}
  function editor(){const a=d.administracao.fontes[editando];return `<section class="mkt-fonte fmkt-editor"><h2>Organizar ${DEFS[editando].nome}</h2><form data-admin-form><div class="fmkt-admin-grid">${[['responsavel','Responsável'],['conta','Conta administradora'],['ativo','Propriedade, perfil ou conta de anúncios'],['observacao','Pendência ou orientação']].map(([k,n])=>`<label>${n}<input name="${k}" value="${esc(a[k])}" maxlength="240" autocomplete="off"></label>`).join('')}<label>Situação do cadastro<select name="situacao">${Object.entries(ADMIN).map(([id,n])=>`<option value="${id}" ${a.situacao===id?'selected':''}>${n}</option>`).join('')}</select></label></div><div class="fmkt-acoes"><button type="submit" ${salvando?'disabled':''}>${salvando?'Salvando…':'Salvar cadastro'}</button><button type="button" data-cancelar ${salvando?'disabled':''}>Cancelar</button></div></form></section>`}
  function tabFonte(id,compacto=false){
   const f=fonte(id),def=DEFS[id],p=doPeriodo(f,janela),a=d.administracao.fontes[id];
-  const aviso=f.coleta?.mensagem||(['reconectar','sem_permissao'].includes(f.estado)?'Reconectar na Administração':null);
+  const aviso=orientacao(f)||f.coleta?.mensagem;
   const situacao=aviso||(falha(f)?'Revisar coleta':p?estado(f):f.periodos.length?'Sem dados no período':estado(f));
   const principal=`<header><div class="fmkt-identidade">${imagem(id)}<div><h2>${def.nome}</h2>${compacto?'':`<p class="mkt-nota">${def.texto}</p>`}</div></div><span class="mkt-chip ${p&&f.estado==='ok'&&!f.atrasado&&!falha(f)?'bom':'pendente'}">${esc(situacao)}</span></header>`;
   const detalhes=()=>`<p class="mkt-origem">${esc(f.identidade||'Vínculo da '+nome+' a validar')} · ${hora(f.coletadoEm)}</p>
@@ -217,18 +242,32 @@ function montar(container,{detalhe,api,atualizar,empresa='fortemais',dados=()=>n
  }
  function pendencias(){
   if(empresa!=='impresilk')return '<div data-direto></div>';
-  const passos=[
-   ['Meta','Renovar META_TOKEN no serviço da Impresilk.', ['instagram','facebook','meta_ads','pixel']],
-   ['LinkedIn','Liberar acesso de administrador da Página.', ['linkedin']],
-   ['Google Ads','Conceder acesso Padrão à conta de serviço para leads de formulário.', ['google_ads']]
+  const base='https://leogpereira-afk.github.io/painel-impresilk/configuracoes?secao=marketing';
+  const grupos=[
+   ['Meta','meta',['instagram','facebook','meta_ads','pixel']],
+   ['LinkedIn','linkedin',['linkedin']],
+   ['Google Ads','google_ads',['google_ads']],
+   ['Google','google',['ga4','search','perfil']],
+   ['Pinterest','pinterest',['pinterest']]
   ];
-  return `<section class="mkt-fonte mkt-acessos"><h2>Acessos do dono · Impresilk</h2>
-   <p>Confira os acessos no painel da Impresilk. Nunca cole credenciais aqui.</p>
-   <ul>${passos.map(([n,passo,origens])=>{
-    const verificar=origens.some(id=>fonte(id).estado!=='ok'||fonte(id).atrasado);
-    return `<li><strong>${n}</strong><span>${passo}</span><small>${verificar?'Verificar acesso':'Leitura disponível · conferir permissão específica'}</small></li>`;
-   }).join('')}</ul>
-   <a class="fmkt-link" href="https://leogpereira-afk.github.io/painel-impresilk/configuracoes?secao=marketing" target="_blank" rel="noopener noreferrer">Coletar agora no painel da Impresilk ↗</a></section>`;
+  const confirmado=f=>(f.coleta?.estado||f.estado)==='ok'&&!f.atrasado&&!!f.coletadoEm;
+  const linha=id=>{
+   const f=fonte(id),s=f.coleta?.estado||f.estado;
+   const dia=f.coleta?.tentativaEm||f.coletadoEm;
+   const tom=confirmado(f)?'ok':['erro','reconectar','sem_permissao','vinculo_divergente'].includes(s)?'erro':'pendente';
+   return `<div class="mkt-canal" data-fonte-imp="${id}">
+    <div><h4>${id==='pixel'?'Rastreamento Meta':DEFS[id].nome}</h4><span>${esc(f.identidade||'Conta ainda sem confirmação')}</span></div>
+    <div><b class="mkt-situacao" data-tom="${tom}">${estado(f)}</b>${dia?`<small>${tom==='erro'?'Tentativa':'Coleta'} · ${hora(dia)}</small>`:''}</div>
+    ${orientacao(f)?`<small>${s==='pendente'?'Confira o acesso no painel.':orientacao(f)}</small>`:''}</div>`;
+  };
+  const grupo=([n,slug,origens],tag)=>`<${tag} class="mkt-provedor">
+   <div class="mkt-provedor-topo"><h3>${n}</h3><a class="fmkt-link" href="${base}&amp;fonte=${slug}" target="_blank" rel="noopener noreferrer">Conferir no painel ↗</a></div>
+   ${origens.map(linha).join('')}</${tag}>`;
+  return `<section class="mkt-fonte fmkt-direto mkt-acessos">
+   <div class="mkt-direto-topo"><h2>Conexões · Impresilk</h2><b class="mkt-situacao" data-tom="${ids.every(k=>confirmado(fonte(k)))?'ok':'pendente'}">${ids.filter(k=>confirmado(fonte(k))).length} de ${ids.length} leituras confirmadas</b></div>
+   <p class="mkt-nota">Teste cada serviço no painel da Impresilk. Depois, use Reler dados aqui. Horários de Brasília.</p>
+   <ul>${grupos.slice(0,3).map(g=>grupo(g,'li')).join('')}</ul>
+   ${grupos.slice(3).map(g=>grupo(g,'article')).join('')}</section>`;
  }
  function visao(){
   const ordem=['ga4','perfil','instagram','search','google_ads','meta_ads',...(empresa==='impresilk'?EXTRAS:[])];
@@ -242,7 +281,7 @@ function montar(container,{detalhe,api,atualizar,empresa='fortemais',dados=()=>n
  }
  function desenhar(){
   const scroll=container.querySelector('.fmkt-tabs')?.scrollLeft||0;
-  bloco=null;
+  bloco=direto=null;
   container.innerHTML=`<div class="mkt-barra"><div class="mkt-navegacao">
    <button type="button" data-rolar="-1" aria-label="Abas anteriores" hidden>‹</button>
    <nav class="fmkt-tabs" aria-label="Marketing da ${nome}">${tabs.map(([id,n])=>`<button type="button" data-aba="${id}" aria-pressed="${aba===id}"><span>${n}</span></button>`).join('')}</nav>
@@ -274,7 +313,7 @@ function montar(container,{detalhe,api,atualizar,empresa='fortemais',dados=()=>n
    observador.observe(nav);
   }
   if(aba==='admin'){
-   if(empresa!=='impresilk'&&root.LeoMarketingDireto)root.LeoMarketingDireto.montar(container.querySelector('[data-direto]'),{api,atualizar,empresa});
+   if(empresa!=='impresilk'&&root.LeoMarketingDireto)direto=root.LeoMarketingDireto.montar(container.querySelector('[data-direto]'),{api,empresa,bloqueado:()=>!!editando||salvando||bloqueado()});
    cadastro?.(container.querySelector('[data-cadastro]'));
   }
   if(aba==='conteudo'){
@@ -285,7 +324,7 @@ function montar(container,{detalhe,api,atualizar,empresa='fortemais',dados=()=>n
     semana:dadosSemana(d,empresa,duracao(janela)===7?janela:semana)});
   }
   configurarMetas();
-  container.querySelectorAll('[data-aba]').forEach(b=>b.onclick=()=>{if(!liberar())return;aba=b.dataset.aba;aviso='';desenhar();container.querySelector('.fmkt-tabs [aria-pressed=true]')?.focus({preventScroll:true})});
+  container.querySelectorAll('[data-aba]').forEach(b=>b.onclick=()=>{if(!liberar())return;aba=b.dataset.aba;registrarAba();aviso='';desenhar();container.querySelector('.fmkt-tabs [aria-pressed=true]')?.focus({preventScroll:true})});
   const seletorPeriodo=container.querySelector('[data-periodo]');
   if(seletorPeriodo)seletorPeriodo.onchange=()=>{
    if(!liberar()){seletorPeriodo.value=janela?.id||'';return}
@@ -296,7 +335,7 @@ function montar(container,{detalhe,api,atualizar,empresa='fortemais',dados=()=>n
  const form=container.querySelector('[data-admin-form]');if(form)form.onsubmit=async e=>{e.preventDefault();if(salvando)return;const draft={fontes:{...d.administracao.fontes}};draft.fontes[editando]=Object.fromEntries(['responsavel','conta','ativo','observacao','situacao'].map(k=>[k,form.querySelector('[name="'+k+'"]').value]));salvando=true;form.querySelectorAll('button').forEach(b=>b.disabled=true);try{const r=await api('POST',{acao:'marketingAdministracao',empresa,administracao:draft});if(r?.ok!==true||!r.administracao?.fontes)throw Error();d.administracao=r.administracao;editando=null;aviso='Cadastro salvo. A situação da coleta continua sendo confirmada pelo servidor.';desenhar()}catch{aviso='Não foi possível salvar. Seus campos foram mantidos; tente novamente.';container.querySelector('.fmkt-msg').textContent=aviso}finally{salvando=false;form.querySelectorAll('button').forEach(b=>b.disabled=false)}};
  const r=container.querySelector('[data-fm-resumo]');if(r)r.onclick=()=>{const target=container.querySelector('[data-fm-resumo-area]');target.innerHTML='<label>Resumo para copiar<textarea readonly rows="10"></textarea></label><p class="mkt-nota">Nenhuma mensagem foi enviada.</p>';target.querySelector('textarea').value=resumo(d,Object.fromEntries(d.fontes.map(f=>[f.id,doPeriodo(f,janela)?.id])),empresa);target.querySelector('textarea').focus()};
  }
- desenhar();return {podeAtualizar:livre,estado:()=>({aba,periodo:janela?.id})};
+ desenhar();return {podeAtualizar:livre,emConexao:()=>!!direto?.ocupado(),estado:()=>({aba,periodo:janela?.id})};
 }
 root.LeoFortemaisMarketing={montar,valor,resumo,compararPeriodo,calcular,janelas,semaforo,dadosSemana};
 })(globalThis);
