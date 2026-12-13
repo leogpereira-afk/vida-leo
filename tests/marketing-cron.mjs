@@ -28,6 +28,7 @@ function contexto(){
    if(!atual||!Object.keys(filtros).every(k=>filtros[k]===atual[k]))return {data:null};
    if(op==='delete')registros.delete(chave);
    if(op==='update')registros.set(chave,{...atual,...linha});
+   if(!campos)return {data:null,error:null};
    return {data:structuredClone(campos==='*'?atual:Object.fromEntries(campos.split(',').map(k=>[k,atual[k]])))};
   };
   return {select(c){campos=c;return this},eq(k,v){filtros[k]=v;return this},
@@ -195,4 +196,89 @@ test('Administração lê o estado da marca uma vez, sem apresentar uma autoriza
  const semCliente=criarDireto({banco,empresa:'minaslab',env:()=>undefined,agora:()=>dia});
  assert.equal((await semCliente.status()).provedores.google_ads.configurado,false);
  assert.equal(provedores.google.configurado,true);
+});
+
+test('A confirmação invalida só a leitura do provedor afetado e um cron anterior não a restabelece',async()=>{
+ const {sb,registros}=contexto(),banco=bancoMarketingPrivado(sb,'domo',env);
+ const chave='leo_marketing_domo_cron',em=new Date(dia).toISOString();
+ await banco.gravar('ultima_instagram',{codigo:'ok',em});
+ await banco.gravar('ultima_google_ads',{codigo:'parcial',em});
+ await banco.gravar('ultima_ga4',{codigo:'renovar',em});
+ const antes=structuredClone(registros.get(chave));
+ const direto=criarDireto({banco,empresa:'domo',env:()=> 'teste',agora:()=>dia+60000,fetcher:async()=>Response.json({access_token:'INTERNO',refresh_token:'INTERNO',expires_in:3600})});
+ const prova='b'.repeat(64);
+ const inicio=new URL((await direto.inicio('google',prova,'dono')).url);
+ const state=inicio.searchParams.get('state');
+ await direto.callback(new URL('https://example.invalid/?state='+state+'&code=x'));
+ assert.deepEqual(await direto.confirmar(state.slice(3),prova,'dono'),{ok:true,provedor:'google'});
+ await banco.gravar('ultima_ga4',{codigo:'renovar',em:new Date(dia+30000).toISOString()});
+ const atual=registros.get(chave);
+ assert.ok([...registros.values()].some(r=>r.valor?.antes?.chave===chave&&r.valor.antes.atualizado_em===antes.atualizado_em));
+ const fontes=detalharFortemais([atual],dia+60000,'domo').fontes;
+ for(const id of ['ga4','search','perfil']){
+  assert.deepEqual(fontes.find(f=>f.id===id).coleta,{estado:'pendente',tentativaEm:null,motivo:'aguardando_coleta'});
+  assert.equal((await direto.status()).fontes[id].tentativaEm,null);
+ }
+ for(const id of ['instagram','google_ads'])assert.deepEqual(atual.valor.fontes[id],antes.valor.fontes[id]);
+ assert.doesNotMatch(JSON.stringify(atual),/INTERNO/);
+});
+
+test('Na troca de conta, só a nova coleta pode substituir o vínculo na projeção',async()=>{
+ const {sb,registros}=contexto(),banco=bancoMarketingPrivado(sb,'domo',env);
+ await banco.gravar('token_meta',{access_token:'INTERNO',exp:dia+3600000});
+ await banco.gravar('ativo_meta_ads',{id:'act_100',nome:'Conta velha'});
+ const url='leo_marketing_domo_direto_meta_ads',cron='leo_marketing_domo_cron';
+ const antigo={chave:url,valor:{empresa:'domo',identidade:{conta:'100',vinculo_confirmado:true},estado:'ok',coletadoEm:new Date(dia-1000).toISOString()}};
+ const conta={id:'act_200',name:'Conta nova'};
+ const direto=criarDireto({banco,empresa:'domo',env,agora:()=>dia,fetcher:async u=>Response.json(u.includes('adaccounts')?{data:[conta]}:conta)});
+ const ler=(cache=antigo)=>detalharFortemais([cache,registros.get(cron)].filter(Boolean),dia+3000,'domo').fontes.find(f=>f.id==='meta_ads');
+ assert.equal(ler().identidade,'Conta 100');
+ await direto.vincular('meta_ads',conta.id);
+ assert.equal(ler().identidade,'');
+ assert.doesNotMatch(JSON.stringify(registros.get(cron)),/act_200|Conta nova/);
+ await banco.gravar('ultima_meta_ads',{codigo:'permissao',em:new Date(dia+1000).toISOString()});
+ assert.equal(ler().identidade,'');
+ assert.equal(ler().coleta.estado,'sem_permissao');
+ const em=new Date(dia+2000).toISOString();
+ const novo={chave:url,valor:{...antigo.valor,coletadoEm:em,identidade:{conta:'200',vinculo_confirmado:true}}};
+ await banco.gravar('ultima_meta_ads',{codigo:'ok',em});
+ assert.equal(ler(novo).identidade,'Conta 200');
+});
+
+test('A confirmação de outra aba não troca uma autorização que acabou de ser renovada',async()=>{
+ const {sb}=contexto(),banco=bancoMarketingPrivado(sb,'domo',env);
+ let agora=dia;
+ const direto=criarDireto({banco,empresa:'domo',env:()=> 'teste',agora:()=>agora,fetcher:async()=>Response.json({access_token:'INTERNO',refresh_token:'INTERNO',expires_in:3600})});
+ async function abrir(prova){
+  const inicio=new URL((await direto.inicio('google_ads',prova,'dono')).url);
+  const state=inicio.searchParams.get('state');
+  await direto.callback(new URL('https://example.invalid/?state='+state+'&code=x'));
+  return ()=>direto.confirmar(state.slice(3),prova,'dono');
+ }
+ const primeira=await abrir('c'.repeat(64));
+ agora+=1000;
+ const segunda=await abrir('d'.repeat(64));
+ agora+=1000;
+ await segunda();
+ const vigente=(await direto.status()).provedores.google_ads.conectadoEm;
+ agora+=1000;
+ await assert.rejects(primeira(),/substituida/);
+ assert.equal((await direto.status()).provedores.google_ads.conectadoEm,vigente);
+ const seguinte=await abrir('e'.repeat(64));
+ agora+=1000;
+ await seguinte();
+ assert.equal((await direto.status()).provedores.google_ads.conectadoEm,new Date(agora).toISOString());
+});
+
+test('Uma falha isolada no resumo não desfaz um vínculo confirmado nem exige repetir a autorização',async()=>{
+ const {sb}=contexto(),banco=bancoMarketingPrivado(sb,'domo',env);
+ await banco.gravar('token_google',{access_token:'INTERNO',exp:dia+3600000});
+ await banco.gravar('ultima_search',{codigo:'renovar',em:new Date(dia-5000).toISOString()});
+ banco.aguardarColeta=async()=>{throw Error('PRIVADO')};
+ const id='sc-domain:domoconstrutora.com.br';
+ const direto=criarDireto({banco,empresa:'domo',env,agora:()=>dia,fetcher:async()=>Response.json({siteEntry:[{siteUrl:id}]})});
+ assert.deepEqual(await direto.vincular('search',id),{ok:true,ativo:{id,nome:id},aviso:'status_pendente'});
+ const atual=(await direto.status()).fontes.search;
+ assert.equal(atual.ativo.id,id);
+ assert.equal(atual.resultado,null);
 });

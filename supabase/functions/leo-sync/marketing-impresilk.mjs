@@ -8,7 +8,42 @@ const ratio=(a,b)=>num(a)!==null&&num(b)>0?a/b:null;
 const add=(s,n)=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')&&Number.isFinite(Date.parse(s+'T12:00:00Z'))?new Date(Date.parse(s+'T12:00:00Z')+n*86400000).toISOString().slice(0,10):null;
 const host=s=>{try{return new URL(s?.replace(/^sc-domain:/,'https://')).hostname.replace(/^www\./,'').toLowerCase()}catch{return ''}};
 const map=(r,aliases={})=>({...r,...Object.fromEntries(Object.entries(aliases).map(([to,from])=>[to,r?.[from]]))});
-const status=s=>({ok:'ok',parcial:'parcial',falta_configurar:'pendente',falta_conectar:'pendente',aguardando_aprovacao:'aguardando_provedor',reconectar:'reconectar',sem_permissao:'sem_permissao'}[s]||'erro');
+const ESTADOS={ok:'ok',parcial:'parcial',falta_configurar:'pendente',falta_conectar:'pendente',aguardando_aprovacao:'aguardando_provedor',reconectar:'reconectar',sem_permissao:'sem_permissao'};
+const status=s=>Object.hasOwn(ESTADOS,s)?ESTADOS[s]:'erro';
+const PARTES={
+ ga4:['google','ga4'],search:['google','search_console'],perfil:['google','perfil'],
+ facebook:['meta','pagina'],instagram:['meta','instagram'],meta_ads:['meta','anuncios'],pixel:['meta','pixel'],
+ google_ads:['google_ads','resumo'],linkedin:['linkedin','conteudo'],pinterest:['pinterest','conta']
+};
+const permissoes=['sem_permissao','sem_tarefa_insights','sem_tarefa_conteudo','pagina_nao_atribuida','pixel_nao_atribuido','estatisticas_negadas'];
+function situacao(f,cache,parte,agora){
+ const p=cache?.partes?.[parte];
+ // Uma falha geral pode manter o perfil e a última parte boa no cache.
+ // Uma falha em outro canal do mesmo provedor não invalida uma parte boa.
+ const geral=cache?.estado?status(cache.estado):null;
+ const individual=['google_ads','linkedin','pinterest'].includes(f.id);
+ const falhou=geral&&!['ok','parcial'].includes(geral);
+ const data=(falhou||individual?cache?.coletado_em:null)||p?.tentado_em||p?.coletado_em||cache?.coletado_em;
+ const ms=typeof data==='string'?Date.parse(data):NaN;
+ const tentativaEm=Number.isFinite(ms)&&ms<=agora+300000?new Date(ms).toISOString():null;
+ let estado=falhou?geral:p?.estado?status(p.estado):geral||'pendente';
+ if(individual&&geral==='parcial'&&estado==='ok')estado='parcial';
+ if(['ok','parcial'].includes(estado)&&!f.coletadoEm)estado=f.estado==='pendente'?'pendente':'erro';
+ // Nenhum texto, erro ou identificação não validada do conector sai nesta resposta.
+ const avisos=arr(cache?.avisos).filter(a=>typeof a==='string');
+ let motivo=null;
+ if(f.estado==='vinculo_divergente'){estado='vinculo_divergente';motivo='vinculo'}
+ else if(f.id==='linkedin'&&estado==='reconectar'&&avisos.some(a=>/não é administradora de nenhuma Página|sem a permissão de administrador da Página/i.test(a))){
+  estado='sem_permissao';motivo='admin_pagina';
+ }else if(f.id==='google_ads'&&geral==='parcial'&&cache.partes?.leads?.codigo==='sem_permissao'){
+  motivo='acesso_padrao';
+ }else if(estado==='sem_permissao'||(!falhou&&estado!=='ok'&&permissoes.includes(p?.codigo))){
+  if(estado!=='parcial')estado='sem_permissao';
+  motivo='permissao';
+ }else if(estado==='reconectar')motivo='renovar';
+ else if(['aguardando_provedor','erro','parcial'].includes(estado))motivo=estado;
+ return {estado,tentativaEm,motivo};
+}
 function semanas(rows,transform,ready=r=>r.fechada===true,dias=[]){return arr(rows).map(r=>({inicio:r.semana,fim:r.fim||add(r.semana,6),completo:ready(r),metricas:ready(r)?transform(r):{},serie:arr(dias).filter(d=>(d.data||d.dia)>=r.semana&&(d.data||d.dia)<=(r.fim||add(r.semana,6))).map(d=>({dia:d.data||d.dia,...transform(d)}))}));}
 function criar(cache,parte,identidade,periodos,extras={}){
  const p=cache?.partes?.[parte];
@@ -56,9 +91,12 @@ export function detalharImpresilk(linhas,agora=Date.now()){
  const marca=marcaMarketing('impresilk');
  return {versao:1,fontes:Object.keys(CATALOGO).map(id=>{
   const f=projetarFonte(id,raw[id],agora,marca);
+  const [provedor,parte]=PARTES[id];
+  const coleta=situacao(f,c.get('mkt_fonte_'+provedor),parte,agora);
+  if(!f.coletadoEm)f.estado=coleta.estado;
   if(id==='pixel'&&pixels.length>1)f.avisos.push('Exibe somente o pixel identificado por eventos no domínio impresilk.com.br. Outros pixels não foram somados.');
   if(id==='ga4')f.avisos.push('Listagens da janela completa têm período próprio; visitantes semanais não são somados.');
   if(['linkedin','pinterest'].includes(id)&&!['ok','parcial'].includes(f.estado))f.avisos.push('Confira em Administração a situação da autorização e as pendências desta fonte.');
-  return f;
+  return {...f,coleta};
  }),administracao:limparAdmin(c.get('leo_marketing_impresilk_admin'),'impresilk')};
 }

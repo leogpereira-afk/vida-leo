@@ -75,13 +75,19 @@ export function detalharFortemais(linhas,agora=Date.now(),empresa='fortemais'){
  const map=new Map(arr(linhas).map(r=>[r.chave,r.valor]));const dados=map.get(chave);
  const cron=map.get(chave+'_cron');
  const fontes=CANAIS_DIRETOS.map(id=>{
-  const f=projetarFonte(id,map.get(chave+'_direto_'+id)||(dados?.empresa===marca.id?dados.fontes?.[id]:null),agora,marca);
   const ultima=cron?.empresa===empresa?cron.fontes?.[id]:null;
+  const bruto=map.get(chave+'_direto_'+id)||(dados?.empresa===marca.id?dados.fontes?.[id]:null);
+  const f=projetarFonte(id,ultima?.trocaAtivo===true?null:bruto,agora,marca);
+  if(ultima?.codigo==='aguardando_coleta'&&ultima.estado==='pendente'){
+   return {...f,coleta:{estado:'pendente',tentativaEm:null,motivo:'aguardando_coleta'}};
+  }
   const tentativaEm=instante(ultima?.tentativaEm);
   if(!tentativaEm||Date.parse(tentativaEm)>agora+300000||(f.coletadoEm&&tentativaEm<f.coletadoEm))return f;
   if(!['reconectar','sem_permissao','ok','parcial','erro','pendente'].includes(ultima.estado))return f;
   // Não substituir a data da última evidência pela da tentativa, nem repassar mensagens dos provedores.
-  return {...f,coleta:{estado:ultima.estado,tentativaEm,...(['reconectar','sem_permissao'].includes(ultima.estado)?{mensagem:'Reconectar na Administração'}:{})}};
+  // Caches antigos marcavam toda recusa de permissão como sessão vencida.
+  const estado=ultima.codigo==='permissao'?'sem_permissao':ultima.estado;
+  return {...f,coleta:{estado,tentativaEm,...(estado==='reconectar'?{mensagem:'Reconectar na Administração'}:{})}};
  });
  return {versao:1,fontes,administracao:limparAdmin(map.get(chave+'_admin'),empresa)};
 }

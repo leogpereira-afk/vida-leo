@@ -50,7 +50,8 @@ export async function ambienteMarketing(sb,env,req=null,marca=null){
 }
 
 export function statusMarketing(codigo,em){
- const estado=['sem_autorizacao','renovar','sem_refresh','permissao','escopo'].includes(codigo)?'reconectar':
+ const estado=codigo==='permissao'?'sem_permissao':
+   ['sem_autorizacao','renovar','sem_refresh','escopo'].includes(codigo)?'reconectar':
    ['ok','parcial'].includes(codigo)?codigo:codigo==='ativo'?'pendente':'erro';
  return {estado,tentativaEm:em,codigo:Object.hasOwn(MENSAGENS,codigo)||['ok','parcial'].includes(codigo)?codigo:'coleta',
    ...(estado==='reconectar'?{mensagem:'Reconectar na Administração'}:{})};
@@ -65,8 +66,13 @@ async function registrar(sb,empresa,atualizacoes){
   for(const id of FONTES){
    const atual=atualizacoes[id],anterior=existentes?.[id];
    // Um job lento não pode anular uma reconexão ou coleta manual posterior.
-   if(anterior?.tentativaEm&&(!atual||anterior.tentativaEm>atual.tentativaEm))fontes[id]=anterior;
-   else if(atual)fontes[id]=atual;
+   const referencia=anterior?.tentativaEm||anterior?.marcoEm;
+   if(anterior&&(!atual||referencia>(atual.tentativaEm||atual.marcoEm)))fontes[id]=anterior;
+   else if(atual){
+    // Se a conta mudou, nenhuma falha subsequente pode trazer de volta
+    // números da outra conta. A primeira leitura válida libera a projeção.
+    fontes[id]=anterior?.trocaAtivo&&!['ok','parcial'].includes(atual.estado)?{...atual,trocaAtivo:true}:atual;
+   }
   }
   try{return await gravarCacheMarketing(sb,chave,{empresa,fontes},antes)}
   catch(e){if(e.status!==409||n===2)falha('banco')}
@@ -111,7 +117,21 @@ export function bancoMarketingPrivado(sb,empresa,env,acumulador=null){
    const linha=await obter(k);
    return linha?proteger(env,linha.chave,linha.valor,true):null;
   },
-  async gravar(k,v){
+  async revisaoAutorizacao(p){
+   if(acumulador||!['google','google_ads','meta'].includes(p))falha('invalido');
+   const {data,error}=await sb.from(VINCULOS).select('revisao').eq('chave',chave('token_'+p)).maybeSingle();
+   if(error||data===undefined||(data&&!data.revisao))falha('banco');
+   return data?.revisao??null;
+  },
+  async aguardarColeta(ids,marcoEm,trocaAtivo){
+   if(acumulador||!ids.every(id=>FONTES.includes(id)))falha('invalido');
+   // Este marco não é uma tentativa de coleta. Não apagar outras fontes
+   // e não persistir no cache o nome ou o ID da conta selecionada.
+   const pendente={estado:'pendente',codigo:'aguardando_coleta',marcoEm,...(trocaAtivo?{trocaAtivo:true}:{})};
+   await registrar(sb,empresa,Object.fromEntries(ids.map(id=>[id,pendente])));
+   consultaStatus=null;
+  },
+  async gravar(k,v,revisaoAnterior){
    if(k.startsWith('ultima_')){
     const id=k.slice(7);
     if(!FONTES.includes(id))falha('invalido');
@@ -122,7 +142,11 @@ export function bancoMarketingPrivado(sb,empresa,env,acumulador=null){
    }
    // O cron pode ler uma autorização, mas não alterar vínculos ou segredos.
    if(acumulador)falha('invalido');
-   const antes=await obter(k),revisao=crypto.randomUUID(),valor=await proteger(env,chave(k),v);
+   const antes=await obter(k);
+   // Se outra aba concluiu antes, este consentimento não pode substituí-la.
+   // A atualização condicionada à revisão protege também o intervalo até a escrita.
+   if(k.startsWith('token_')&&revisaoAnterior!==undefined&&revisaoAnterior!==(antes?.revisao??null))falha('substituida');
+   const revisao=crypto.randomUUID(),valor=await proteger(env,chave(k),v);
    // A trigger fotografa o registro completo antes da alteração na mesma transação.
    const {error}=antes?await sb.from(VINCULOS).update({valor,revisao}).eq('chave',chave(k)).eq('revisao',antes.revisao):
      await sb.from(VINCULOS).insert({chave:chave(k),valor,revisao});

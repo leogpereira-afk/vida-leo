@@ -8,7 +8,23 @@ const falha=c=>{throw new FalhaDireta(c)};
 const num=x=>x!==null&&x!==undefined&&x!==''&&Number.isFinite(Number(x))?Number(x):null;
 const url=(base,p)=>{const u=new URL(base);for(const [k,v]of Object.entries(p))if(v!==undefined)u.searchParams.set(k,v);return u.href};
 async function paginas(api,base,key,params={}){let token,rows=[];for(let i=0;i<10;i++){const r=await api(url(base,{...params,...(base.startsWith(GRAPH)?{after:token}:{pageToken:token})}));rows.push(...(r[key]||[]));token=r.nextPageToken||(r.paging?.next?r.paging?.cursors?.after:null);if(!token)return rows}falha('coleta')}
-export async function descobrirAtivos(f,api,{paginaInstagram,empresa='fortemais'}={}){const marca=marcaMarketing(empresa);if(f==='google_ads')return descobrirAds(api);let ativos=[];
+// O título não comprova titularidade. Serve apenas para excluir contas
+// explicitamente identificadas como de outra marca. Uma conta com nome
+// genérico continua a exigir a escolha deliberada do dono.
+const marcasAnuncio={
+ fortemais:/\bforte *mais\b/,domo:/\bdomo(?: *construtora)?\b/,
+ minaslab:/\bminas *lab\b/,impresilk:/\bimpre(?:s *| *)silk\b/
+};
+function anuncioElegivel(nome,empresa){
+ const titulo=String(nome??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ');
+ const marcas=Object.keys(marcasAnuncio).filter(id=>marcasAnuncio[id].test(titulo));
+ return !marcas.length||marcas.includes(empresa);
+}
+export async function descobrirAtivos(f,api,{paginaInstagram,empresa='fortemais'}={}){const marca=marcaMarketing(empresa);if(f==='google_ads'){
+  const lista=await descobrirAds(api);
+  return {...lista,ativos:lista.ativos.filter(a=>anuncioElegivel(a.nome,empresa))};
+ }
+ let ativos=[];
  if(f==='ga4'){const contas=await paginas(api,'https://analyticsadmin.googleapis.com/v1beta/accountSummaries','accountSummaries',{pageSize:'200'});ativos=contas.flatMap(c=>(c.propertySummaries||[]).map(p=>({id:p.property,nome:p.displayName||p.property})));}
  if(f==='search'){const r=await api('https://www.googleapis.com/webmasters/v3/sites');ativos=(r.siteEntry||[]).filter(p=>host(p.siteUrl)===marca.host||p.siteUrl==='sc-domain:'+marca.host).map(p=>({id:p.siteUrl,nome:p.siteUrl}));}
  if(f==='perfil'){const contas=await paginas(api,'https://mybusinessaccountmanagement.googleapis.com/v1/accounts','accounts',{pageSize:'20'});for(const c of contas){if(!/^accounts\/\d+$/.test(c.name))continue;const ls=await paginas(api,'https://mybusinessbusinessinformation.googleapis.com/v1/'+c.name+'/locations','locations',{pageSize:'100',readMask:'name,title,websiteUri'});ativos.push(...ls.filter(p=>host(p.websiteUri)===marca.host).map(p=>({id:p.name,nome:p.title||p.name,site:p.websiteUri})));}}
@@ -27,7 +43,7 @@ export async function descobrirAtivos(f,api,{paginaInstagram,empresa='fortemais'
    console.warn('marketing_instagram_descoberta',JSON.stringify({paginas:ps.length,comInstagram:ps.filter(p=>p.instagram_business_account?.id).length,correspondencias:ativos.length,permissoes}));
   }
  }
- if(f==='meta_ads'){const as=await paginas(api,GRAPH+'/me/adaccounts','data',{fields:'id,name',limit:'100'});ativos=as.map(a=>({id:a.id,nome:a.name||a.id}));}
+ if(f==='meta_ads'){const as=await paginas(api,GRAPH+'/me/adaccounts','data',{fields:'id,name',limit:'100'});ativos=as.filter(a=>anuncioElegivel(a.name,empresa)).map(a=>({id:a.id,nome:a.name||a.id}));}
  return {ativos:ativos.slice(0,200).map(a=>({...a,nome:String(a.nome).slice(0,160)})),limitado:ativos.length>200};
 }
 export async function validarAtivo(f,a,api,empresa='fortemais'){const marca=marcaMarketing(empresa);if(!a?.id)falha('ativo');
@@ -35,8 +51,8 @@ export async function validarAtivo(f,a,api,empresa='fortemais'){const marca=marc
  else if(f==='search'){if(host(a.id)!==marca.host&&a.id!=='sc-domain:'+marca.host)falha('vinculo');}
  else if(f==='perfil'){if(!/^locations\/\d+$/.test(a.id))falha('vinculo');const l=await api(url('https://mybusinessbusinessinformation.googleapis.com/v1/'+a.id,{readMask:'name,title,websiteUri'}));if(host(l.websiteUri)!==marca.host)falha('vinculo');}
  else if(f==='instagram'){if(!/^\d+$/.test(a.id))falha('vinculo');const u=await api(url(GRAPH+'/'+a.id,{fields:'username'}));if(u.username?.toLowerCase()!==marca.instagram)falha('vinculo');}
- else if(f==='google_ads'){const c=await contaAds(api,a.id);if(c.manager)falha('vinculo');}
- else if(f==='meta_ads'){if(!/^act_\d+$/.test(a.id))falha('vinculo');await api(url(GRAPH+'/'+a.id,{fields:'id,name'}));}
+ else if(f==='google_ads'){const c=await contaAds(api,a.id);if(c.manager||!anuncioElegivel(c.descriptiveName,empresa))falha('vinculo');}
+ else if(f==='meta_ads'){if(!/^act_\d+$/.test(a.id))falha('vinculo');const c=await api(url(GRAPH+'/'+a.id,{fields:'id,name'}));if(c.id!==a.id||!anuncioElegivel(c.name,empresa))falha('vinculo');}
  else falha('invalido');
 }
 export function janela(agora,dias=28){if(![7,28].includes(dias))falha('invalido');const hoje=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(agora));const d=new Date(hoje+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-3);const fim=d.toISOString().slice(0,10);d.setUTCDate(d.getUTCDate()-(dias-1));return {inicio:d.toISOString().slice(0,10),fim}}
