@@ -171,13 +171,13 @@ test('Coleta manual posterior atualiza o estado sem deixar um cron antigo anulá
  assert.deepEqual(statusMarketing('conteúdo desconhecido',anterior.atualizado_em),{estado:'erro',codigo:'coleta',tentativaEm:anterior.atualizado_em});
 });
 
-test('Google Ads direto envia a credencial do servidor somente ao domínio do provedor e não ao painel',async()=>{
+test('Google Ads direto usa o acesso do projeto Cloud sem enviar developer-token legado',async()=>{
  const sigilo=crypto.randomUUID(),headers=[];
  const banco={ler:async k=>k.startsWith('token_')?{access_token:crypto.randomUUID(),exp:dia+3600000}:null};
  const direto=criarDireto({banco,agora:()=>dia,env:k=>k==='LEO_MKT_GOOGLE_ADS_DEVELOPER_TOKEN'?sigilo:undefined,
-  fetcher:async(url,init)=>{headers.push([new URL(url).hostname,init.headers['developer-token']]);return Response.json({})}});
+  fetcher:async(url,init)=>{assert.match(init.headers.Authorization,/^Bearer .+/);headers.push([new URL(url).hostname,init.headers['developer-token']]);return Response.json({})}});
  const ads=await direto.listar('google_ads'),busca=await direto.listar('search');
- assert.deepEqual(headers,[['googleads.googleapis.com',sigilo],['www.googleapis.com',undefined]]);
+ assert.deepEqual(headers,[['googleads.googleapis.com',undefined],['www.googleapis.com',undefined]]);
  assert.ok(!JSON.stringify([ads,busca]).includes(sigilo));
 });
 
@@ -190,6 +190,9 @@ test('Administração lê o estado da marca uma vez, sem apresentar uma autoriza
  const {provedores}=await direto.status();
  assert.equal(eventos.filter(e=>e.chave==='leo_marketing_minaslab_cron').length,1);
  assert.equal(provedores.meta.autorizado,false);
- assert.equal(provedores.google_ads.configurado,false);
+ assert.equal(provedores.google_ads.configurado,true);
+ assert.equal(provedores.google_ads.autorizado,false);
+ const semCliente=criarDireto({banco,empresa:'minaslab',env:()=>undefined,agora:()=>dia});
+ assert.equal((await semCliente.status()).provedores.google_ads.configurado,false);
  assert.equal(provedores.google.configurado,true);
 });

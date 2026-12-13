@@ -48,7 +48,9 @@ export function criarDireto({banco,env,fetcher=fetch,agora=()=>Date.now(),empres
  async function status(){
   const provedores=await Promise.all(['google','google_ads','meta'].map(async p=>{
    const c=cred(p,env),t=await banco.ler('token_'+p);
-   const configurado=banco.configurado!==false&&!!(c.id&&c.secret)&&(p!=='google_ads'||!!env('LEO_MKT_GOOGLE_ADS_DEVELOPER_TOKEN'));
+   // O acesso à API Ads é definido pelo projeto Cloud do cliente OAuth.
+   // A consulta real distingue acesso de produção de autorização do usuário.
+   const configurado=banco.configurado!==false&&!!(c.id&&c.secret);
    const autorizado=!!(t?.access_token&&(t.exp>agora()+60000||(ehGoogle(p)&&t.refresh_token)));
    return [p,{configurado,autorizado,conectadoEm:t?.conectadoEm||null}];
   }));
@@ -70,10 +72,8 @@ export function criarDireto({banco,env,fetcher=fetch,agora=()=>Date.now(),empres
   const p=provedor(f);
   if(!autorizacoes.has(p))autorizacoes.set(p,token(p));
   const t=await autorizacoes.get(p);
-  const desenvolvedor=f==='google_ads'?env('LEO_MKT_GOOGLE_ADS_DEVELOPER_TOKEN'):null;
   return (u,body)=>{
    const headers={Authorization:'Bearer '+t,...(body?{'Content-Type':'application/json'}:{})};
-   if(desenvolvedor&&new URL(u).origin==='https://googleads.googleapis.com')headers['developer-token']=desenvolvedor;
    return json(u,{headers,...(body?{method:'POST',body:JSON.stringify(body)}:{})});
   };
  }
