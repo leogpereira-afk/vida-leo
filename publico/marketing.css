@@ -50,12 +50,9 @@
 @media(max-width:600px){.mkt-painel .mkt-filtros{gap:10px}.mkt-painel .mkt-filtros label{width:100%;justify-content:space-between}.mkt-painel .mkt-filtros select{min-width:0;flex:1}.mkt-painel .mkt-filtros .mkt-chip{font-size:10px}.mkt-painel .fmkt-kpis,.mkt-painel .fmkt-visao .fmkt-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.mkt-painel .fmkt-fonte{padding:14px}.fmkt-identidade .mkt-nota{display:none}.fmkt-fonte .mkt-origem{display:block}.fmkt-fonte .mkt-origem span{display:block}.fmkt-cobertura{margin-right:auto}.fmkt-resumo h2{font-size:20px}.fmkt-table-wrap{max-width:100%}.mkt-painel .fmkt-tabs button{min-height:44px}.fmkt-tabs .mkt-canal-img{width:24px;height:24px}}
 @media(prefers-reduced-motion:reduce){.mkt-painel *{scroll-behavior:auto;transition:none!important}}
 
-/* Celular: todos os canais ficam visíveis e os campos não provocam zoom ao digitar. */
+/* Celular: alvos de toque e campos legíveis. */
 @media screen and (max-width:600px){
  .mkt-painel,.fmkt-corpo,.fmkt-identidade>div{min-width:0}
- .mkt-painel .fmkt-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;gap:4px;padding:4px;margin-bottom:10px}
- .mkt-painel .fmkt-tabs button{min-width:0;min-height:44px;padding:8px;justify-content:flex-start;text-align:left;white-space:normal;overflow-wrap:anywhere}
- .mkt-painel .fmkt-tabs button span{min-width:0}
  .mkt-painel .fmkt-identidade .mkt-nota{display:block;line-height:1.45;margin-top:3px}
  .mkt-painel button,.mkt-painel summary,.mkt-painel .fmkt-link{min-height:44px;box-sizing:border-box}
  .mkt-painel .fmkt-fonte .mkt-alerta button,.mkt-painel .fmkt-proximos li button{min-height:44px}
@@ -74,3 +71,99 @@
  .mkt-painel .fmkt-acoes{gap:6px}
  .mkt-painel .fmkt-acoes button{flex:1 1 auto;white-space:normal}
 }
+
+/* Marketing executivo. O painel é o contêiner, inclusive com o menu lateral aberto. */
+.mkt-painel{container:marketing / inline-size;--mkt-accent:#5843c4;--mkt-borda:#e5e3ef;--mkt-muted:#625f76;color:var(--mkt-tinta);font-variant-numeric:tabular-nums;max-width:1440px}
+.mkt-painel :where(header,div,article,nav,section,form,label,details,select){box-sizing:border-box;min-width:0}
+.mkt-painel [hidden]{display:none!important}
+.mkt-painel :is(.fmkt-msg,[data-aviso]):empty{display:none}
+.mkt-painel [data-aviso]:not(:empty),.mkt-painel .fmkt-msg:not(:empty){padding:9px;background:#fff4d9;border-radius:9px;margin-bottom:10px;font-size:13px}
+.mkt-topo{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:9px 10px;margin-bottom:10px}
+.mkt-titulo{grid-column:1/-1;display:flex;gap:2px 12px;flex-wrap:wrap;align-items:baseline;justify-content:space-between}
+.mkt-titulo h1{font:700 25px/1.25 Poppins,Arial,sans-serif;letter-spacing:-.8px;margin:0}
+.mkt-titulo span{font-size:11.5px;color:var(--mkt-muted)}
+.mkt-painel .mkt-empresa,.mkt-painel .fmkt-periodo{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--mkt-borda);border-radius:11px;min-height:44px;font-weight:550;color:var(--mkt-muted);font-size:12px;margin:0;padding:0 8px 0 12px;max-width:100%}
+.mkt-painel :is(.mkt-empresa,.fmkt-periodo) select{border:0;background:transparent;flex:1 1 auto;width:auto;min-width:0;max-width:100%;color:var(--mkt-tinta);padding:4px 0;min-height:42px;font-weight:650;font-size:14px;text-overflow:ellipsis}
+.mkt-painel .mkt-topo [data-atualizar]{display:inline-flex;align-items:center;gap:7px;padding:0 12px;min-height:44px;color:var(--mkt-accent);font-size:13px;font-weight:650;white-space:nowrap}
+.mkt-topo svg{width:17px;height:17px}
+.mkt-barra{display:flex;flex-direction:column-reverse;gap:10px;margin-bottom:12px}
+.mkt-navegacao{position:relative;min-width:0;flex:1 1 auto}
+.mkt-painel .mkt-navegacao>[data-rolar]{position:absolute;top:1px;bottom:1px;z-index:1;min-height:0;width:33px;padding:0;color:var(--mkt-accent);font:600 23px/1 system-ui;border:0;background:#fff}
+.mkt-painel .mkt-navegacao>[data-rolar][hidden]{display:none}
+.mkt-painel .mkt-navegacao>[data-rolar="1"]{right:1px;border-radius:0 11px 11px 0;box-shadow:-7px 0 8px -3px #fff}
+.mkt-painel .mkt-navegacao>[data-rolar="-1"]{left:1px;border-radius:11px 0 0 11px;box-shadow:7px 0 8px -3px #fff}
+.mkt-painel .mkt-barra .fmkt-tabs{position:relative;display:flex;scroll-padding-inline:35px;flex-wrap:nowrap;min-width:0;max-width:100%;padding:4px;gap:2px;overflow:auto hidden;scroll-behavior:smooth;scroll-snap-type:x proximity;scrollbar-width:thin;margin:0;border-radius:12px}
+.mkt-painel .mkt-barra .fmkt-tabs button{flex-shrink:0;min-height:42px;padding:7px 8px;border-radius:8px;font-weight:600;font-size:13px;white-space:nowrap;scroll-snap-align:start}
+.mkt-painel .mkt-barra .fmkt-tabs button[aria-pressed=true]{color:var(--mkt-accent);background:var(--mkt-suave);box-shadow:none}
+.mkt-painel .mkt-antigas{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;justify-content:space-between;color:#744405;background:#fff4dd;border:1px solid #f9e6c5;padding:7px 12px;border-radius:10px;line-height:1.4;font-size:12px;margin-bottom:12px}
+.mkt-antigas span{flex:1 1 220px}
+.mkt-painel .mkt-antigas button{background:none;border:0;color:inherit;font-weight:650;text-decoration:underline;text-underline-offset:3px;padding:4px 0;min-height:30px;font-size:12px}
+.mkt-executivo>header,.mkt-subtitulo{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 8px}
+.mkt-painel :is(.mkt-executivo,.mkt-subtitulo) h2{font:650 17px/1.25 Poppins,Arial,sans-serif;letter-spacing:-.35px;margin:0}
+.mkt-subtitulo span{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--mkt-muted)}
+.mkt-painel button[data-metas]{background:transparent;border:0;font-weight:650;color:var(--mkt-accent);padding:4px;font-size:13px;min-height:36px}
+.mkt-indicadores,.mkt-painel .mkt-metas,.mkt-esqueleto{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mkt-indicadores article,.mkt-metas,.mkt-cadastro{border:1px solid var(--mkt-borda);background:#fff;border-radius:14px;padding:12px}
+.mkt-indicadores article{display:flex;flex-direction:column;gap:5px;overflow-wrap:anywhere}
+.mkt-indicadores h3{font:600 12.5px/1.3 Arial,sans-serif;color:#514d66;margin:0}
+.mkt-indicadores strong{font-weight:720;font-size:clamp(18px,5.5cqi,25px);line-height:1.25;letter-spacing:-.55px}
+.mkt-indicadores small{color:var(--mkt-muted);font-size:11.5px;line-height:1.35;margin-bottom:5px}
+.mkt-sinal{display:flex;align-items:center;gap:6px;margin-top:auto;color:var(--mkt-muted);font-weight:550;font-size:11px;line-height:1.35}
+.mkt-sinal:before{content:'';flex:none;width:7px;height:7px;border-radius:50%;background:#a09bb2}
+[data-sinal=verde] .mkt-sinal{color:#096449}
+[data-sinal=amarelo] .mkt-sinal{color:#81510b}
+[data-sinal=vermelho] .mkt-sinal{color:#ad2e42}
+[data-sinal=verde] .mkt-sinal:before{background:#0d956c}
+[data-sinal=amarelo] .mkt-sinal:before{background:#e49e13}
+[data-sinal=vermelho] .mkt-sinal:before{background:#d93e51}
+.mkt-painel .mkt-criterios{color:var(--mkt-muted);max-width:85ch;margin-bottom:8px}
+.mkt-painel .mkt-criterios summary{font-size:12px;min-height:36px;color:var(--mkt-muted)}
+.mkt-metas,.mkt-cadastro{margin:10px 0}
+.mkt-painel .mkt-cadastro summary{font-weight:650;min-height:0;padding:4px}
+.mkt-cadastro form{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+.mkt-cadastro label,.mkt-metas label{display:grid;gap:6px;flex:1 1 160px;font-size:12px;font-weight:600}
+.mkt-cadastro label:has([type=checkbox]){display:flex;align-items:center;min-height:44px}
+.mkt-painel :is(.mkt-cadastro,.mkt-metas) :is(input:not([type=checkbox]),select){box-sizing:border-box;min-width:0;width:100%;border:1px solid var(--mkt-borda);min-height:44px;border-radius:8px;padding:8px}
+.mkt-metas h3,.mkt-metas .fmkt-acoes,.mkt-metas p{grid-column:1/-1;margin:0}
+.mkt-metas [role=alert]{color:#ab2430;font-size:13px}
+.mkt-painel :is(.mkt-cadastro,.mkt-metas) button:first-of-type{background:var(--mkt-accent);color:white;font-weight:600}
+.mkt-painel .mkt-canais{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:10px}
+.mkt-painel .mkt-compacto{padding:13px;border:1px solid var(--mkt-borda);border-radius:14px;box-shadow:none}
+.mkt-painel .mkt-compacto>header{gap:6px;justify-content:space-between;flex-wrap:wrap}
+.mkt-painel .mkt-compacto .mkt-canal-img{width:29px;height:29px}
+.mkt-painel .mkt-compacto .fmkt-identidade{gap:7px}
+.mkt-painel .mkt-compacto .fmkt-identidade h2{font-size:14px}
+.mkt-painel .mkt-compacto .mkt-chip{font-size:10.5px;padding:4px 7px}
+.mkt-painel .mkt-compacto .fmkt-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0 0}
+.mkt-painel .mkt-compacto .fmkt-kpis>div{background:var(--canal-fundo,#f6f6fb);border:0;border-radius:9px;min-height:0;padding:9px 10px}
+.mkt-painel .mkt-compacto .fmkt-kpis span{margin:0;min-height:0;font-size:12px;line-height:1.35}
+.mkt-painel .mkt-compacto .fmkt-kpis strong{font-size:18px;line-height:1.3;margin:3px 0 0;overflow-wrap:anywhere}
+.mkt-painel .mkt-compacto>.fmkt-kpis small{display:none}
+.mkt-painel .mkt-mais>summary{color:var(--mkt-accent);font-size:12px;padding:10px 0 1px;min-height:32px;line-height:1.4;font-weight:600}
+.mkt-painel .mkt-mais .mkt-origem{min-height:0;overflow-wrap:anywhere}
+.mkt-painel .mkt-acessos{margin-bottom:10px}
+.mkt-acessos ul{list-style:none;padding:0}
+.mkt-acessos li{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 12px;border-top:1px solid var(--mkt-borda);padding:12px 0;font-size:13px}
+.mkt-acessos li strong{flex:0 0 100px}
+.mkt-acessos li span{flex:1 1 240px}
+.mkt-acessos li small{color:var(--mkt-muted);font-size:12px}
+.mkt-esqueleto>div{min-height:128px;border-radius:14px;background:linear-gradient(100deg,#e9e8f1 30%,#f7f7fb 50%,#e9e8f1 70%);background-size:220% 100%;animation:mkt-pulso 1.5s linear infinite}
+.mkt-esqueleto>div:first-child{grid-column:1/-1;min-height:50px}
+.mkt-esqueleto>div:last-child{grid-column:1/-1;min-height:180px}
+@keyframes mkt-pulso{to{background-position:-220% 0}}
+@container marketing (min-width:580px){
+ .mkt-topo{grid-template-columns:1fr minmax(210px,25%) auto}
+ .mkt-titulo{grid-column:auto;display:grid;justify-content:start}
+ .mkt-painel .mkt-canais{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container marketing (min-width:770px){
+ .mkt-painel .mkt-empresa select,.mkt-painel .fmkt-periodo select{font-size:13px}
+ .mkt-indicadores,.mkt-esqueleto,.mkt-painel .mkt-metas{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+ .mkt-indicadores article{padding:15px}
+ .mkt-barra{flex-direction:row;align-items:center}
+ .mkt-painel .fmkt-periodo{flex:0 0 265px}
+ .mkt-painel .mkt-canais{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+ .mkt-painel .mkt-canais:has(.mkt-mais[open]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mkt-painel .mkt-compacto:has(.mkt-mais[open]){grid-column:1/-1}
+}
+@media(prefers-reduced-motion:reduce){.mkt-painel .mkt-barra .fmkt-tabs{scroll-behavior:auto}.mkt-esqueleto>div{animation:none}}

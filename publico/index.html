@@ -692,7 +692,8 @@ tr:hover .lixo{opacity:1}
 <link rel="stylesheet" href="./fortemais-obras-moderno.css?v=28443b40ef95">
 <link rel="stylesheet" href="./donboy-painel.css?v=05a4255f7b34">
 <link rel="stylesheet" href="donboy-email.css?v=ed0e5b4334e2">
-<link rel="stylesheet" href="./marketing.css?v=58f36e2795bf">
+<link rel="stylesheet" href="./marketing.css?v=58e17b9112b9">
+<link rel="stylesheet" href="./marketing-conteudo.css?v=23542dd4404a">
 <link rel="stylesheet" href="./lideranca/painel.css?v=2e5a88e253af">
 <link rel="stylesheet" href="./lideranca/hub.css?v=aa2030d3aac9">
 <link rel="stylesheet" href="./lideranca/manifesto.css?v=358f93c2847e">
@@ -767,9 +768,10 @@ tr:hover .lixo{opacity:1}
 <script src="./aviao-simulador.js?v=33a6013c1c5c"></script>
 <script src="./holding-central.js?v=43eea7439391"></script>
 <script src="./inicio-google.js?v=75bfe0d51b19"></script>
-<script src="./marketing-direto.js?v=680abdbb7542"></script>
-<script src="./marketing-fortemais.js?v=cbf67399c021"></script>
-<script src="./marketing.js?v=39a86005b2ae"></script>
+<script src="./marketing-direto.js?v=af34fa79d538"></script>
+<script src="./marketing-conteudo.js?v=8d364a309f7c"></script>
+<script src="./marketing-fortemais.js?v=1738ee515b9f"></script>
+<script src="./marketing.js?v=0c2c812abb29"></script>
 <script src="./documentos-agenda.js?v=35ef021cdcdc"></script>
 <script src="./documentos-habitualidade.js?v=b8ee1a4d60ba"></script>
 <script src="./documentos-armas.js?v=72b63ecaa8b8"></script>
@@ -7460,7 +7462,7 @@ function fmPrevAbas(c,o,opcoes={}){
 
 /* ---------------- a tela ---------------- */
 function vMarketing(m){
-  LeoMarketing.montar(m,{api:apiSync,empresa:filtro.marketingEmpresa||'fortemais'});
+  LeoMarketing.montar(m,{api:apiSync,filtro});
 }
 async function vFortemais(m){ return fmExecutivoPainel(m); }
 
@@ -7477,7 +7479,7 @@ async function vFortemaisLegado(m){
   const apoio=el('<details class="fm-apoio"><summary>Links rápidos e marketing</summary></details>');
   apoio.appendChild(fmPainelLinks());
   const marketing=el('<div class="fm-marketing-atalho"><div><b>◎ Marketing da Fortemais</b><p>Site, Google Meu Negócio e Instagram no mesmo lugar.</p></div><button type="button" class="btn">Ver indicadores →</button></div>');
-  marketing.querySelector('button').onclick=()=>{filtro.marketingEmpresa='fortemais';irTela('marketing')};apoio.appendChild(marketing);m.appendChild(apoio);
+  marketing.querySelector('button').onclick=()=>{filtro.marketingEmpresa='fortemais';if(typeof history!=='undefined'&&history.replaceState&&location.pathname){const q=new URLSearchParams(location.search);q.set('mkt','fortemais');history.replaceState(history.state,'',location.pathname+'?'+q+location.hash)}irTela('marketing')};apoio.appendChild(marketing);m.appendChild(apoio);
 
   const consultaResumo=fmResumo(),R=_fmResumo||{};
   const contas=E.obras.map(o=>({o,r:R[o.id]||null,c:contasObra(o,R[o.id])}));
@@ -18109,6 +18111,7 @@ async function apiSync(metodo,corpo){
     headers:{'content-type':'application/json',authorization:'Bearer '+pegaToken()},
     body:corpo?JSON.stringify(corpo):undefined});
   if(r.status===401){limparRascunhoSync();localStorage.removeItem(T_CHAVE);sessionStorage.removeItem(T_CHAVE);location.reload();throw new Error('sessão expirou')}
+  if(!r.ok&&['marketingConteudoSalvar','marketingCadastroSalvar'].includes(corpo?.acao))throw Object.assign(Error('Não foi possível salvar Marketing.'),{status:r.status});
   if(!r.ok){if(corpo?.acao?.startsWith('marketingDireto')){const d=await r.json().catch(()=>({}));throw new Error(typeof d.erro==='string'?d.erro:'Não foi possível concluir a conexão.')}throw new Error('HTTP '+r.status)}
   return r.json();
 }

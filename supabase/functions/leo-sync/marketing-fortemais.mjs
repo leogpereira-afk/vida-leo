@@ -73,7 +73,17 @@ export function limparAdmin(entrada,empresa='fortemais'){
 export function detalharFortemais(linhas,agora=Date.now(),empresa='fortemais'){
  const marca=marcaMarketing(empresa),chave='leo_marketing_'+empresa;
  const map=new Map(arr(linhas).map(r=>[r.chave,r.valor]));const dados=map.get(chave);
- return {versao:1,fontes:CANAIS_DIRETOS.map(id=>projetarFonte(id,map.get(chave+'_direto_'+id)||(dados?.empresa===marca.id?dados.fontes?.[id]:null),agora,marca)),administracao:limparAdmin(map.get(chave+'_admin'),empresa)};
+ const cron=map.get(chave+'_cron');
+ const fontes=CANAIS_DIRETOS.map(id=>{
+  const f=projetarFonte(id,map.get(chave+'_direto_'+id)||(dados?.empresa===marca.id?dados.fontes?.[id]:null),agora,marca);
+  const ultima=cron?.empresa===empresa?cron.fontes?.[id]:null;
+  const tentativaEm=instante(ultima?.tentativaEm);
+  if(!tentativaEm||Date.parse(tentativaEm)>agora+300000||(f.coletadoEm&&tentativaEm<f.coletadoEm))return f;
+  if(!['reconectar','sem_permissao','ok','parcial','erro','pendente'].includes(ultima.estado))return f;
+  // Não substituir a data da última evidência pela da tentativa, nem repassar mensagens dos provedores.
+  return {...f,coleta:{estado:ultima.estado,tentativaEm,...(['reconectar','sem_permissao'].includes(ultima.estado)?{mensagem:'Reconectar na Administração'}:{})}};
+ });
+ return {versao:1,fontes,administracao:limparAdmin(map.get(chave+'_admin'),empresa)};
 }
 export async function salvarAdminFortemais(sb,entrada,empresa='fortemais'){
  marcaMarketing(empresa);

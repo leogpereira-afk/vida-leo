@@ -47,11 +47,16 @@ export async function coletarContatosGA4(api,ativo,marca,janela,agora,qualidade)
 // Falhas de uma coleta opcional não apagam a última leitura confirmada.
 export function preservarHistoricoGA4(novo,anterior){
  if(!anterior||novo.empresa!==anterior.empresa||novo.identidade?.site!==anterior.identidade?.site)return novo;
+ // Um vínculo novo não herda a configuração de outra propriedade. Até
+ // revalidar a medição, mantenha a data e a evidência anteriores do mesmo site.
+ if(!novo.contatos&&(anterior.contatos?.estado==='ok'||anterior.contatos?.ultimaLeituraConfirmada)){
+  novo={...novo,contatos:{estado:'aguardando_configuracao'}};
+ }
  const periodos=new Map((anterior.periodos||[]).map(p=>[p.inicio+'_'+p.fim,p]));
  for(const p of novo.periodos||[]){
   const chave=p.inicio+'_'+p.fim,ant=periodos.get(chave);
   if(novo.qualidade?.contatos_indisponiveis&&ant?.metricas?.cliques_whatsapp!==undefined)p.metricas.cliques_whatsapp=ant.metricas.cliques_whatsapp;
-  if(['aguardando_dados','aguardando_configuracao'].includes(novo.contatos?.estado)&&p.metricas?.cliques_whatsapp===null&&ant?.metricas?.cliques_whatsapp!=null){p.metricas.cliques_whatsapp=ant.metricas.cliques_whatsapp;novo.qualidade={...novo.qualidade,contatos_desatualizados:true};}
+  if(['aguardando_dados','aguardando_configuracao'].includes(novo.contatos?.estado)&&p.metricas?.cliques_whatsapp==null&&ant?.metricas?.cliques_whatsapp!=null){p.metricas.cliques_whatsapp=ant.metricas.cliques_whatsapp;novo.qualidade={...novo.qualidade,contatos_desatualizados:true};}
   periodos.set(chave,p);
  }
  const resultado={...novo,periodos:[...periodos.values()].sort((a,b)=>b.fim.localeCompare(a.fim)).slice(0,12)};

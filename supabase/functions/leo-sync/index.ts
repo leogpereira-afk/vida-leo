@@ -41,9 +41,11 @@ import { googleAcao } from "./google.ts";
 import { empresaAcao } from "./empresa.ts";
 import { lerBancosGestao } from "./bancos.ts";
 import { lerMarketing } from "./marketing.mjs";
+import { marketingConteudo } from "./marketing-conteudo.mjs";
 import {empresaDoState} from "./marketing-marcas.mjs";
-import {criarDireto,bancoDireto,FalhaDireta,MENSAGENS} from "./marketing-direto.mjs";
-import { salvarAdminFortemais } from "./marketing-fortemais.mjs";
+import {criarDireto,FalhaDireta,MENSAGENS} from "./marketing-direto.mjs";
+import {ambienteMarketing,bancoMarketingPrivado,coletarMarcaCron,EMPRESAS_CRON} from "./marketing-cron.mjs";
+import { salvarAdminSeguro as salvarAdminFortemais, cadastrosMarketing } from "./marketing-cadastros.mjs";
 import { donboyAcao } from "./donboy.ts";
 import {ACOES_FILA,autenticarOpenclaw,bancoFila,operarFila} from "./openclaw-fila.ts";
 
@@ -400,13 +402,27 @@ Deno.serve(async (req: Request) => {
       return await stravaAcao(CRON_ACAO, {}, sb, req, new URL(req.url));
     }
 
+    if (acao === "marketingColetaCron") {
+      const envMarketing=await ambienteMarketing(sb,(n:string)=>Deno.env.get(n),req,corpo.empresa).catch(()=>null);
+      if(!envMarketing) return json({erro:"Não autorizado"},401);
+      if (!EMPRESAS_CRON.includes(corpo.empresa)) return json({erro:"Empresa inválida"},400);
+      try {
+        const resultado = await coletarMarcaCron(sb, corpo.empresa, envMarketing);
+        const resposta = json(resultado);
+        resposta.headers.set("Cache-Control", "no-store");
+        return resposta;
+      } catch { return json({erro:"Não foi possível confirmar a coleta de Marketing."},503); }
+    }
+
     if (["marketingDiretoStatus","marketingDiretoInicio","marketingDiretoConfirmar","marketingDiretoListar","marketingDiretoVincular","marketingDiretoColetar"].includes(acao)) {
       const t = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
       const p = await crachaPayload(t);
       if (!p || p.uso !== "" || p.sub.toLowerCase() !== DONO || p.papel !== "dono") return json({erro:"Não autorizado"},401);
       if (!["fortemais","domo","minaslab"].includes(corpo.empresa)) return json({erro:"Empresa inválida"},400);
-      const direto=criarDireto({empresa:corpo.empresa,banco:bancoDireto(sb,corpo.empresa),env:(n:string)=>Deno.env.get(n)});
       try {
+        const envMarketing=await ambienteMarketing(sb,(n:string)=>Deno.env.get(n));
+        if(!envMarketing) return json({erro:"Configuração indisponível"},503);
+        const direto=criarDireto({empresa:corpo.empresa,banco:bancoMarketingPrivado(sb,corpo.empresa,envMarketing),env:envMarketing});
         const r = acao === "marketingDiretoStatus" ? await direto.status() :
           acao === "marketingDiretoInicio" ? await direto.inicio(corpo.provedor,corpo.prova,p.sub) :
           acao === "marketingDiretoConfirmar" ? await direto.confirmar(corpo.nonce,corpo.prova,p.sub) :
@@ -414,9 +430,33 @@ Deno.serve(async (req: Request) => {
           acao === "marketingDiretoVincular" ? await direto.vincular(corpo.fonte,corpo.ativo) : await direto.coletar(corpo.fonte);
         return new Response(JSON.stringify(r),{headers:{...CORS,"Content-Type":"application/json","Cache-Control":"no-store"}});
       } catch(e) {
-        const codigo=e instanceof FalhaDireta ? e.codigo : "coleta";
+        const codigo=e instanceof FalhaDireta && Object.hasOwn(MENSAGENS,e.codigo) ? e.codigo as keyof typeof MENSAGENS : "coleta";
         return new Response(JSON.stringify({ok:false,codigo,erro:MENSAGENS[codigo]||MENSAGENS.coleta}),{status:409,headers:{...CORS,"Content-Type":"application/json","Cache-Control":"no-store"}});
       }
+    }
+
+    if (acao === "marketingCadastros" || acao === "marketingCadastroSalvar") {
+      const t = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+      const p = await crachaPayload(t);
+      if (!p || p.uso !== "" || p.sub.toLowerCase() !== DONO || p.papel !== "dono") return json({erro:"Não autorizado"},401);
+      try {
+        const resposta=json(await cadastrosMarketing(sb,acao === "marketingCadastroSalvar" ? corpo : null));
+        resposta.headers.set("Cache-Control","no-store");
+        return resposta;
+      } catch (e) {
+        const codigo=Number((e as {status?: number})?.status);
+        return json({erro:"Não foi possível confirmar o cadastro."},[400,409].includes(codigo)?codigo:503);
+      }
+    }
+
+    if (acao === "marketingConteudo" || acao === "marketingConteudoSalvar") {
+      const t = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+      const p = await crachaPayload(t);
+      if (!p || p.uso !== "" || !p.sub || p.sub.toLowerCase() !== DONO || p.papel !== "dono") return json({erro:"Não autorizado"},401);
+      const resultado = await marketingConteudo(sb,corpo);
+      const resposta = json(resultado.corpo,resultado.status);
+      resposta.headers.set("Cache-Control", "no-store");
+      return resposta;
     }
 
     if (acao === "marketingAdministracao") {
@@ -436,7 +476,7 @@ Deno.serve(async (req: Request) => {
       const p = await crachaPayload(t);
       if (!p || p.uso !== "" || p.sub.toLowerCase() !== DONO || p.papel !== "dono") return json({erro:"Não autorizado"},401);
       try {
-        const resposta = json(await lerMarketing(sb, corpo.empresa));
+        const resposta = json(await lerMarketing(sb, corpo.empresa, Date.now(), {comColeta:true}));
         resposta.headers.set("Cache-Control", "no-store");
         return resposta;
       } catch {
@@ -720,7 +760,10 @@ Deno.serve(async (req: Request) => {
   if (req.method === "GET" && new URL(req.url).pathname.endsWith("/googleCallback") && empresaDoState(new URL(req.url).searchParams.get("state"))) {
     try {
       const empresa=empresaDoState(new URL(req.url).searchParams.get("state"));
-      const direto=criarDireto({empresa,banco:bancoDireto(sb,empresa),env:(n:string)=>Deno.env.get(n)});
+      if(!empresa) throw Error("Empresa inválida.");
+      const envMarketing=await ambienteMarketing(sb,(n:string)=>Deno.env.get(n));
+      if(!envMarketing) throw Error("Configuração indisponível");
+      const direto=criarDireto({empresa,banco:bancoMarketingPrivado(sb,empresa,envMarketing),env:envMarketing});
       return new Response(null,{status:302,headers:{Location:await direto.callback(new URL(req.url)),"Cache-Control":"no-store","Referrer-Policy":"no-referrer"}});
     } catch { return new Response("Autorização inválida ou vencida. Volte à Central e conecte novamente.",{status:400,headers:{"Cache-Control":"no-store","Referrer-Policy":"no-referrer"}}); }
   }

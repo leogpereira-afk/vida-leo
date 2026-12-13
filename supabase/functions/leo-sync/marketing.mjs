@@ -73,10 +73,11 @@ export function resumirMarketing(empresa,linhas,agora=Date.now()){
     ...(['fortemais','domo','minaslab'].includes(empresa)?{detalhe:detalharFortemais(linhas,agora,empresa)}:empresa==='impresilk'?{detalhe:detalharImpresilk(linhas,agora)}:{})};
 }
 
-export async function lerMarketing(sb,empresa,agora=Date.now()){
+export async function lerMarketing(sb,empresa,agora=Date.now(),{comColeta=false}={}){
   if(!EMPRESAS.some(x=>x.id===empresa))throw Error('Empresa inválida.');
   const config=CONFIG[empresa]||{};
   const chaves=['fortemais','domo','minaslab'].includes(empresa)?['leo_marketing_'+empresa,'leo_marketing_'+empresa+'_admin',...["ga4","search","perfil","instagram","meta_ads","google_ads"].map(f=>"leo_marketing_"+empresa+"_direto_"+f)]:empresa==='impresilk'?['mkt_fonte_google','mkt_fonte_meta','mkt_fonte_google_ads','mkt_fonte_linkedin','mkt_fonte_pinterest','leo_marketing_impresilk_admin']:[config.google,config.meta].filter(Boolean);
+  if(comColeta&&['fortemais','domo','minaslab'].includes(empresa))chaves.push('leo_marketing_'+empresa+'_cron');
   if(!chaves.length)return resumirMarketing(empresa,[],agora);
   const {data,error}=await sb.from('painel_cache').select('chave,valor').in('chave',chaves);
   if(error)throw Error('Não foi possível consultar os indicadores. Tente novamente.');

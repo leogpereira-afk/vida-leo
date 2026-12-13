@@ -25,7 +25,9 @@ export function diagnosticoProvedor(url,status,d){
  const codigos=detalhes.flatMap(x=>Array.isArray(x?.errors)?x.errors.flatMap(e=>Object.entries(e?.errorCode||{}).filter(([k])=>['authorizationError','authenticationError','headerError','quotaError','requestError'].includes(k)).map(([k,v])=>k+':'+codigo(v))):[]).slice(0,10);
  return {servico,http:Number(status),status:codigo(d?.error?.status),motivos:detalhes.filter(x=>x?.reason).map(x=>codigo(x.reason)).slice(0,10),codigos};
 }
-export function bancoDireto(sb,empresa='fortemais'){const marca=marcaMarketing(empresa),PREFIX='marketing_'+marca.id+'_direto_';return {
+// Adaptador histórico. A função implantada usa exclusivamente bancoMarketingPrivado.
+// Não permitir que uma importação antiga abra o armazenamento legado no servidor.
+export function bancoDireto(sb,empresa='fortemais'){if(typeof Deno!=='undefined')erro('invalido');const marca=marcaMarketing(empresa),PREFIX='marketing_'+marca.id+'_direto_';return {
  async ler(k){const {data,error}=await sb.from('leo_config').select('valor').eq('chave',PREFIX+k).maybeSingle();if(error)erro('banco');return data?.valor||null},
  async gravar(k,v){const {error}=await sb.from('leo_config').upsert({chave:PREFIX+k,valor:v,atualizado_em:new Date().toISOString()},{onConflict:'chave'});if(error)erro('banco')},
  async consumir(k,prova){let q=sb.from('leo_config').delete().eq('chave',PREFIX+k);if(prova)q=q.eq('valor->>prova',prova);const {data,error}=await q.select('valor').maybeSingle();if(error)erro('banco');return data?.valor||null},
@@ -35,15 +37,65 @@ function cred(p,env){if(ehGoogle(p))return {id:env('GOOGLE_CLIENT_ID'),secret:en
 export function criarDireto({banco,env,fetcher=fetch,agora=()=>Date.now(),empresa='fortemais'}){
  const marca=marcaMarketing(empresa);
  async function json(u,init={}){let r;try{r=await fetcher(u,{...init,redirect:'error',signal:AbortSignal.timeout(20000)})}catch{erro('temporario')}let d;try{d=await r.json()}catch{erro('temporario')}if(!r.ok||d.error){console.warn("marketing_direto_provedor",JSON.stringify(diagnosticoProvedor(u,r.status,d)));if(r.status===401||d.error?.code===190||d.error==='invalid_grant')erro('renovar');if(Array.isArray(d.error?.details)&&d.error.details.some(x=>Array.isArray(x.errors)&&x.errors.some(e=>e.errorCode?.authorizationError==='CLOUD_PROJECT_NOT_APPROVED_FOR_PRODUCTION')))erro('projeto_ads');if(Array.isArray(d.error?.details)&&d.error.details.some(x=>Array.isArray(x.errors)&&x.errors.some(e=>e.errorCode?.authorizationError==='CUSTOMER_NOT_ENABLED')))erro('conta_ads_inativa');const motivos=Array.isArray(d.error?.details)?d.error.details.map(x=>x?.reason):[];if(r.status===403&&motivos.includes('SERVICE_DISABLED'))erro('api_desativada');if(r.status===403&&motivos.includes('ACCESS_TOKEN_SCOPE_INSUFFICIENT'))erro('escopo');if(r.status===403||[10,200].includes(d.error?.code))erro('permissao');if(r.status===429||r.status>=500)erro('temporario');erro(u.includes('/token')||u.includes('/oauth/access_token')?'troca':'coleta')}return d}
- async function status(){const itens={};for(const p of ['google','google_ads','meta']){const c=cred(p,env),t=await banco.ler('token_'+p);itens[p]={configurado:!!(c.id&&c.secret),autorizado:!!t?.access_token,conectadoEm:t?.conectadoEm||null}}const fontes={};for(const f of FONTES){const a=await banco.ler('ativo_'+f),r=await banco.ler('ultima_'+f);fontes[f]={ativo:a?{id:a.id,nome:a.nome}:null,resultado:r?.codigo||null,tentativaEm:r?.em||null}}return {ok:true,modo:'direto',provedores:itens,fontes}}
+ async function status(){
+  const provedores=await Promise.all(['google','google_ads','meta'].map(async p=>{
+   const c=cred(p,env),t=await banco.ler('token_'+p);
+   const configurado=banco.configurado!==false&&!!(c.id&&c.secret)&&(p!=='google_ads'||!!env('LEO_MKT_GOOGLE_ADS_DEVELOPER_TOKEN'));
+   const autorizado=!!(t?.access_token&&(t.exp>agora()+60000||(ehGoogle(p)&&t.refresh_token)));
+   return [p,{configurado,autorizado,conectadoEm:t?.conectadoEm||null}];
+  }));
+  const fontes=await Promise.all(FONTES.map(async f=>{
+   const [a,r]=await Promise.all([banco.ler('ativo_'+f),banco.ler('ultima_'+f)]);
+   return [f,{ativo:a?{id:a.id,nome:a.nome}:null,resultado:r?.codigo||null,tentativaEm:r?.em||null}];
+  }));
+  return {ok:true,modo:'direto',provedores:Object.fromEntries(provedores),fontes:Object.fromEntries(fontes)};
+ }
  async function inicio(p,prova,quem){if(!SCOPES[p]||!/^\w{64}$/.test(prova||''))erro('invalido');const c=cred(p,env);if(!c.id||!c.secret)erro('configuracao');const n=aleatorio(),verificador=aleatorio();await banco.gravar('pedido_'+await digest(n),{p,quem,prova:await digest(prova),exp:agora()+TTL,verificador});const u=new URL(ehGoogle(p)?'https://accounts.google.com/o/oauth2/v2/auth':'https://www.facebook.com/v26.0/dialog/oauth');const params={client_id:c.id,redirect_uri:CALLBACK,response_type:'code',state:marca.state+'.'+n,scope:SCOPES[p].join(ehGoogle(p)?' ':',')};if(ehGoogle(p))Object.assign(params,{access_type:'offline',prompt:'consent',code_challenge_method:'S256',code_challenge:b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verificador)))});for(const [k,v]of Object.entries(params))u.searchParams.set(k,v);return {ok:true,url:u.href}}
  async function callback(url){const state=url.searchParams.get('state')||'';if(!new RegExp('^'+marca.state+'\\.[a-f0-9]{64}$').test(state))erro('state');const n=state.slice(3),key=await digest(n),pedido=await banco.consumir('pedido_'+key);if(!pedido||pedido.exp<agora())erro('state');let resultado='ok';try{if(url.searchParams.has('error'))erro('negado');const code=url.searchParams.get('code');if(!code||code.length>4096)erro('state');const c=cred(pedido.p,env);const params={client_id:c.id,client_secret:c.secret,code,redirect_uri:CALLBACK};if(ehGoogle(pedido.p))Object.assign(params,{grant_type:'authorization_code',code_verifier:pedido.verificador});let t=await json(ehGoogle(pedido.p)?'https://oauth2.googleapis.com/token':'https://graph.facebook.com/v26.0/oauth/access_token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams(params)});if(!t.access_token)erro('troca');if(pedido.p==='meta'){t=await json('https://graph.facebook.com/v26.0/oauth/access_token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'fb_exchange_token',client_id:c.id,client_secret:c.secret,fb_exchange_token:t.access_token})});if(!t.access_token)erro('troca')}if(ehGoogle(pedido.p)&&!t.refresh_token)erro('sem_refresh');const expires=Number(t.expires_in);if(!Number.isFinite(expires)||expires<=0)erro('troca');await banco.gravar('pendente_'+key,{p:pedido.p,quem:pedido.quem,prova:pedido.prova,exp:agora()+TTL,token:{access_token:t.access_token,refresh_token:t.refresh_token||null,scope:t.scope||'',exp:agora()+expires*1000,conectadoEm:new Date(agora()).toISOString()}})}catch(e){resultado=e instanceof FalhaDireta?e.codigo:'troca'}return RETORNO+'?fm='+n+'&resultado='+resultado+(empresa==='fortemais'?'':'&mkt='+empresa)+'#marketing'}
  async function confirmar(n,prova,quem){if(!/^[a-f0-9]{64}$/.test(n||'')||!/^\w{64}$/.test(prova||''))erro('state');const key=await digest(n),hash=await digest(prova),p=await banco.ler('pendente_'+key);if(!p||p.exp<agora()||p.quem!==quem||p.prova!==hash)erro('state');const uma=await banco.consumir('pendente_'+key,hash);if(!uma)erro('state');await banco.gravar('token_'+uma.p,uma.token);return {ok:true,provedor:uma.p}}
- async function token(p){const t=await banco.ler('token_'+p);if(!t?.access_token)erro('sem_autorizacao');if(t.exp>agora()+60000)return t.access_token;if(!ehGoogle(p)||!t.refresh_token)erro('renovar');const c=cred(p,env),novo=await json('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:c.id,client_secret:c.secret,refresh_token:t.refresh_token,grant_type:'refresh_token'})});if(!novo.access_token||!(Number(novo.expires_in)>0))erro('renovar');await banco.gravar('token_'+p,{...t,access_token:novo.access_token,exp:agora()+Number(novo.expires_in)*1000});return novo.access_token}
- async function cliente(f){if(!FONTES.includes(f))erro('invalido');const t=await token(provedor(f));return (u,body)=>json(u,{headers:{Authorization:'Bearer '+t,...(body?{'Content-Type':'application/json'}:{})},...(body?{method:'POST',body:JSON.stringify(body)}:{})})}
+ async function token(p){const t=await banco.ler('token_'+p);if(!t?.access_token)erro('sem_autorizacao');if(t.exp>agora()+60000)return t.access_token;if(!ehGoogle(p)||!t.refresh_token)erro('renovar');const c=cred(p,env),novo=await json('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:c.id,client_secret:c.secret,refresh_token:t.refresh_token,grant_type:'refresh_token'})});if(!novo.access_token||!(Number(novo.expires_in)>0))erro('renovar');return novo.access_token}
+ // Reutiliza a autorização em memória apenas na mesma requisição. Uma
+ // renovação do acesso de leitura nunca reescreve o segredo persistido.
+ const autorizacoes=new Map();
+ async function cliente(f){
+  if(!FONTES.includes(f))erro('invalido');
+  const p=provedor(f);
+  if(!autorizacoes.has(p))autorizacoes.set(p,token(p));
+  const t=await autorizacoes.get(p);
+  const desenvolvedor=f==='google_ads'?env('LEO_MKT_GOOGLE_ADS_DEVELOPER_TOKEN'):null;
+  return (u,body)=>{
+   const headers={Authorization:'Bearer '+t,...(body?{'Content-Type':'application/json'}:{})};
+   if(desenvolvedor&&new URL(u).origin==='https://googleads.googleapis.com')headers['developer-token']=desenvolvedor;
+   return json(u,{headers,...(body?{method:'POST',body:JSON.stringify(body)}:{})});
+  };
+ }
  async function descoberta(f,api){const p=f==='instagram'?await banco.ler('pagina_instagram'):null;return descobrirAtivos(f,api,{paginaInstagram:p?.id,empresa})}
  async function listar(f){const api=await cliente(f);return {ok:true,...await descoberta(f,api)}}
  async function vincular(f,id){const api=await cliente(f);const {ativos}=await descoberta(f,api);const a=ativos.find(a=>a.id===id);if(!a)erro('vinculo');await validarAtivo(f,a,api,empresa);if(f==='ga4'){const anterior=await banco.ler('ativo_'+f);if(anterior?.id===a.id&&anterior.medicaoContatos)a.medicaoContatos=anterior.medicaoContatos}await banco.gravar('ativo_'+f,a);return {ok:true,ativo:{id:a.id,nome:a.nome}}}
- async function coletar(f){const api=await cliente(f),a=await banco.ler('ativo_'+f);if(!a)erro('ativo');try{await validarAtivo(f,a,api,empresa);const v=await coletarFonte(f,a,api,agora(),empresa);await banco.salvarFonte(f,v);await banco.gravar('ultima_'+f,{codigo:v.estado,em:new Date(agora()).toISOString()});return {ok:true,estado:v.estado}}catch(e){const c=e instanceof FalhaDireta?e.codigo:'coleta';await banco.gravar('ultima_'+f,{codigo:c,em:new Date(agora()).toISOString()});throw new FalhaDireta(c)}}
+ async function coletar(f){
+  if(!FONTES.includes(f))erro('invalido');
+  const inicio=agora(),em=new Date(inicio).toISOString();
+  let leitura;
+  try{
+   const api=await cliente(f),ativo=await banco.ler('ativo_'+f);
+   if(!ativo)erro('ativo');
+   await validarAtivo(f,ativo,api,empresa);
+   // Visitantes únicos e alcance precisam do total do próprio intervalo.
+   // Não somar dias nem dividir o resultado mensal para estimar a semana.
+   const [semana,mes]=await Promise.all([7,28].map(dias=>coletarFonte(f,ativo,api,inicio,empresa,dias)));
+   if(semana.moeda!==mes.moeda)erro('coleta');
+   const qualidade={...mes.qualidade};
+   for(const [k,v] of Object.entries(semana.qualidade))if(v)qualidade[k]=v;
+   leitura={...mes,qualidade,periodos:[...semana.periodos,...mes.periodos],
+    estado:semana.estado==='parcial'||mes.estado==='parcial'?'parcial':'ok'};
+   await banco.salvarFonte(f,leitura);
+  }catch(e){
+   const codigo=e instanceof FalhaDireta?e.codigo:'coleta';
+   await banco.gravar('ultima_'+f,{codigo,em});
+   throw new FalhaDireta(codigo);
+  }
+  await banco.gravar('ultima_'+f,{codigo:leitura.estado,em});
+  return {ok:true,estado:leitura.estado};
+ }
  return {status,inicio,callback,confirmar,listar,vincular,coletar};
 }
