@@ -654,6 +654,13 @@ tr:hover .lixo{opacity:1}
   .main{padding:20px 15px 60px}
 }
 
+.login-porta{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.login-cartao{max-width:360px;width:100%;padding:30px 26px;text-align:center;overflow:visible}
+.login-google p{font-weight:600;font-size:14px;margin:0 0 12px}
+.login-google-botao{display:flex;justify-content:center;min-height:40px}
+.login-senha-link{display:inline-block;max-width:100%;margin:16px 0 8px;padding:10px 4px;border:0;background:none;color:var(--suave);font:inherit;font-size:13px;line-height:1.45;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.login-senha-link:hover{color:var(--tinta)}
+.login-senha-link:focus-visible{outline:2px solid var(--verde);outline-offset:3px;border-radius:6px}
 .aviao-dashboard-filtros{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:8px 0 16px}.aviao-dashboard-filtros label{display:grid;gap:5px}.aviao-dashboard-graficos{display:grid;grid-template-columns:1fr 1fr;gap:16px}.aviao-barras{padding:18px;max-height:360px;overflow:auto}.aviao-barra{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:18px;font-size:13px}.aviao-barra>div{grid-column:1/-1;background:#edf0f8;border-radius:6px;height:10px;overflow:hidden}.aviao-barra i{display:block;height:100%;background:#435e90;border-radius:6px}.aviao-dashboard-detalhes{margin-top:16px;background:var(--papel,#fff);border:1px solid var(--borda,#ddd);border-radius:12px;overflow:hidden}.aviao-dashboard-detalhes summary{padding:16px;cursor:pointer;font-weight:600}.aviao-dashboard{min-width:0}.aviao-dashboard-graficos>*{min-width:0}@media(max-width:700px){.aviao-dashboard-graficos{grid-template-columns:1fr}.aviao-dashboard-filtros{align-items:stretch;flex-wrap:wrap}}
 </style>
 <link rel="stylesheet" href="./refinamento.css?v=a9b0b08ec1e1">
@@ -852,6 +859,7 @@ tr:hover .lixo{opacity:1}
 <script src="donboy-email.js?v=6a1ba6d316f6"></script>
 <script src="./vendor/lz-string.min.js?v=95f4d1cbf099"></script>
 <script src="./central-mobile.js?v=ad526ea7b610"></script>
+<script src="./entrada-google.js?v=4c4ab260ff11"></script>
 <script>
 /* ============================================================
    Central do Léo — painel pessoal, um arquivo só.
@@ -18095,7 +18103,19 @@ const pegaToken=()=>localStorage.getItem(T_CHAVE)||sessionStorage.getItem(T_CHAV
 const temSessao=()=>DEV||!!pegaToken();
 function sairApp(){
   if(!confirm('Sair deste aparelho? Seus dados continuam na nuvem.'))return;
-  limparRascunhoSync();localStorage.removeItem(T_CHAVE);sessionStorage.removeItem(T_CHAVE);location.reload();
+  try{ window.EntradaGoogle?.aoSair() }catch(e){}
+  limparRascunhoSync();localStorage.removeItem(T_CHAVE);sessionStorage.removeItem(T_CHAVE);
+  limparCopiaLocalAoSair();
+  location.reload();
+}
+/* A cópia local é o painel inteiro. No Sair ela sai junto quando esta aba já
+   conferiu que a nuvem tem o mesmo conteúdo. Edição ainda não enviada, ou um
+   Sair antes dessa conferência, fica: apagar seria perder o que não subiu. */
+function limparCopiaLocalAoSair(){
+  try{
+    if(!_tabConteudo||conteudoSync(E)!==_tabConteudo)return;
+    localStorage.removeItem(CHAVE);
+  }catch(e){}
 }
 // Backend: Edge Function do Supabase -- POST para entrar, GET para ler, PUT
 // para gravar. O nome leva prefixo porque o projeto e compartilhado com os
@@ -18436,28 +18456,93 @@ async function puxarNuvem(){if(DEV&&!window.__testeSync){pintaSync('modo local')
   }catch(e){falhaSync(e)}}
 async function sincronizarAgora(){await puxarNuvem()}
 function salvarPDF(){window.print()}
-function telaLogin(){
+function abrirCentralAutenticada(token, manter){
   limparRascunhoSync();
+  (manter?localStorage:sessionStorage).setItem(T_CHAVE,token);
+  document.getElementById('login-entrando')?.remove();
+  document.getElementById('login-tela')?.remove();
+  document.querySelector('.app').style.display='';
+  iniciarContaLideranca();menu();tela();puxarNuvem().then(()=>{iniciarSincronizacaoAgenda();tela();arqSubirPendentes().then(r=>{if(r.subiu)tela()})});
+}
+/* Mesma abertura de quem já tinha crachá, mais o Gmail/Agenda/Drive.
+   O client id é o da entrada única, não o GMAIL_CLIENT_ID. */
+function abrirComCrachaGoogle(token){
+  try{ localStorage.removeItem('impresilk_google_sem_auto'); }catch(e){}
+  try{ localStorage.setItem(T_CHAVE, token); }
+  catch(e){ if(pegaToken()!==token) throw e; }
+  document.getElementById('login-entrando')?.remove();
+  document.getElementById('login-tela')?.remove();
+  document.querySelector('.app').style.display='';
+  menu();tela();puxarNuvem().then(()=>{iniciarSincronizacaoAgenda();tela();arqSubirPendentes().then(r=>{if(r.subiu)tela()})});
+  iniciarContaLideranca();
+  googleCrachaDoServidor().then(ok=>{if(ok)tela()}).catch(()=>{});
+}
+/* A biblioteca do Google é a mesma. O client da entrada é outro: quem autoriza
+   Gmail, Agenda e Drive continua sendo GMAIL_CLIENT_ID, no oauth2. */
+function identidadeGoogle(){
+  if(window.google?.accounts?.id) return Promise.resolve(window.google.accounts.id);
+  return carregarGis().then(()=>{
+    if(window.google?.accounts?.id) return window.google.accounts.id;
+    throw new Error('sem google');
+  });
+}
+const AVISO_GOOGLE_INDISPONIVEL='Não consegui carregar o botão do Google. Entre com usuário e senha.';
+const MOTIVOS_ABRIR_SENHA=new Set(['pendente','nao_vinculada','desativada','revogada','sem_config','sem-client-id','script']);
+function textoRecusaGoogle(r){
+  if(!r) return '';
+  if(r.erro) return String(r.erro);
+  if(r.motivo==='pendente') return 'Esta conta Google ainda aguarda a aprovação da direção.';
+  if(r.motivo==='nao_vinculada') return 'Esta conta Google ainda não está vinculada. O vínculo é feito no Painel, em Minha conta.';
+  if(r.motivo==='desativada'||r.motivo==='revogada') return 'Esta conta não pode entrar com o Google.';
+  if(r.motivo==='script'||r.motivo==='sem-client-id') return AVISO_GOOGLE_INDISPONIVEL;
+  if(r.motivo&&!['silencio','sem-auto','timeout','cancelado'].includes(r.motivo)) return 'Não consegui entrar com o Google.';
+  return '';
+}
+function telaLogin(resultado){
+  limparRascunhoSync();
+  document.getElementById('login-entrando')?.remove();
+  document.getElementById('login-tela')?.remove();
   document.querySelector('.app').style.display='none';
-  const f=el(`<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px">
-    <form class="bloco" style="max-width:360px;width:100%;padding:30px 26px;text-align:center">
+  const f=el(`<div id="login-tela" class="login-porta">
+    <div class="bloco login-cartao">
       <img class="logo-pessoal logo-login" src="./assets/logo-leonardo-goncalves.png" width="914" height="177" alt="Leonardo Gonçalves">
-      <input type="text" class="usr" aria-label="Usuário" required placeholder="Usuário" autocomplete="username" value="leonardo" style="width:100%;border:1px solid var(--linha);background:var(--bg);color:inherit;font:inherit;padding:11px 13px;border-radius:10px;text-align:center;margin-bottom:9px">
-      <input type="password" aria-label="Senha" required placeholder="Senha" autocomplete="current-password" style="width:100%;border:1px solid var(--linha);background:var(--bg);color:inherit;font:inherit;padding:11px 13px;border-radius:10px;text-align:center">
-      <label style="display:flex;gap:8px;align-items:center;justify-content:center;font-size:12.5px;color:var(--suave);margin:13px 0">
-        <input type="checkbox" checked style="accent-color:var(--verde)"> Manter conectado neste aparelho</label>
-      <button class="btn" style="width:100%">Entrar</button>
+      <div id="login-google" class="login-google">
+        <p>Entrar com Google</p>
+        <div id="login-google-botao" class="login-google-botao"></div>
+      </div>
+      <button type="button" id="abrir-senha" class="login-senha-link" aria-expanded="false" aria-controls="login-senha">Não tem Google? Entrar com usuário e senha</button>
       <div class="erro" role="alert" aria-live="polite" style="color:var(--vermelho);font-size:12.5px;margin-top:10px;min-height:16px"></div>
+      <form id="login-senha" hidden>
+        <input type="text" class="usr" aria-label="Usuário" required placeholder="Usuário" autocomplete="username" value="leonardo" style="width:100%;border:1px solid var(--linha);background:var(--bg);color:inherit;font:inherit;padding:11px 13px;border-radius:10px;text-align:center;margin-bottom:9px">
+        <input type="password" aria-label="Senha" required placeholder="Senha" autocomplete="current-password" style="width:100%;border:1px solid var(--linha);background:var(--bg);color:inherit;font:inherit;padding:11px 13px;border-radius:10px;text-align:center">
+        <label style="display:flex;gap:8px;align-items:center;justify-content:center;font-size:12.5px;color:var(--suave);margin:13px 0">
+          <input type="checkbox" checked style="accent-color:var(--verde)"> Manter conectado neste aparelho</label>
+        <button class="btn" style="width:100%">Entrar</button>
+      </form>
       <nav aria-label="Informações do aplicativo" style="font-size:11.5px;margin-top:15px;line-height:1.8"><a href="./sobre-a-central.html">Sobre a Central</a> · <a href="./privacidade.html">Privacidade</a> · <a href="./termos.html">Termos de uso</a></nav>
-    </form></div>`);
-  const usr=f.querySelector('.usr'),senha=f.querySelector('input[type=password]'),manter=f.querySelector('input[type=checkbox]'),erroEl=f.querySelector('.erro');
-  f.querySelector('form').onsubmit=async ev=>{
-    ev.preventDefault();erroEl.textContent='';const entrar=f.querySelector('button');entrar.disabled=true;entrar.textContent='Entrando…';
+    </div></div>`);
+  const form=f.querySelector('#login-senha'),usr=f.querySelector('.usr'),senha=f.querySelector('input[type=password]'),manter=f.querySelector('input[type=checkbox]'),erroEl=f.querySelector('.erro'),googleBloco=f.querySelector('#login-google'),caixa=f.querySelector('#login-google-botao'),toggle=f.querySelector('#abrir-senha');
+  let ocupado=false;
+  function mostrarSenha(aberta){
+    if(aberta) form.removeAttribute('hidden');
+    else form.setAttribute('hidden','');
+    toggle.setAttribute('aria-expanded',aberta?'true':'false');
+    if(aberta) senha.focus();
+  }
+  function avisoSemBotao(){
+    if(!document.getElementById('login-tela'))return;
+    googleBloco.setAttribute('hidden','');
+    mostrarSenha(true);
+    if(!erroEl.textContent) erroEl.textContent=AVISO_GOOGLE_INDISPONIVEL;
+  }
+  toggle.onclick=()=>mostrarSenha(form.hasAttribute('hidden'));
+  form.onsubmit=async ev=>{
+    ev.preventDefault();
+    if(ocupado)return;
+    ocupado=true;erroEl.textContent='';const entrar=form.querySelector('button');entrar.disabled=true;entrar.textContent='Entrando…';
     try{
-      /* ENTRADA PADRÃO PRIMEIRO: usuário + senha, a mesma dos outros sistemas.
-         A Central era o único app com senha própria e sem usuário — ser
-         diferente era o problema. A porta antiga (só senha) fica como segunda
-         via enquanto a virada assenta. */
+      /* A senha é a mesma chamada de sempre: action entrar e o crachá
+         crachas.central.token. O Google não passa por aqui. */
       let token=null;
       try{
         const e=await fetch(API_BASE_ACESSO,{method:'POST',
@@ -18471,14 +18556,58 @@ function telaLogin(){
       // sete. A senha própria deste app foi removida do servidor -- manter o
       // caminho aqui só produziria um erro confuso.
       if(!token){erroEl.textContent='Usuário ou senha incorretos.';return}
-      limparRascunhoSync();
-      (manter.checked?localStorage:sessionStorage).setItem(T_CHAVE,token);
-      f.remove();document.querySelector('.app').style.display='';
-      iniciarContaLideranca();menu();tela();puxarNuvem().then(()=>{iniciarSincronizacaoAgenda();tela();arqSubirPendentes().then(r=>{if(r.subiu)tela()})});
-    }catch(e){erroEl.textContent='Não consegui falar com o servidor. Tente de novo.'}finally{entrar.disabled=false;entrar.textContent='Entrar'}
+      abrirCentralAutenticada(token, manter.checked);
+    }catch(e){erroEl.textContent='Não consegui falar com o servidor. Tente de novo.'}finally{ocupado=false;entrar.disabled=false;entrar.textContent='Entrar'}
   };
+  async function entrarComGoogle(idToken){
+    if(ocupado||!idToken||!document.getElementById('login-tela'))return;
+    ocupado=true;erroEl.textContent='';
+    try{
+      let d=null;
+      try{
+        const e=await fetch(API_BASE_ACESSO,{method:'POST',
+          headers:{'content-type':'application/json'},
+          body:JSON.stringify({action:'entrarGoogle',idToken})});
+        if(e.status>=500)throw new Error('sem conexão');
+        d=await e.json().catch(()=>null);
+        const token=d?.crachas?.central?.token||null;
+        if(e.ok&&token){abrirComCrachaGoogle(token);return}
+      }catch(_){throw new Error('sem conexão')}
+      erroEl.textContent=textoRecusaGoogle({motivo:d?.motivo,erro:d?.erro})||'Não consegui entrar com o Google.';
+      if(MOTIVOS_ABRIR_SENHA.has(d?.motivo)) mostrarSenha(true);
+    }catch(e){erroEl.textContent='Não consegui falar com o servidor. Tente de novo.'}finally{ocupado=false}
+  }
+  function montarBotaoGoogle(){
+    if(typeof window.EntradaGoogle?.clientId!=='function'){avisoSemBotao();return}
+    let prazoId=0;
+    const prazo=new Promise((_,erro)=>{prazoId=setTimeout(()=>erro(new Error('prazo')),8000)});
+    const trabalho=window.EntradaGoogle.clientId().then(id=>{
+      if(!id) throw new Error('sem-client-id');
+      return identidadeGoogle().then(gis=>({id,gis}));
+    });
+    Promise.race([trabalho,prazo]).then(({id,gis})=>{
+      clearTimeout(prazoId);
+      if(!document.getElementById('login-tela'))return;
+      gis.initialize({
+        client_id:id,
+        callback:resp=>{if(resp?.credential) entrarComGoogle(resp.credential)},
+        ux_mode:'popup',
+        auto_select:false,
+        cancel_on_tap_outside:true,
+      });
+      caixa.replaceChildren();
+      gis.renderButton(caixa,{type:'standard',theme:'outline',size:'large',text:'signin_with',shape:'rectangular',width:280,locale:'pt-BR',logo_alignment:'left'});
+    }).catch(()=>{clearTimeout(prazoId);avisoSemBotao()});
+  }
   document.body.appendChild(f);
-  senha.focus();
+  const podeGoogle=!!window.EntradaGoogle;
+  const recusa=textoRecusaGoogle(resultado);
+  if(recusa) erroEl.textContent=recusa;
+  if(!podeGoogle) googleBloco.setAttribute('hidden','');
+  if(!podeGoogle) toggle.setAttribute('hidden','');
+  mostrarSenha(!podeGoogle||MOTIVOS_ABRIR_SENHA.has(resultado?.motivo));
+  if(!podeGoogle&&!erroEl.textContent) erroEl.textContent=AVISO_GOOGLE_INDISPONIVEL;
+  if(podeGoogle) montarBotaoGoogle();
 }
 /* "/" abre a busca, como em toda ferramenta que se usa o dia inteiro — menos
    quando você já está escrevendo em algum campo. */
@@ -18491,6 +18620,37 @@ document.addEventListener('keydown',ev=>{
   ev.preventDefault();abrirBusca();
 });
 
+/* Sem crachá: tenta o Google em silêncio (o teto de 8s está no trecho e aqui).
+   Quem já saiu de propósito não entra sozinho. A senha fica para a tela. */
+function iniciarEntradaGoogle(){
+  document.querySelector('.app').style.display='none';
+  const espera=el(`<div id="login-entrando" class="login-porta" role="status" aria-live="polite" aria-busy="true">
+    <div class="bloco login-cartao">
+      <img class="logo-pessoal logo-login" src="./assets/logo-leonardo-goncalves.png" width="914" height="177" alt="Leonardo Gonçalves">
+      <p style="color:var(--suave)">Entrando…</p>
+    </div></div>`);
+  document.body.appendChild(espera);
+  let encerrou=false;
+  const cair=r=>{
+    if(encerrou)return;
+    encerrou=true;
+    espera.remove();
+    try{ window.google?.accounts?.id?.cancel() }catch(e){}
+    telaLogin(r||{});
+  };
+  if(!window.EntradaGoogle){cair({motivo:'script'});return}
+  const relogio=setTimeout(()=>cair({motivo:'silencio'}),8000);
+  window.EntradaGoogle.entrarSistema('central', T_CHAVE).then(r=>{
+    clearTimeout(relogio);
+    if(r&&r.token){
+      encerrou=true;
+      try{ abrirComCrachaGoogle(r.token); }
+      catch(e){ telaLogin({erro:'Não consegui guardar a entrada neste navegador.'}); }
+      return;
+    }
+    cair(r||{motivo:'silencio'});
+  }).catch(()=>{clearTimeout(relogio);cair({motivo:'script'})});
+}
 if(temSessao()){menu();tela();puxarNuvem().then(()=>{iniciarSincronizacaoAgenda();tela();arqSubirPendentes().then(r=>{if(r.subiu)tela()})});
   iniciarContaLideranca();
   /* UMA tentativa, na abertura. Se a autorização já foi dada, Gmail, Agenda e
@@ -18499,7 +18659,7 @@ if(temSessao()){menu();tela();puxarNuvem().then(()=>{iniciarSincronizacaoAgenda(
      uma vez, no start, não a cada render. */
   googleCrachaDoServidor().then(ok=>{if(ok)tela()}).catch(()=>{});
 }
-else telaLogin();
+else iniciarEntradaGoogle();
 </script>
 </body>
 </html>
