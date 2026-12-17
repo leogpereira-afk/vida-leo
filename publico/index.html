@@ -70,6 +70,9 @@ h1,h2,h3,.serif{font-family:Fraunces,Georgia,serif;font-weight:600;letter-spacin
 .btn.ghost{background:var(--card);color:var(--suave);border:1px solid var(--linha)}
 .btn.ghost:hover{color:var(--tinta)}
 .btn.mini{padding:6px 11px;font-size:12.5px}
+.inicio-contexto-acoes{display:flex;flex-wrap:wrap;gap:8px;max-width:100%}
+.inicio-contexto-acoes .btn[data-universe-imports]{background:#6333b8;color:#fff}
+.inicio-contexto-acoes .btn[data-universe-imports]:hover{background:#502696}
 
 /* painel de configuração — sempre no topo de cada seção */
 .painel{display:flex;align-items:center;gap:9px;flex-wrap:wrap;background:var(--card);border:1px solid var(--linha);
@@ -809,6 +812,7 @@ tr:hover .lixo{opacity:1}
 <script src="openclaw-fila.js?v=066cb079a2b5"></script>
 <script src="./saude-comparacao.js?v=c7876474a532"></script>
 <script src="./leonardo-design.js?v=f10733a06ede"></script>
+<script src="./universe-imports.js?v=2c365d987d2f" defer></script>
 <script src="./rendimentos-modelo.js?v=443b0353d09b"></script>
 <script src="./rendimentos-dashboards-modelo.js?v=2e17cec21b66"></script>
 <script src="./financeiro-graficos.js?v=493dcd6ca9b6"></script>
@@ -2514,6 +2518,19 @@ const MODS=[
 ];
 let atual=MODS.some(m=>!m.url&&m.id===location.hash.slice(1))?location.hash.slice(1):'inicio';
 function alternarMenu(forcar){const aberto=typeof forcar==='boolean'?forcar:!document.querySelector('.side').classList.contains('menu-aberto');document.querySelector('.side').classList.toggle('menu-aberto',aberto);document.querySelector('.menu-mobile').setAttribute('aria-expanded',String(aberto))}
+function atalhoUniverseImports(local){
+  const b=local==='menu'
+    ?el('<button type="button"><span class="ic" aria-hidden="true">📦</span><span class="tx">Universe Imports</span></button>')
+    :el('<button type="button" class="btn mini">Universe Imports</button>');
+  b.dataset.universeImports=local;
+  b.title='Universe Imports · Produtos, fornecedores e custos de importação';
+  b.onclick=()=>{
+    if(typeof window.abrirUniverseImports!=='function')return alert('Não foi possível carregar o painel da Universe. Atualize a Central e tente novamente.');
+    alternarMenu(false);
+    window.abrirUniverseImports();
+  };
+  return b;
+}
 function menu(){
   const nav=document.getElementById('nav');nav.innerHTML='';
   // A lateral usa emojis; imagens 3D continuam nos cards e cabeçalhos das áreas.
@@ -2529,6 +2546,7 @@ function menu(){
       b.onclick=()=>window.open(m.url,'_blank','noopener');}
     else {b.onclick=()=>irTela(m.id);if(selecionado)b.setAttribute('aria-current','page')}
     nav.appendChild(b);
+    if(m.id==='minaslab')nav.appendChild(atalhoUniverseImports('menu'));
   });
 }
 function indiceDaTela(pagina){
@@ -3058,6 +3076,7 @@ function vInicio(m){
   const topo=m.querySelector('.topo');topo.appendChild(acao('⌕ Buscar',abrirBusca,'ghost'));topo.appendChild(acao('Abrir agenda',()=>irTela('agenda')));
   const hero=el(`<div class="inicio-contexto"><span><small>SEU DIA, EM FOCO</small><strong>${urgentes?urgentes+(urgentes===1?' prazo para revisar':' prazos para revisar'):rd.length?'Veja o que vem pela frente':'Seu painel está pronto'}</strong><p>${ag.length?'Próximo compromisso: '+esc(ag[0].titulo||'Sem título')+' · '+fmtDataAno(ag[0].data):'Registre compromissos, decisões e planos para acompanhar por aqui.'}</p></span><div class="inicio-contexto-acoes"></div></div>`);
   hero.querySelector('.inicio-contexto-acoes').appendChild(acao('Ver demandas',()=>irTela('demandas'),'ghost'));
+  hero.querySelector('.inicio-contexto-acoes').appendChild(atalhoUniverseImports('inicio'));
   hero.appendChild(EsportesUI.semanaNoInicio(m.dataset.baseRemota==='true'));
   const radarBloco=m.querySelector('[data-bid="ini-radar"]'),agendaBloco=m.querySelector('[data-bid="ini-agenda"]'),viagemBloco=m.querySelector('[data-bid="ini-viagem"]');
   [radarBloco,agendaBloco,viagemBloco].forEach(b=>{b.classList.remove('fechado');const hd=b.querySelector('header');hd.removeAttribute('role');hd.removeAttribute('tabindex');hd.removeAttribute('aria-expanded');hd.onclick=null;hd.onkeydown=null;hd.querySelector('.seta')?.remove()});
