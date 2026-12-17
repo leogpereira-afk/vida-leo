@@ -812,11 +812,11 @@ tr:hover .lixo{opacity:1}
 <script src="openclaw-fila.js?v=066cb079a2b5"></script>
 <script src="./saude-comparacao.js?v=c7876474a532"></script>
 <script src="./leonardo-design.js?v=f10733a06ede"></script>
-<script src="./placas/modelo.js?v=79f40ae58b58" defer></script>
+<script src="./placas/modelo.js?v=e9c286e29915" defer></script>
 <script src="./placas/desempenho.js?v=17ab6bb3e8e7" defer></script>
 <script src="./placas/gerar.js?v=3c61a0dce9f8" defer></script>
-<script src="./placas/app.js?v=ab209e614ece" defer></script>
-<script src="./placas/central.js?v=35e2d5c409d5"></script>
+<script src="./placas/app.js?v=0c990d3f6e23" defer></script>
+<script src="./placas/central.js?v=142e07e94f92"></script>
 <script src="./universe-imports.js?v=4929236ac138" defer></script>
 <script src="./rendimentos-modelo.js?v=443b0353d09b"></script>
 <script src="./rendimentos-dashboards-modelo.js?v=2e17cec21b66"></script>
@@ -18506,7 +18506,7 @@ function abrirCentralAutenticada(token, manter){
   document.getElementById('login-entrando')?.remove();
   document.getElementById('login-tela')?.remove();
   document.querySelector('.app').style.display='';
-  iniciarContaLideranca();menu();tela();puxarNuvem().then(()=>{iniciarSincronizacaoAgenda();tela();arqSubirPendentes().then(r=>{if(r.subiu)tela()})});
+  iniciarContaLideranca();menu();tela();puxarNuvem().then(()=>{iniciarSincronizacaoAgenda();tela();globalThis.PDCentral?.abrirPeloLink?.();arqSubirPendentes().then(r=>{if(r.subiu)tela()})});
 }
 /* Mesma abertura de quem já tinha crachá, mais o Gmail/Agenda/Drive.
    O client id é o da entrada única, não o GMAIL_CLIENT_ID. */
@@ -18517,7 +18517,7 @@ function abrirComCrachaGoogle(token){
   document.getElementById('login-entrando')?.remove();
   document.getElementById('login-tela')?.remove();
   document.querySelector('.app').style.display='';
-  menu();tela();puxarNuvem().then(()=>{iniciarSincronizacaoAgenda();tela();arqSubirPendentes().then(r=>{if(r.subiu)tela()})});
+  menu();tela();puxarNuvem().then(()=>{iniciarSincronizacaoAgenda();tela();globalThis.PDCentral?.abrirPeloLink?.();arqSubirPendentes().then(r=>{if(r.subiu)tela()})});
   iniciarContaLideranca();
   googleCrachaDoServidor().then(ok=>{if(ok)tela()}).catch(()=>{});
 }
@@ -18695,7 +18695,7 @@ function iniciarEntradaGoogle(){
     cair(r||{motivo:'silencio'});
   }).catch(()=>{clearTimeout(relogio);cair({motivo:'script'})});
 }
-if(temSessao()){menu();tela();puxarNuvem().then(()=>{iniciarSincronizacaoAgenda();tela();arqSubirPendentes().then(r=>{if(r.subiu)tela()})});
+if(temSessao()){menu();tela();puxarNuvem().then(()=>{iniciarSincronizacaoAgenda();tela();globalThis.PDCentral?.abrirPeloLink?.();arqSubirPendentes().then(r=>{if(r.subiu)tela()})});
   iniciarContaLideranca();
   /* UMA tentativa, na abertura. Se a autorização já foi dada, Gmail, Agenda e
      Drive nascem conectados e nenhuma tela pede clique. Falhou, fica como

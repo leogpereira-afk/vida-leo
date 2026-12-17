@@ -3,9 +3,10 @@
   'use strict';
   const fases = [
     ['01', 'Base da operação', 'Dias 1 e 2', [
-      ['catalogo','Conferir modelos e medidas','Comercial','22 referências e 3 medidas extraídas do catálogo. Os sufixos de tamanho nos SKUs são uma proposta interna.'],
+      ['catalogo','Conferir modelos e medidas','Comercial','Os códigos das placas vêm do catálogo. O sufixo de cada SKU identifica a medida em centímetros. Cada kit reúne placas de uma única medida.'],
+      ['conta','Loja cadastrada na Nuvemshop','Direção','Plano Começo confirmado, com mensalidade de R$ 0. O cadastro manual dos produtos mantém o plano atual.'],
       ['fiscal','Validar a emissão pela Impresilk','Financeiro','Conferir a razão social, o CNPJ, os dados de recebimento e a emissão de uma nota de teste com a contabilidade. Separar o canal Placas Demonstrativas no controle da Impresilk.'],
-      ['marca','Conferir marca, fotos e domínio','Direção','Validar o direito de usar a marca, o símbolo de registro e as fotos. Solicitar arquivos originais de maior resolução. Confirmar a titularidade de placasdemonstrativas.com.br antes de alterar o DNS.'],
+      ['marca','Revisar fotos e aplicação da marca','Direção','Confira a aplicação da identidade escolhida, as autorizações de uso e as fotos dos produtos antes da publicação. Identifique as imagens ilustrativas.'],
       ['linha','Solicitar a nova linha DDD 11','Direção','Pedir chip ou eSIM empresarial para a Impresilk, com SMS e chamadas. Conferir DDD, preço, fidelidade, aparelho e recuperação de acesso. Ativar o WhatsApp Business e conferir o portfólio da Meta.']
     ]],
     ['02','Produto e preço','Dias 2 a 4',[
@@ -14,14 +15,13 @@
       ['pacote','Testar embalagem e frete','Expedição','Medir o pacote fechado, pesar, proteger cantos e simular fretes para diferentes CEPs. Validar mais de uma peça por pedido e risco de avaria.']
     ]],
     ['03','Loja e atendimento','Dias 4 a 7',[
-      ['conta','Abrir a loja nova na Nuvemshop','Direção','Usar conta controlada pela empresa. Revisar termos e plano, restringir acessos e manter a loja em preparação. Definir quem receberá pedidos e dúvidas.'],
-      ['importar','Testar um modelo em modo oculto','Comercial','Em loja vazia, cadastrar o PDP04 manualmente com 3 variações. Criar as categorias e comparar as colunas com o CSV da loja. Conferir código, acentos, foto, preço sob consulta, estoque bloqueado e visibilidade. Depois importar os outros 21.'],
+      ['importar','Conferir o cadastro manual do piloto','Comercial','Procure o PDP04 no painel antes de cadastrar. Confira foto, categoria e as três medidas com seus SKUs. Mantenha o produto oculto e o saldo de venda em zero até a aprovação. Use as fichas do catálogo para cadastrar os demais produtos no plano Começo.'],
       ['pagamento','Configurar recebimento, entrega e políticas','Financeiro','Conferir titularidade, conciliação, taxas, prazos, retirada, privacidade, trocas e devoluções com os responsáveis. Simular compra e cancelamento antes da venda direta.'],
-      ['ia','Configurar e testar o Nuvem Chat','Comercial','Inserir os textos da biblioteca, definir transferências e executar o roteiro no simulador. Conferir se o atendente assume casos de preço, prazo, pagamento e assistência.'],
-      ['perfil','Criar o Instagram da marca','Marketing','Verificar o nome disponível, ativar autenticação em duas etapas, configurar a bio e preparar três posts fixados. Testar o link da bio no celular.']
+      ['ia','Testar o atendimento no simulador','Comercial','Comece com atendimento humano e zero respostas cobradas. Revise a biblioteca, as transferências e o roteiro de 15 conversas em modo de teste antes de considerar a ativação do Nuvem Chat.'],
+      ['perfil','Preparar o Instagram da marca','Marketing','Confirmar o nome disponível, ativar autenticação em duas etapas, configurar a bio e revisar os carrosséis da aba Instagram. Testar o link da bio no celular.']
     ]],
     ['04','Piloto e abertura','Dias 8 a 10',[
-      ['piloto','Aprovar a abertura do piloto','Direção','Validar o PDP04 com a equipe e obter autorização para tornar o piloto visível. Vincular o número na Meta e em Chat > Configurações > Canais quando a loja estiver liberada. O catálogo oculto não fica disponível para a IA.'],
+      ['piloto','Aprovar a abertura do piloto','Direção','Validar o PDP04 com a equipe e obter autorização para tornar o piloto visível. Manter o atendimento manual até aprovar linha, custos e ativação da IA. O catálogo oculto não fica disponível para a IA.'],
       ['teste','Percorrer o fluxo como cliente','Comercial','Entrar pela bio, consultar modelos, pedir orçamento e testar a transferência. Para venda direta, validar o total, o frete, o pagamento confirmado na plataforma, a nota, a produção e o rastreio.'],
       ['abrir','Liberar os demais produtos aprovados','Direção','Só liberar a venda direta das variações com ficha, disponibilidade, preço e logística aprovados. Manter o restante oculto ou sob consulta. Revisar os primeiros atendimentos diariamente.']
     ]],
@@ -34,7 +34,7 @@
   const origens = ['WhatsApp','Instagram','Nuvemshop','Outro'];
   const tarefas = fases.flatMap(f=>f[3]);
   const canais = {instagram:'',telefone:'',loja:''};
-  const inicial = () => ({versao:1, tarefas:{catalogo:true}, canais:{...canais}, itens:{}, pedidos:[]});
+  const inicial = () => ({versao:1, tarefas:{catalogo:true,conta:true}, canais:{...canais}, itens:{}, pedidos:[]});
   function conferir(ok, msg='Dados de Placas Demonstrativas inválidos. Confira a cópia antes de continuar.') {
     if (!ok) throw new Error(msg);
   }
@@ -42,7 +42,8 @@
   const campos = (obj,lista) => objeto(obj) && Object.keys(obj).every(k=>lista.includes(k)) && lista.every(k=>Object.hasOwn(obj,k));
   const txt = (s,n)=>typeof s==='string' && s.length<=n && !/[\x00-\x1f]/.test(s);
   const valor = n=>n===null || (Number.isSafeInteger(n) && n>=0 && n<=999999999);
-  const codigos=["PDP04", "PDP05", "PDP09", "PDP12", "PDP13", "PDE01", "PDE02", "PDF01", "PDF02", "PDTI01", "PDTI02", "PDC01", "PDM01", "PDM02", "PDM03", "PDM04", "PDA01", "PDA02", "PDA03", "PDA04", "PDDO01", "PDDO02", "KIT01", "KIT02", "KIT03", "KIT04", "KIT05", "KIT06", "KIT07", "KIT08"];
+  const codigos=["PDP04", "PDP05", "PDP09", "PDP12", "PDP13", "PDE01", "PDE02", "PDF01", "PDF02", "PDTI01", "PDTI02", "PDC01", "PDM01", "PDM02", "PDM03", "PDM04", "PDA01", "PDA02", "PDA03", "PDA04", "PDDO01", "PDDO02",
+    ...Array.from({length:12},(_,i)=>'KIT'+String(i+1).padStart(2,'0'))];
   const skusCatalogo=new Set(codigos.flatMap(c=>[15,30,40].map(l=>c+'-'+l)));
   const skuValido = sku => skusCatalogo.has(sku);
   function validarCanais(c) {
@@ -83,7 +84,7 @@
         const dt = new Date(p.retorno+'T00:00:00Z');
         conferir(Number.isFinite(dt.valueOf()) && dt.toISOString().slice(0,10)===p.retorno,'Confira a data de retorno.');
       }
-      conferir(Array.isArray(p.linhas) && p.linhas.length>0 && p.linhas.length<=90);
+      conferir(Array.isArray(p.linhas) && p.linhas.length>0 && p.linhas.length<=skusCatalogo.size);
       const skus = new Set();
       for(const l of p.linhas){
         conferir(campos(l,['sku','qtd']) && skuValido(l.sku) && !skus.has(l.sku) && Number.isInteger(l.qtd) && l.qtd>0 && l.qtd<=99999,'Confira as quantidades e reúna itens do mesmo SKU em uma linha.');
@@ -98,11 +99,11 @@
     conferir(/^\d{1,7}([.,]\d{1,2})?$/.test(n),'Use valores positivos, com até duas casas decimais e sem separador de milhar.');
     return Math.round(Number(n.replace(',','.'))*100);
   }
+  const tarifas={Começo:[0,65],Essencial:[7900,55],Impulso:[18900,45],Escala:[49900,35]};
   function custos(plano,n) {
-    const tarifas={Começo:[0,65],Essencial:[7900,55],Impulso:[18900,45],Escala:[49900,35]};
     conferir(Object.hasOwn(tarifas,plano) && Number.isInteger(n) && n>=0 && n<=1000000,'Confira a quantidade de respostas.');
     const [mensal,unitario]=tarifas[plano];
     return mensal+n*unitario;
   }
-  globalThis.PDModelo={codigos,fases,etapas,origens,tarefas,inicial,validar,centavos,custos};
+  globalThis.PDModelo={codigos,fases,etapas,origens,tarefas,inicial,validar,centavos,custos,planos:Object.keys(tarifas)};
 })();

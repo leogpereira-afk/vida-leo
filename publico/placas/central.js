@@ -41,7 +41,7 @@
   // Verificar a versão antes de abrir o HTML da vitrine em nova aba.
   async function obter(sessao) {
     if(!sessao)throw Error('Entre novamente na Central para acessar o catálogo.');
-    const endpoint=new URL('./leo-placas-conteudo',API_SYNC);
+    const endpoint=new URL('./leo-placas-conteudo-2?v=2',API_SYNC);
     let resposta;
     try {
       resposta=await fetch(endpoint,{cache:'no-store',redirect:'error',credentials:'omit',
@@ -53,7 +53,7 @@
     if(!resposta.ok)throw Error('O catálogo está indisponível. Tente novamente em instantes.');
     const dados=await resposta.arrayBuffer();
     const assinatura=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',dados)),b=>b.toString(16).padStart(2,'0')).join('');
-    if(assinatura!=='047147984d9a428dc02c748fc68d709c97b265a55cc582df76b0beb1c985dd21')throw Error('O catálogo mudou. Atualize a Central e tente de novo.');
+    if(assinatura!=='a18b1e5fa1fe04387792cea70e4987cd5394b52eae64057eb349c9eb95bf64e6')throw Error('O catálogo mudou. Atualize a Central e tente de novo.');
     const pacote=new Blob([dados]).stream().pipeThrough(new DecompressionStream('gzip'));
     const c=await new Response(pacote).json();
     if([...c.modelos,...c.kits].map(p=>p.codigo).join()!==PDModelo.codigos.join())throw Error('Catálogo incompleto.');
@@ -64,5 +64,20 @@
     return c;
   }
   globalThis.PDArquivos={obter};
-  globalThis.PDCentral={alvo,abrir};
+  let linkAtendido=false;
+  function abrirPeloLink(){
+    if(linkAtendido || atual!=='empresas' || !pegaToken()
+      || new URLSearchParams(location.search).get('painel')!=='placas')return;
+    const emp=empresaLista('').find(alvo);
+    if(!emp || document.querySelector('#pd-painel'))return;
+    linkAtendido=true;
+    empresaSelecionar(emp.id);
+    const entrar=()=>{
+      if(atual!=='empresas' || filtro.empresaId!==emp.id || document.querySelector('#pd-painel'))return;
+      document.querySelector('[data-placas="abrir"]')?.click();
+    };
+    if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',entrar,{once:true});
+    else entrar();
+  }
+  globalThis.PDCentral={alvo,abrir,abrirPeloLink};
 })();

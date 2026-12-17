@@ -5,19 +5,35 @@
   const decimal = n=>n==null?'':(n/100).toFixed(2).replace('.',',');
   const data = t=>new Date(t).toLocaleDateString('pt-BR');
   const norm = s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-  const opts = (lista,sel)=>lista.map(x=>`<option ${x===sel?'selected':''}>${h(x)}</option>`).join('');
-  const link = (url,texto)=>`<a href="${h(url)}" target="_blank" rel="noopener noreferrer">${h(texto)} ↗</a>`;
+  const opts = (lista,sel)=>lista.map(x=>`<option value="${h(x)}" ${x===sel?'selected':''}>${h(x)}</option>`).join('');
+  function https(valor) {
+    try {
+      const u=new URL(valor);
+      if(u.protocol==='https:' && !u.username && !u.password && !u.port && u.hostname.includes('.'))return u.href;
+    } catch {}
+    return '';
+  }
+  const link = (url,texto)=>https(url)?`<a href="${h(https(url))}" target="_blank" rel="noopener noreferrer">${h(texto)} ↗</a>`:'';
   const btn = (act,txt,classe='',valor='')=>`<button type="button" data-acao="${act}" data-valor="${h(valor)}" class="${classe}">${h(txt)}</button>`;
   const tit = (a,b,c='')=>`<div class="cab"><div><h2>${a}</h2><p>${b}</p></div>${c}</div>`;
   const campo = (nome,rotulo,valor='',tipo='text',attrs='')=>`<label>${h(rotulo)}<input type="${tipo}" name="${nome}" value="${h(valor)}" ${attrs}></label>`;
   const selecao = (nome,rotulo,opcoes)=>`<label>${rotulo}<select name="${nome}">${opcoes}</select></label>`;
-  const abas = ['Lançamento','Catálogo','Orçamentos','Atendimento IA','Canais','Marcas','Kits','Mais vendidos'];
+  const abas = ['Lançamento','Catálogo','Orçamentos','Atendimento IA','Canais','Marca','Kits','Mais vendidos','Instagram','Mercado'];
   function abrir(op) {
     if(!op.autorizado())throw Error('Acesso expirado.');
     const M=globalThis.PDModelo, C=op.conteudo;
     let d=M.validar(structuredClone(op.inicial===undefined?M.inicial():op.inicial));
     const produtos=[...C.modelos,...(C.kits||[])], grupos=[...new Set(C.modelos.map(p=>p.categoria))];
     const todos=produtos.flatMap(m=>m.variantes.map(v=>v.sku));
+    const loja=()=>d.canais.loja||C.lojaUrl;
+    const admin=new URL('admin/dashboard',C.lojaUrl).href;
+    const slogan='Da amostra ao ambiente.';
+    const artes={
+      assinatura:{nome:'Fundo escuro',arquivo:'fundo-escuro',url:C.identidade.assinatura},
+      clara:{nome:'Fundo claro',arquivo:'fundo-claro',url:C.identidade.clara},
+      perfil:{nome:'Foto de perfil',arquivo:'perfil',url:C.identidade.perfil},
+      capa:{nome:'Embalagem ilustrativa',arquivo:'embalagem',url:C.capa}
+    };
     const img=p=>C.imagens?.[p] || op.base+p;
     const vitrine=op.local||!C.loja?'./Loja.html':URL.createObjectURL(new Blob([C.loja],{type:'text/html;charset=utf-8'}));
     const local=!!op.local;
@@ -25,13 +41,13 @@
     const host=document.createElement('div');
     host.id='pd-painel';
     const root=host.attachShadow({mode:'open'});
-    root.innerHTML=`${op.css?'<style>'+op.css+'</style>':'<link rel="stylesheet" href="'+op.base+'estilo.css?v=889c51053c26">'}
+    root.innerHTML=`${op.css?'<style>'+op.css+'</style>':'<link rel="stylesheet" href="'+op.base+'estilo.css?v=9b08ea173ae4">'}
       <dialog class="painel" aria-label="Placas Demonstrativas">
         <header><div class="largura faixa">
           ${!local?btn('sair','‹ Central','voltar'):''}
           <img src="${img('logo.svg')}" alt="Placas Demonstrativas">
           <span class="entidade">Impresilk <small>Gestão comercial</small></span>
-          <div class="acoes"><a class="dourado" href="${h(vitrine)}" target="_blank" rel="noopener noreferrer">Ver vitrine ↗</a></div>
+          <div class="acoes"><a class="dourado" href="${h(vitrine)}" target="_blank" rel="noopener noreferrer">Prévia ↗</a></div>
         </div></header>
         <div class="barra"><nav class="largura" aria-label="Áreas da operação">${abas.map((a,i)=>btn('aba',a,'',i)).join('')}</nav></div>
         <main class="largura"></main>
@@ -79,35 +95,41 @@
       const a=document.createElement('a'),url=URL.createObjectURL(new Blob([dados],{type:tipo}));
       a.href=url;a.download=nome;root.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000);
     }
+    // Os arquivos vêm do pacote privado, sem consultar servidores de terceiros.
+    function baixarImagem(nome,url) {
+      const formato=/^data:(image\/(?:jpeg|png|webp|svg\+xml))(?:;charset=[\w-]+)?;base64,/i.exec(url);
+      if(!formato)throw Error('A imagem está indisponível. Atualize o painel.');
+      const tipo=formato[1],extensao=tipo==='image/svg+xml'?'svg':tipo==='image/jpeg'?'jpg':tipo.slice(6);
+      const bytes=Uint8Array.from(atob(url.slice(formato[0].length)),c=>c.charCodeAt(0));
+      baixar(nome+'.'+extensao,bytes,tipo);
+    }
     function render(){
       $$('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===aba)));
-      [inicio,catalogo,pedidos,atendimento,canais,identidade,combinacoes,()=>PDDesempenho.render(main,d,produtos,M)][aba]();
-      const favorita=C.marcas?.find(m=>m.id===d.marca);
-      const logo=$('header img');
-      logo.src=favorita?.negativo||img('logo.svg');
-      logo.alt=favorita?.nome||'Placas Demonstrativas';
+      [inicio,catalogo,pedidos,atendimento,canais,identidade,combinacoes,()=>PDDesempenho.render(main,d,produtos,M),instagram,mercado][aba]();
     }
     const indicador=(titulo,valor,nota)=>`<article class="kpi"><small>${titulo}</small><b>${valor}</b><span>${nota}</span></article>`;
     function inicio(){
-      const marcadas=M.tarefas.filter(t=>d.tarefas[t[0]]).length;
-      const prox=M.tarefas.find(t=>!d.tarefas[t[0]]);
+      const concluida=k=>k==='conta'||d.tarefas[k];
+      const marcadas=M.tarefas.filter(t=>concluida(t[0])).length;
+      const prox=M.tarefas.find(t=>!concluida(t[0]));
       const emAberto=d.pedidos.filter(p=>!M.etapas.slice(-2).includes(p.etapa));
       const precos=Object.values(d.itens).filter(x=>x.preco>0).length;
       const abertos=new Set($$('details[open]').map(e=>e.id));
       const ativo=M.fases.find(f=>f[3].includes(prox));
       main.innerHTML=`<div class="resumo"><div class="intro">
-        <div class="rotulo">PLANO DE ABERTURA <span>•</span> LOJA ONLINE</div>
-        <h1>${h(C.marcas?.find(m=>m.id===d.marca)?.nome||'Placas Demonstrativas')}</h1>
-        <p>22 placas avulsas e 8 kits para apresentar acabamentos na loja. Compare marcas, monte orçamentos e descubra o que mais vende.</p>
-        <div class="acoes">${btn('aba','Ver marcas','primario',5)}${btn('aba','Ver kits','',6)}${btn('aba','Ver catálogo','',1)}</div></div>
-        <div class="mosaico" aria-hidden="true">${C.conceito?'<img class="pd-capa" alt="Ilustração conceitual" src="'+C.conceito+'">':[3,14,8].map(i=>`<img alt="" src="${img(produtos[i].imagem)}">`).join('')}</div></div>
-        <div class="grade indicadores">${indicador('Catálogo','30 produtos','22 avulsas · 8 kits')}${indicador('Preços preenchidos',precos+' / 90','Variações do catálogo')}${indicador('Em andamento',emAberto.length,'Consultas e pedidos registrados')}${indicador('Plano de abertura',marcadas+' / '+M.tarefas.length,'Tarefas concluídas')}</div>
+        <div class="rotulo">PLACAS DEMONSTRATIVAS</div>
+        <h1>${slogan}</h1>
+        <p>Consulte modelos e kits, prepare orçamentos e acompanhe os pedidos da Impresilk.</p>
+        <div class="acoes">${btn('aba','Ver catálogo','primario',1)}${btn('aba','Ver kits','',6)}${btn('aba','Instagram','',8)}</div>
+        <div class="pd-loja">Loja cadastrada · Começo · R$ 0/mês ${link(admin,'Painel da loja')}</div></div>
+        <figure class="mosaico"><img class="pd-capa" alt="Caixa e placa de sala de estar sobre uma amostra de piso" src="${h(C.capa)}"><figcaption>Imagem ilustrativa</figcaption></figure></div>
+        <div class="grade indicadores">${indicador('Catálogo',produtos.length+' produtos',C.modelos.length+' avulsas · '+C.kits.length+' kits')}${indicador('Preços preenchidos',precos+' / '+todos.length,'Variações do catálogo')}${indicador('Em andamento',emAberto.length,'Consultas e pedidos registrados')}${indicador('Plano de abertura',marcadas+' / '+M.tarefas.length,'Tarefas concluídas')}</div>
         <section class="dupla"><div>
         ${tit('Plano de 30 dias','Prazos e responsáveis sugeridos a partir do início da operação.')}
         <div class="cartao plano">${M.fases.map(([id,nome,prazo,lista])=>{
-          const feitas=lista.filter(t=>d.tarefas[t[0]]).length;
+          const feitas=lista.filter(t=>concluida(t[0])).length;
           return `<details id="fase${id}" ${abertos.has('fase'+id)||(!abertos.size&&ativo?.[0]===id)?'open':''}><summary><span class="numero">${id}</span><span>${nome}<small>${prazo}</small></span><span class="contagem">${feitas}/${lista.length}</span></summary>
-          ${lista.map(([k,t,r,ajuda])=>`<label class="tarefa"><input type="checkbox" data-tarefa="${k}" ${d.tarefas[k]?'checked':''}><span><b>${t}</b> <em>${r}</em><small>${ajuda}</small></span></label>`).join('')}</details>`;
+          ${lista.map(([k,t,r,ajuda])=>`<label class="tarefa"><input type="checkbox" data-tarefa="${k}" ${concluida(k)?'checked':''} ${k==='conta'?'disabled':''}><span><b>${t}</b> <em>${r}</em><small>${ajuda}</small></span></label>`).join('')}</details>`;
         }).join('')}</div></div>
         <aside><article class="escuro cartao"><div class="rotulo">${prox?'PRÓXIMA AÇÃO':'REVISÃO'}</div>
         <h3>${prox?.[1]||'Revisar a operação'}</h3><p>${prox?.[3]||'Confira os indicadores e revise os pontos de melhoria.'}</p>
@@ -119,35 +141,71 @@
       });
     }
     function identidade() {
-      const atual=d.marca||'original';
-      const opcoes=C.marcas;
-      main.innerHTML=tit('Nome e logomarca','Compare as quatro propostas com a marca do catálogo. A escolha fica registrada como preferência interna.')+
-        `<article class="pd-atual cartao"><span><img alt="Marca atual do catálogo" src="${img('logo.svg')}"></span>
-        <div><div class="rotulo">PONTO DE PARTIDA</div><h3>Placas Demonstrativas</h3>
-        <p>O nome original funciona bem como descrição do produto. Pode acompanhar a marca escolhida na loja e no perfil do Instagram.</p>
-        ${btn('favorita',atual==='original'?'✓ Em uso no estudo':'Usar a marca original',atual==='original'?'primario':'','original')}</div></article>
-        <div class="pd-marcas">${opcoes.map((m,i)=>`<section class="cartao pd-marca">
-          <div class="pd-logotipo" style="background:${m.fundo}"><img src="${m.logo}" alt="${h(m.nome)}"><strong style="color:${m.cor}">${h(m.frase)}</strong></div>
-          <div class="bloco"><div class="rotulo">${i===0?'MINHA RECOMENDAÇÃO':'PROPOSTA 0'+(i+1)}</div>
-          <h3>${h(m.nome)}</h3><p>${h(m.ideia)}</p>
-          <b>${h(m.publico)}</b>
-          <div class="pd-avatar"><img src="${m.icone}" alt="" style="background:${m.fundo}"><div>${h(m.perfil)}<small>Sugestão de perfil</small></div></div>
-          <div class="acoes">${btn('favorita',atual===m.id?'✓ Minha preferida':'Marcar preferência',atual===m.id?'primario':'',m.id)}${btn('svg','Baixar SVG','texto',m.id)}</div></div>
-        </section>`).join('')}</div>
-        <p>As opções são propostas de identidade. Antes de usar, conferir registro de marca no INPI, domínio, disponibilidade do perfil e direitos de uso da arte. O botão de preferência não altera contas, vitrine, cadastros ou redes sociais.</p>`;
+      main.innerHTML=tit('Marca','Placas Demonstrativas · Identidade aprovada',btn('aba','Ver carrosséis','primario',8))+
+        `<article class="pd-assinatura cartao"><div><div class="rotulo">SLOGAN</div><h2>${slogan}</h2></div>
+          <div class="pd-paleta"><span>Preto #141516</span><span>Amarelo #FFCB26</span><span>Poppins</span></div>
+        </article>
+        <div class="pd-duas">${Object.entries(artes).map(([id,a])=>{
+          const tipo=a.url.startsWith('data:image/svg+xml')?'SVG':a.url.slice(11,a.url.indexOf(';')).toUpperCase();
+          return `<article class="cartao pd-arte"><div class="pd-amostra ${id}"><img src="${h(a.url)}" alt="${id==='capa'?'Imagem ilustrativa da embalagem':'Placas Demonstrativas · '+a.nome}"></div>
+          <div class="pd-legenda"><h3>${a.nome}</h3>${btn('arte','Baixar '+tipo,'',id)}</div></article>`;
+        }).join('')}</div>`;
+    }
+    function instagram(){
+      main.innerHTML=tit('Instagram','Baixe as telas na ordem indicada. A publicação é manual.',
+        `<div class="acoes">${btn('texto','Bio e calendário','','instagram')}${btn('arte','Foto de perfil','','perfil')}</div>`)+
+        C.posts.map((p,i)=>`<article class="cartao bloco pd-post">
+          <div class="cab"><div><div class="rotulo">CARROSSEL 0${i+1} · ${p.slides.length} TELAS</div><h3>${h(p.titulo)}</h3></div>
+          ${btn('legenda','Baixar legenda','primario',i)}</div>
+          <div class="pd-social"><div class="pd-telas">${p.slides.map((s,j)=>`
+            <figure class="pd-slide"><img src="${h(s.url)}" alt="${h(s.alt)}" width="1080" height="1350" loading="lazy">
+            <figcaption>${btn('slide','Baixar tela '+(j+1),'',i+'-'+j)}
+            <details><summary>Texto alternativo</summary><p>${h(s.alt)}</p></details></figcaption></figure>`).join('')}</div>
+            <div class="pd-texto"><b>Legenda</b><p>${h(p.legenda)}</p></div></div></article>`).join('');
+    }
+    function mercado(){
+      const lista=C.concorrentes.map(c=>{
+        const url=https(c.instagram),fonte=https(c.fonteInstagram);
+        const perfil=fonte&&url.match(/^https:\/\/(?:www\.)?instagram\.com\/([a-z0-9._]{1,30})\/?$/i)?.[1];
+        return {nome:c.nome,tipo:c.tipo,produto:c.produto,preco:c.preco,nota:c.nota,site:https(c.site),fonte,url,perfil,
+          responsavel:c.responsavel,registro:/^https:\/\/www\.econodata\.com\.br\/consulta-empresa\/\d{14}-[a-z\d-]+$/.test(c.fonteResponsavel)?https(c.fonteResponsavel):''};
+      });
+      const tipos=[...new Set(lista.map(c=>c.tipo))];
+      main.innerHTML=tit('Mercado','Referências de produtos e perfis comerciais. Os preços observados podem mudar e não indicam volume de vendas.')+
+        `<div class="filtros">
+          ${campo('buscaMercado','Buscar empresa, produto ou perfil','','search','placeholder="Ex.: MDF ou pisos"')}
+          ${selecao('tipoMercado','Concorrência','<option value="" selected>Todos os tipos</option>'+tipos.map(t=>`<option value="${h(t)}">${h(t)}</option>`).join(''))}
+          <label class="pd-filtro-perfil"><input type="checkbox" name="comPerfil">Com Instagram confirmado</label>
+          <span class="resultado" aria-live="polite"></span></div>
+          <div class="pd-duas pd-mercado"></div>`;
+      const busca=$('[name=buscaMercado]'),tipo=$('[name=tipoMercado]'),comPerfil=$('[name=comPerfil]');
+      function filtrar(){
+        const termo=norm(busca.value.trim());
+        const visiveis=lista.filter(c=>(!tipo.value||c.tipo===tipo.value)&&(!comPerfil.checked||c.perfil)
+          &&norm([c.nome,c.produto,c.perfil?'@'+c.perfil:''].join(' ')).includes(termo));
+        $('.resultado').textContent=visiveis.length+' de '+lista.length+' empresas';
+        $('.pd-mercado').innerHTML=visiveis.map(c=>`<article class="cartao bloco pd-concorrente">
+          <div class="rotulo">${h(c.tipo)}</div><h3>${h(c.nome)}</h3>
+          <p>${h(c.produto)}</p><b>${h(c.preco)}</b><p>${h(c.nota)}</p>
+          ${c.responsavel&&c.registro?`<p>${h(c.responsavel)} · ${link(c.registro,'Fonte societária')}</p>`:''}
+          <div class="acoes">${link(c.site,'Fonte do produto')}
+          ${c.perfil?link(c.url,'@'+c.perfil)+link(c.fonte,'Fonte do perfil'):'<small>Instagram sem confirmação</small>'}</div>
+        </article>`).join('')||'<p>Nenhuma empresa encontrada. Revise os filtros.</p>';
+      }
+      busca.oninput=tipo.onchange=comPerfil.onchange=filtrar;
+      filtrar();
     }
     function combinacoes(){
-      main.innerHTML=tit('Kits para testar','8 opções · 24 variações. Escolha um tamanho para todas as placas de cada kit.',btn('kitsCSV','CSV dos kits'))+
+      main.innerHTML=tit('Kits',`${C.kits.length} opções · ${C.kits.flatMap(k=>k.variantes).length} variações. Escolha uma medida para todas as placas de cada kit.`,btn('kitsCSV','Referência em CSV'))+
         `<article class="cartao pd-piloto"><div><img src="${C.conceito}" alt="Ilustração de quatro placas de mostruário de armários"><small>Conceito ilustrativo gerado com IA. As artes do catálogo estão abaixo.</small></div>
         <div class="bloco"><div class="rotulo">PRIMEIRO TESTE SUGERIDO</div><h3>Armários e pisos</h3>
         <p>Compare o KIT07 com as placas de armários avulsas. Em paralelo, teste o KIT01 com lojas de pisos. Use a mesma duração e acompanhe o número de consultas, pedidos pagos e placas por pedido.</p>
-        <p>${link('https://torkstoree.com.br/products/catalogo-de-projetos-para-amostras-de-mdf','A Tork Store')} declara mais de 99 vendas de um catálogo para MDF. É um produto diferente, com 20 folhas. A demanda pelos nossos modelos ainda precisa ser medida.</p>
-        <div class="acoes">${btn('produto','Ver KIT07','primario','KIT07')}${btn('aba','Mais vendidos','',7)}</div></div></article>
+        <div class="acoes">${btn('produto','Ver KIT07','primario','KIT07')}${btn('aba','Mais vendidos','',7)}${btn('aba','Ver mercado','',9)}</div></div></article>
         <div class="pd-marcas">${C.kits.map(k=>`<section class="cartao bloco"><div class="rotulo">${k.codigo} · ${k.codigos.length} PLACAS</div>
           <h3>${h(k.nome)}</h3><b>${h(k.publico)}</b><p>${h(k.descricao)}</p>${composicao(k)}
           <p>${h(k.hipotese)}</p><div class="acoes">${btn('produto','Ficha e preço','',k.codigo)}${btn('novo','+ Orçamento','primario',k.codigo)}</div></section>`).join('')}</div>
-        <div class="nota"><b>Na Nuvemshop</b><p>O CSV prepara produtos independentes e ocultos. Se o conjunto compartilhar o saldo com as placas avulsas, use a função de kits nativos no painel, quando disponível. Não cadastre o mesmo conjunto das duas formas.</p>
-        ${link('https://atendimento.nuvemshop.com.br/pt_BR/vendas/como-criar-e-vender-kits-de-produtos-na-minha-loja-nuvemshop','Ver guia de kits')}</div>`;
+        <div class="nota"><b>Cadastro manual no plano Começo</b><p>Use o CSV como referência. Antes de cadastrar um kit, reserve as placas que o compõem e confira os saldos das avulsas. Registre cada tamanho com o seu SKU. Evite duplicar um produto já cadastrado.</p>
+        ${link(admin,'Painel da loja')}</div>`;
     }
     function composicao(k){
       return `<div class="pd-componentes">${k.codigos.map(c=>{
@@ -156,24 +214,29 @@
       }).join('')}</div>`;
     }
     function catalogo(){
-      main.innerHTML=tit('Catálogo','22 modelos do PDF. Abra uma placa para preencher a ficha de cada medida.',btn('csv','Arquivos Nuvemshop','primario'))+
+      main.innerHTML=tit('Catálogo',`${C.modelos.length} modelos para cadastro manual no plano Começo. Abra uma placa para ver a foto, a descrição e os códigos de cada medida.`,btn('csv','Cadastro na Nuvemshop','primario'))+
         `<div class="filtros">${campo('busca','Buscar por código ou ambiente',busca,'search','placeholder="Ex.: bancada ou PDM02"')}
           ${selecao('categoria','Categoria',opts(['Todas as categorias',...grupos],grupo))}<span class="resultado" aria-live="polite"></span></div>
           <div class="produtos grade"></div>`;
       function lista(){
         const visiveis=C.modelos.filter(p=>(!grupo||p.categoria===grupo)&&norm([p.codigo,p.ambiente,p.categoria].join(' ')).includes(norm(busca.trim())));
-        $('.resultado').textContent=visiveis.length+' de 22 modelos';
+        $('.resultado').textContent=visiveis.length+' de '+C.modelos.length+' modelos';
         $('.produtos').innerHTML=visiveis.map(p=>`<button class="produto cartao" data-acao="produto" data-valor="${p.codigo}">
-        <img src="${img(p.imagem)}" alt=""><span class="conteudo"><small>${p.codigo} · ${p.categoria}</small><b>${p.ambiente}</b><span>${p.variantes.filter(v=>d.itens[v.sku]?.preco).length}/3 preços definidos  ↗</span></span></button>`).join('')||'<p>Nenhum modelo encontrado. Confira o código ou a categoria.</p>';
+        <img src="${img(p.imagem)}" alt=""><span class="conteudo"><small>${h(p.codigo)} · ${h(p.categoria)}</small><b>${h(p.ambiente)}</b><span>${p.variantes.filter(v=>d.itens[v.sku]?.preco).length}/${p.variantes.length} preços definidos  ↗</span></span></button>`).join('')||'<p>Nenhum modelo encontrado. Confira o código ou a categoria.</p>';
       }
       $('[name=busca]').oninput=e=>{busca=e.target.value;lista()};
       $('[name=categoria]').onchange=e=>{grupo=e.target.selectedIndex?e.target.value:'';lista()};lista();
     }
     function produto(codigo) {
       const p=produtos.find(x=>x.codigo===codigo);
-      editar(codigo+' · '+p.ambiente,`<div class="ficha"><img src="${img(p.imagem)}" alt="${h(p.ambiente)}"><div><b>${h(p.categoria)} · ${p.codigos?p.codigos.length+' placas por kit':'pág. '+p.pagina}</b><p>${p.descricao}</p>
-        ${btn('novo','+ Orçamento','',codigo)}</div></div>${p.codigos?composicao(p):''}
-        <p>Os valores ficam no controle interno. O arquivo de pré-cadastro mantém os itens ocultos e sob consulta. Campos vazios indicam dados a confirmar.</p>
+      editar(codigo+' · '+p.ambiente,`<div class="ficha"><img src="${img(p.imagem)}" alt="${h(p.ambiente)}"><div><b>${h(p.categoria)} · ${p.codigos?p.codigos.length+' placas por kit':'pág. '+p.pagina}</b><p>${h(p.descricao)}</p>
+        <div class="acoes">${btn('novo','+ Orçamento','',codigo)}${p.codigos?'':btn('foto','Baixar imagem','',codigo)}</div></div></div>${p.codigos?composicao(p):''}
+        <details class="pd-manual"><summary>Cadastro manual · Plano Começo</summary>
+        <p>Nome sugerido</p><b>${h(p.codigos?'Kit '+codigo+' | '+p.nome:'Placa demonstrativa '+codigo+' | '+p.ambiente)}</b>
+        <p>Variação por tamanho</p>${p.variantes.map(({sku,ladoCm:n})=>`<div>${n} × ${n} cm · <b>${h(sku)}</b></div>`).join('')}
+        <p>Copie a descrição e anexe ${p.codigos?'as imagens das placas do kit':'a imagem'}. Mantenha o produto oculto até validar a oferta. ${link(admin,'Painel da loja')}</p>
+        ${p.codigos?'<div class="acoes">'+p.codigos.map(c=>btn('foto','Baixar '+c,'',c)).join('')+'</div>':''}</details>
+        <p>Os valores abaixo ficam na Central. O cadastro na loja é manual.</p>
         ${p.variantes.map(({sku,ladoCm:n},i)=>{
           const v=d.itens[sku]||{};
           return `<details class="variante" data-sku="${sku}" ${i===0?'open':''}><summary>${n} × ${n} cm · ${sku}<span class="contagem">${brl(v.preco)}</span></summary>
@@ -201,21 +264,22 @@
         function saldo(){
           const out=el.querySelector('.saldo');
           try{
-            const [c,p,t]=['c','p','t'].map(k=>M.centavos(el.querySelector('[name="'+el.dataset.sku+k+'"]').value));
-            const sobra=Math.round(p*(1-t/10000))-c;
-            out.textContent=c!=null&&p>0&&t!=null&&t<=10000?`Após custo e taxas, sobram ${brl(sobra)} por ${p.codigos?'kit':'peça'} (${(100*sobra/p).toFixed(1).replace('.',',')}%). Frete e demais despesas à parte.`:'Preencha custo, preço e taxas para simular a margem.';
+            const [c,preco,t]=['c','p','t'].map(k=>M.centavos(el.querySelector('[name="'+el.dataset.sku+k+'"]').value));
+            const sobra=Math.round(preco*(1-t/10000))-c;
+            out.textContent=c!=null&&preco>0&&t!=null&&t<=10000?`Após custo e taxas, sobram ${brl(sobra)} por ${p.codigos?'kit':'peça'} (${(100*sobra/preco).toFixed(1).replace('.',',')}%). Frete e demais despesas à parte.`:'Preencha custo, preço e taxas para simular a margem.';
           }catch{out.textContent='Confira os valores informados.'}
         }
         el.oninput=saldo;saldo();
       });
     }
     function arquivos(){
-      editar('Pré-cadastro na Nuvemshop',`<p>Crie as oito categorias e confira a função de importação no seu plano. Os arquivos abaixo criam produtos novos com saldo de venda bloqueado em zero. As imagens são anexadas separadamente.</p>
-        <h3>1. Validar o PDP04</h3><p>Em uma loja vazia, use o primeiro arquivo como referência para cadastrar o modelo manualmente. Confira as três variações, o agrupamento, a visibilidade e a opção sob consulta.</p>
-        ${btn('lote','Baixar piloto · 3 SKUs','',1)}
-        <h3>2. Completar o catálogo</h3><p>Compare as colunas com a exportação da loja. Importe o restante apenas uma vez, sem atualizar itens existentes. Confira o resultado antes de repetir qualquer carga.</p>
-        ${btn('lote','Baixar outros 21 · 63 SKUs','',2)}
-        <p>${link('https://atendimento.nuvemshop.com.br/pt_BR/importar-e-exportar-produtos/como-cadastrar-produtos-de-forma-massiva','Guia de importação')}</p>`);
+      const [piloto,...resto]=C.modelos;
+      editar('Cadastro manual na Nuvemshop',`<p>Loja cadastrada no plano Começo, R$ 0 por mês. Use as fichas e as planilhas abaixo como referência para digitar os produtos no painel. Não é preciso mudar de plano.</p>
+        <div class="acoes">${link(admin,'Painel da loja')}${link(loja(),'Abrir loja')}</div>
+        <h3>1. Conferir ${h(piloto.codigo)}</h3><p>Procure o código antes de cadastrar. Confira nome, categoria, descrição e imagem. Em Tamanho, crie cada medida com o SKU da ficha. Para o piloto, mantenha o produto oculto, sob consulta e com estoque de venda zerado.</p>
+        ${btn('lote','Baixar piloto · '+piloto.variantes.length+' SKUs','',1)}
+        <h3>2. Completar o catálogo</h3><p>Repita a conferência para as demais placas. Cadastre apenas as ofertas aprovadas. As planilhas de referência trazem produtos ocultos e não enviam dados à loja.</p>
+        <div class="acoes">${btn('lote','Outros '+resto.length+' modelos · '+resto.flatMap(m=>m.variantes).length+' SKUs','',2)}${btn('kitsCSV','Referência de '+C.kits.length+' kits')}</div>`);
     }
     function pedidos(){
       const pagos=d.pedidos.filter(p=>M.etapas.slice(3,7).includes(p.etapa));
@@ -234,7 +298,7 @@
     function pedido(id,codigo){
       const p=d.pedidos.find(x=>x.id===id);
       function linha(l) {
-        return `<div class="item">${selecao('sku','Modelo e tamanho',produtos.map(m=>`<optgroup label="${m.ambiente}">${m.variantes.map(v=>`<option value="${v.sku}" ${v.sku===l?.sku?'selected':''}>${m.codigo} · ${v.ladoCm} × ${v.ladoCm} cm</option>`).join('')}</optgroup>`).join(''))}
+        return `<div class="item">${selecao('sku','Modelo e tamanho',produtos.map(m=>`<optgroup label="${h(m.ambiente)}">${m.variantes.map(v=>`<option value="${v.sku}" ${v.sku===l?.sku?'selected':''}>${m.codigo} · ${v.ladoCm} × ${v.ladoCm} cm</option>`).join('')}</optgroup>`).join(''))}
           ${campo('qtd','Qtd.',l?.qtd??1,'number','min="1" max="99999" required')}${btn('retirar','Retirar','texto')}</div>`;
       }
       editar(p?'Editar orçamento':'Novo orçamento',`<p>Use um código de atendimento ou de pedido. Guarde dados pessoais apenas nos canais próprios da loja.</p>
@@ -261,35 +325,50 @@
         $$('.item').forEach(l=>{const valor=d.itens[l.querySelector('select').value]?.preco, qtd=Number(l.querySelector('input').value);if(!valor||qtd<1||!Number.isInteger(qtd))certo=false;else t+=valor*qtd});
         $('#estimativa').textContent=certo?'Soma dos produtos pelas fichas, sem frete • '+brl(t):'Estimativa indisponível. Confira preços e quantidades.';
         $('.confirmacao').hidden=!M.etapas.slice(3,7).includes($('[name=etapa]').value);
-        $$('[data-acao=retirar]').forEach(b=>b.disabled=$$('.item').length===1);
+        const totalLinhas=$$('.item').length;
+        $$('[data-acao=retirar]').forEach(b=>b.disabled=totalLinhas===1);
+        $('[data-acao=somar]').disabled=totalLinhas>=todos.length;
       }
-      $('[data-acao=somar]').onclick=()=>{if($$('.item').length<90)$('#linhas').insertAdjacentHTML('beforeend',linha());calcular()};
+      $('[data-acao=somar]').onclick=()=>{
+        const usados=new Set($$('#linhas select').map(s=>s.value));
+        const sku=todos.find(c=>!usados.has(c));
+        if(sku&&$$('.item').length<todos.length)$('#linhas').insertAdjacentHTML('beforeend',linha({sku}));
+        calcular();
+      };
       $('#linhas').onclick=e=>{if(e.target.dataset.acao==='retirar'&&$$('.item').length>1){e.target.closest('.item').remove();calcular()}};
       modal.querySelector('form').oninput=calcular;calcular();
     }
     function atendimento(){
-      main.innerHTML=tit('Atendimento com IA','Configuração proposta para o Nuvem Chat. Nenhum canal conectado por este painel.')+`
+      main.innerHTML=tit('Atendimento com IA','Comece com atendimento humano e zero respostas cobradas. A IA está em estudo. Nenhum serviço de IA contratado por este painel.')+`
         <div class="dupla"><div><article class="cartao bloco">
         <div class="rotulo">01 / CONFIGURAÇÃO</div><h3>Assistente de vendas</h3>
-        <p>Em Chat › Configurações, aplique os blocos de Preferências, Biblioteca e Atendimento humano. Se o Lumi estiver disponível, use a instrução inicial. Confira os requisitos da conta e as políticas da Impresilk.</p>
+        <p>Revise os blocos de Preferências, Biblioteca e Atendimento humano. Use apenas o simulador enquanto a operação não aprovar a ativação e os custos.</p>
         <blockquote>Olá! Sou o assistente virtual da Placas Demonstrativas. Qual produto você quer mostrar aos clientes da sua loja?</blockquote>
         <div class="acoes">${btn('texto','Ler orientações','primario','atendimento')}${btn('baixar','Baixar instruções','','atendimento')}</div></article>
         <article class="cartao bloco"><div class="rotulo">02 / VALIDAÇÃO</div><h3>15 conversas para testar</h3>
         <p>Abra Chat › Configurações › Testar. A IA deve identificar modelo, medida e quantidade. A equipe assume preço, prazo, frete, personalização, pagamento e pós-venda. Se a transferência não funcionar, mantenha atendimento manual.</p>
         <div class="acoes">${btn('texto','Ver casos','','testes')}${btn('baixar','Baixar roteiro','','testes')}</div></article>
-        <article class="cartao bloco"><div class="rotulo">03 / ATIVAÇÃO</div><h3>Conectar a linha DDD 11</h3>
+        <article class="cartao bloco"><div class="rotulo">03 / APÓS APROVAÇÃO</div><h3>Conectar a linha DDD 11</h3>
         <p>Teste a nova linha no WhatsApp Business e valide o portfólio da Meta. Depois da aprovação do piloto, confira o catálogo visível e conecte o WhatsApp em Canais. Só anuncie resposta automática no Instagram após validar a opção na conta.</p>
         ${link('https://atendimento.nuvemshop.com.br/pt_BR/configure-seu-assistente/como-conectar-meu-assistente-virtual-do-nuvem-chat-ao-whatsapp','Ver instruções oficiais')}</article></div>
         <aside><article class="cartao bloco"><h3>Simulador de custo mensal</h3>
-        <p>Exemplo editável com mensalidade da loja e mensagens enviadas pela IA.</p>
-        ${selecao('plano','Plano mensal',opts(['Começo','Essencial','Impulso','Escala'],'Começo'))}
-        ${campo('mensagens','Respostas da IA no mês',100,'number','min="0" max="1000000" required')}
+        <p>Plano atual · Começo, R$ 0/mês. Compare o custo de respostas pagas. Esta simulação não ativa mensagens, altera o plano nem contrata serviços.</p>
+        ${selecao('plano','Plano para simular',opts(M.planos,'Começo'))}
+        ${campo('mensagens','Respostas cobradas no mês',0,'number','min="0" max="1000000" required')}
         <div class="nota" id="custo" role="status"></div>
-        <p>Estimativa de 17/12/2026. Some as tarifas aplicáveis da Meta, a linha, o domínio, os aplicativos e as taxas de venda. Confira no painel se o plano inclui importação por CSV.</p>
+        <div id="comparativo" aria-live="polite"></div>
+        <p>Estimativa de 17/12/2026. Confira as tarifas antes de ativar. Linha, Meta, domínio, aplicativos e taxas de venda ficam à parte.</p>
         ${link('https://www.nuvemshop.com.br/planos-e-precos','Planos da Nuvemshop')}<br>${link('https://atendimento.nuvemshop.com.br/pt_BR/ativar-nuvem-chat/qual-o-custo-do-nuvem-chat','Tarifas do Nuvem Chat')}</article></aside></div>`;
       function simular(){
         const plano=$('[name=plano]').value, qtd=$('[name=mensagens]');
-        $('#custo').innerHTML=qtd.validity.valid?`<strong>${brl(M.custos(plano,+qtd.value))}</strong><br>${brl(M.custos(plano,0))} pela loja + ${brl(M.custos(plano,1)-M.custos(plano,0))} por resposta.`:'Digite um número inteiro de 0 a 1.000.000.';
+        const n=Number(qtd.value);
+        if(!qtd.value.trim()||!Number.isInteger(n)||n<0||n>1000000||qtd.validity?.valid===false){
+          $('#custo').textContent='Digite um número inteiro de 0 a 1.000.000.';
+          $('#comparativo').textContent='';
+          return;
+        }
+        $('#custo').innerHTML=`<strong>${brl(M.custos(plano,n))}</strong><br>${brl(M.custos(plano,0))} pela loja + ${brl(M.custos(plano,1)-M.custos(plano,0))} por resposta.`;
+        $('#comparativo').innerHTML=M.planos.map(p=>`<div class="pd-custo"><span>${h(p)}${p==='Começo'?' · atual':''}</span><b>${brl(M.custos(p,n))}</b></div>`).join('');
       }
       $('[name=plano]').onchange=simular;$('[name=mensagens]').oninput=simular;simular();
     }
@@ -297,16 +376,16 @@
       const c=d.canais;
       main.innerHTML=tit('Canais de venda','Salve os destinos já confirmados. Os atalhos abrem a página oficial de cada canal.')+`
         <div class="dupla"><div>
-        <article class="cartao bloco"><h3>Loja nova na Nuvemshop</h3>
-        <p>Usar o cadastro da Impresilk Comunicação Visual Ltda. Confira o CNPJ com o financeiro e valide recebimento, nota e frete antes de vender. Mantenha a loja em preparação até avaliar o piloto.</p>
-        <div class="acoes">${c.loja?link(c.loja,'Abrir loja'):link('https://www.nuvemshop.com.br/monte-sua-loja-virtual','Criar loja')}${link('https://www.nuvemshop.com.br/login','Painel da loja')}${btn('csv','Pré-cadastro')}</div></article>
+        <article class="cartao bloco"><div class="rotulo">LOJA CADASTRADA</div><h3>Nuvemshop · Começo · R$ 0/mês</h3>
+        <p>Use o plano gratuito e cadastre os produtos manualmente. Revise com a Impresilk os dados fiscais, o recebimento, a nota e o frete antes de vender.</p>
+        <div class="acoes">${link(loja(),'Abrir loja')}${link(admin,'Painel da loja')}${btn('csv','Cadastro manual')}</div></article>
         <article class="cartao bloco"><h3>WhatsApp Business · DDD 11</h3><p>Solicite linha nova no CNPJ da Impresilk com SMS, chamadas e chip ou eSIM. Peça confirmação do DDD 11 para a sede em Minas, preço final, cobertura, fidelidade e recuperação do número.</p>
         <div class="acoes">${c.telefone?link('https://wa.me/55'+c.telefone,'Abrir WhatsApp'):''}${link('https://flexempresas.claro.com.br/','Claro Empresas')}${link('https://vivo.com.br/para-empresas/produtos-e-servicos/servicos-essenciais/movel/planos-lite','Vivo Empresas')}</div></article>
-        <article class="cartao bloco"><h3>Instagram</h3><p>Comece com três publicações fixadas. Demonstre um piso, compare três escolhas na cozinha e mostre como pedir uma cotação.</p>
-        <div class="acoes">${btn('texto','Bio e calendário','','instagram')}${btn('baixar','Baixar textos','','instagram')}${link('https://www.instagram.com/'+(c.instagram?c.instagram+'/':'accounts/emailsignup/'),c.instagram?'Abrir perfil':'Criar perfil')}</div></article>
+        <article class="cartao bloco"><h3>Instagram</h3><p>Revise a bio, a apresentação da marca e os carrosséis de pisos e armários. Comece atendendo as mensagens do Direct manualmente.</p>
+        <div class="acoes">${btn('aba','Ver carrosséis','primario',8)}${btn('texto','Bio e calendário','','instagram')}${link('https://www.instagram.com/'+(c.instagram?c.instagram+'/':'accounts/emailsignup/'),c.instagram?'Abrir perfil':'Criar perfil')}</div></article>
         </div><aside><form id="canais" class="cartao bloco"><h3>Atalhos da operação</h3>
         <p>Este registro não cria contas nem conecta a IA.</p>
-        ${campo('loja','URL pública da loja',c.loja,'url','placeholder="https://…" maxlength="250"')}
+        ${campo('loja','URL pública da loja',loja(),'url','placeholder="https://…" maxlength="250"')}
         ${campo('telefone','WhatsApp dedicado',c.telefone,'tel','placeholder="(11) 9XXXX-XXXX" maxlength="15"')}
         ${campo('instagram','Usuário do Instagram',c.instagram,'text','placeholder="@perfil" maxlength="31"')}
         <button type="submit" class="primario">Salvar atalhos</button></form></aside></div>`;
@@ -347,17 +426,20 @@
         if(a==='pedido')pedido(v);
         if(a==='novo')pedido(null,v);
         if(a==='csv')arquivos();
-        if(a==='lote')baixar(v==='1'?'01-Piloto-PDP04.csv':'02-Outros-21-modelos.csv',globalThis.gerarCsvNuvemshop(v==='1'?C.modelos.slice(0,1):C.modelos.slice(1)),'text/csv;charset=utf-8');
+        if(a==='lote')baixar(v==='1'?'01-Piloto-PDP04.csv':'02-Outros-'+(C.modelos.length-1)+'-modelos.csv',globalThis.gerarCsvNuvemshop(v==='1'?C.modelos.slice(0,1):C.modelos.slice(1)),'text/csv;charset=utf-8');
         if(a==='backup')baixar('Placas-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(d,null,2),'application/json');
         if(a==='restaurar'&&local)restaurar();
         if(a==='kitsCSV')baixar('Kits-independentes-ocultos.csv',C.csvKits,'text/csv;charset=utf-8');
-        if(a==='favorita'){
-          atualizar(x=>x.marca=v);render();avisar('Preferência interna registrada. A loja permanece igual.');
-          $('[data-acao=favorita][data-valor="'+v+'"]').focus({preventScroll:true});
+        if(a==='arte')baixarImagem('Placas-Demonstrativas-'+artes[v].arquivo,artes[v].url);
+        if(a==='foto')baixarImagem(v,img(produtos.find(p=>p.codigo===v).imagem));
+        if(a==='slide'){
+          const [i,j]=v.split('-'),slide=C.posts[i].slides[j];
+          baixarImagem(slide.arquivo.replace(/\.jpg$/i,''),slide.url);
         }
-        if(a==='svg'){
-          const marca=C.marcas.find(m=>m.id===v);
-          baixar(marca.id+'.svg',Uint8Array.from(atob(marca.logo.split(',')[1]),c=>c.charCodeAt(0)),'image/svg+xml');
+        if(a==='legenda'){
+          const post=C.posts[v];
+          const textos=post.slides.map((s,j)=>`${j+1}. ${s.arquivo}\n${s.alt}`).join('\n\n');
+          baixar('0'+(Number(v)+1)+'-legenda.txt',post.legenda+'\n\nORDEM E TEXTOS ALTERNATIVOS\n\n'+textos);
         }
         if(a==='texto'){
           editar(({instagram:'Instagram',testes:'Roteiro de testes',atendimento:'Configuração da IA'})[v],`<pre>${h(C[v])}</pre>${btn('baixar','Baixar texto','primario',v)}`);

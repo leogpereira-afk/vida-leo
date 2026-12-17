@@ -8,7 +8,8 @@ const categorias={
 const composicoes=[
   ['PDP04','PDP05'],['PDP04','PDE01','PDP09'],['PDP12','PDA01'],
   ['PDF01','PDA02'],['PDTI01','PDM01'],['PDC01','PDM02'],
-  ['PDA03','PDE02'],['PDDO01','PDM04']
+  ['PDA03','PDE02'],['PDDO01','PDM04'],['PDP04','PDP09'],
+  ['PDA02','PDA04'],['PDM01','PDC01'],['PDDO02','PDF02','PDM03']
 ];
 function produto(codigo,categoria){
   const tamanhos=[15,30,40];
@@ -29,11 +30,23 @@ export function placasFixture(M){
   }
   const imagens={'logo.svg':vazio};
   for(const p of [...modelos,...kits])imagens[p.imagem]=vazio;
-  const marcas=Array.from({length:4},(_,i)=>({
-    id:'opcao'+i,nome:'Opção '+i,logo:vazio,icone:vazio,fundo:'#fff',cor:'#000',
-    frase:'Teste',ideia:'Exemplo',publico:'Teste',perfil:'Exemplo'
+  const imagem=(tipo,dados)=>'data:image/'+tipo+';base64,'+Buffer.from(dados).toString('base64');
+  const posts=[2,3,3].map((n,i)=>({
+    titulo:'Carrossel '+(i+1),legenda:'Legenda '+(i+1)+'\n<teste>',
+    slides:Array.from({length:n},(_,j)=>({
+      arquivo:i+'-'+j+'.jpg',alt:'Texto alternativo '+i+'-'+j,url:imagem('jpeg','tela'+i+'-'+j)
+    }))
   }));
-  return {modelos,kits,marcas,imagens,conceito:vazio,loja:'<title>Teste</title>',
-    atendimento:'Teste',testes:'Casos fictícios',instagram:'Exemplo',
+  const concorrentes=[
+    {nome:'Exemplo Árvore',tipo:'Direto',produto:'Catálogo de MDF',preco:'Sob consulta',site:'https://teste.invalid/produto',
+      instagram:'https://www.instagram.com/teste_ficticio/',fonteInstagram:'https://teste.invalid/',nota:'Material de teste',
+      responsavel:'Dado excluído',fonteResponsavel:'https://teste.invalid/privado'},
+    {nome:'Exemplo B',tipo:'Indireto',produto:'Pisos',preco:'Sem preço',site:'https://outra.invalid/',instagram:'',fonteInstagram:'',nota:'Teste'},
+    {nome:'Exemplo C',tipo:'Direto',produto:'<iframe>',preco:'',site:'javascript:alert(1)',
+      instagram:'https://instagram.com.exemplo.invalid/teste/',fonteInstagram:'http://inseguro.invalid/',nota:'<script>'}
+  ];
+  const identidade={assinatura:vazio,clara:vazio,perfil:imagem('png','perfil')};
+  return {modelos,kits,identidade,posts,concorrentes,imagens,capa:imagem('jpeg','capa'),conceito:vazio,loja:'<title>Teste</title>',
+    lojaUrl:'https://loja.invalid/',atendimento:'Teste',testes:Array.from({length:15},(_,i)=>'Caso '+(i+1)).join('\n'),instagram:'Exemplo',
     csvKits:['SKU,Exibir na loja',...kits.flatMap(k=>k.variantes.map(v=>v.sku+',NÃO'))].join('\r\n')};
 }

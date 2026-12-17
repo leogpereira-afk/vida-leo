@@ -123,7 +123,7 @@ test('o carregador mantém a sessão fora da URL e recusa respostas sem acesso, 
   await assert.rejects(a.abrir(),/catálogo mudou/i);
   assert.equal(requisicoes.length,4);
   for(const {url,op} of requisicoes){
-    assert.match(url.pathname,/\/leo-placas-conteudo$/);
+    assert.match(url.pathname,/\/leo-placas-conteudo-2$/);
     assert.doesNotMatch(String(url),/sessao-ficticia/);
     assert.equal(op.headers.Authorization,'Bearer sessao-ficticia');
     assert.equal(op.cache,'no-store');
@@ -279,15 +279,18 @@ test('valores em centavos e simulador de IA distinguem ausência, zero, centavos
   assert.throws(()=>M.custos('Plano inválido',0));
 });
 
-test('a Central aceita 22 modelos, 8 kits e 90 SKUs sem imagens ou catálogo públicos',()=>{
+test('a Central aceita 22 modelos, 12 kits e 102 SKUs sem imagens ou catálogo públicos',()=>{
   const {ctx,M}=app(),{modelos,kits,imagens}=ctx.PDConteudo;
   assert.equal(modelos.length,22);
   assert.equal(new Set(modelos.map(m=>m.codigo)).size,22);
   assert.equal(new Set(modelos.map(m=>m.categoria)).size,8);
   assert.equal(new Set(modelos.flatMap(m=>m.variantes.map(v=>v.sku))).size,66);
-  assert.equal(kits.length,8);
+  assert.equal(kits.length,12);
   const produtos=[...modelos,...kits],skus=produtos.flatMap(m=>m.variantes.map(v=>v.sku));
-  assert.equal(new Set(skus).size,90);
+  assert.equal(produtos.length,34);
+  assert.equal(new Set(skus).size,102);
+  for(const codigo of ['KIT09','KIT10','KIT11','KIT12'])assert.ok(skus.includes(codigo+'-40'));
+  assert.throws(()=>M.validar({...M.inicial(),itens:{'KIT13-15':item}}));
   for(const m of produtos) {
     assert.deepEqual(structuredClone(m.variantes),[15,30,40].map(ladoCm=>({sku:m.codigo+'-'+ladoCm,ladoCm})));
     assert.ok(imagens[m.imagem]);
@@ -310,7 +313,7 @@ test('restaurar a ficha e validar pedidos de kits independe do download do catá
 });
 
 // O linkedom não exibe janelas nativas e aqui não precisamos de um temporizador real.
-function abrirPainel(t) {
+function abrirPainel(t,preparar) {
   const a=app({painelReal:true});
   const proto=Object.getPrototypeOf(a.document.createElement('dialog'));
   for(const [nome,fn] of Object.entries({showModal(){this.open=true},close(){this.open=false}})){
@@ -320,31 +323,176 @@ function abrirPainel(t) {
   }
   a.ctx.setInterval=()=>0;
   a.ctx.clearInterval=()=>{};
+  preparar?.(a);
   const sair=a.abrir();
   return {...a,sair,painel:a.document.querySelector('#pd-painel').shadowRoot};
 }
 
-test('o painel grava só o identificador da preferência e não incorpora o acervo no backup',t=>{
-  const a=abrirPainel(t);
-  a.painel.querySelector('nav [data-valor="5"]').click();
-  assert.equal(a.painel.querySelectorAll('.pd-marca').length,4);
-  a.painel.querySelector('[data-acao=favorita][data-valor=opcao2]').click();
-  const salvo=a.run('lerEstadoLocal().empresasPJ[0].placasDemonstrativas');
-  assert.deepEqual(structuredClone(salvo),{...structuredClone(a.M.inicial()),marca:'opcao2'});
+function capturarArquivos(a){
+  const arquivos=[];
+  a.ctx.URL=class extends URL {
+    static createObjectURL(blob){arquivos.push(blob);return 'blob:teste'}
+  };
+  return arquivos;
+}
+
+test('a marca aprovada prevalece sobre a preferência antiga sem modificar os dados salvos',async t=>{
+  const a=abrirPainel(t,a=>a.run("emp.placasDemonstrativas={...PDModelo.inicial(),marca:'opcao2',tarefas:{catalogo:true}}"));
+  const arquivos=capturarArquivos(a),antes=a.run('JSON.stringify(emp.placasDemonstrativas)');
+  const q=s=>a.painel.querySelector(s);
+  assert.equal(a.painel.querySelectorAll('nav button').length,10);
+  assert.equal(q('h1').textContent,'Da amostra ao ambiente.');
+  assert.equal(q('header img').getAttribute('alt'),'Placas Demonstrativas');
+  assert.equal(q('.pd-capa').getAttribute('src'),a.ctx.PDConteudo.capa);
+  assert.match(q('.indicadores').textContent,/34 produtos.*22 avulsas · 12 kits.*0 \/ 102/s);
+  assert.ok(q('[data-tarefa=conta]').hasAttribute('checked'));
+  assert.ok(q('[data-tarefa=conta]').hasAttribute('disabled'));
+  q('nav [data-valor="5"]').click();
+  assert.equal(a.painel.querySelectorAll('.pd-arte').length,4);
+  assert.equal(q('[data-acao=favorita]'),null);
+  for(const button of a.painel.querySelectorAll('[data-acao=arte]'))button.click();
+  assert.deepEqual(arquivos.map(b=>b.type),['image/svg+xml','image/svg+xml','image/png','image/jpeg']);
+  assert.equal(await arquivos[2].text(),'perfil');
+  assert.equal(a.run('JSON.stringify(emp.placasDemonstrativas)'),antes);
+  const salvo=JSON.parse(antes);
   assert.throws(()=>a.M.validar({...salvo,marca:'opção inválida'}));
   assert.throws(()=>a.M.validar({...salvo,imagens:{}}));
   assert.doesNotThrow(()=>a.run('validarBackup(E)'));
   a.sair();
 });
 
-test('os oito kits aparecem com as respectivas placas e a exportação dos kits usa o conteúdo recebido',async t=>{
+test('o Instagram apresenta e baixa cada tela e legenda na ordem recebida, incluindo textos alternativos',async t=>{
+  const a=abrirPainel(t),arquivos=capturarArquivos(a),{painel}=a;
+  painel.querySelector('nav [data-valor="8"]').click();
+  assert.equal(painel.querySelectorAll('.pd-slide').length,8);
+  assert.equal(painel.querySelectorAll('.pd-post').length,3);
+  assert.equal(painel.querySelector('main teste'),null);
+  assert.equal(painel.querySelector('main a'),null);
+  for(const [i,p] of a.ctx.PDConteudo.posts.entries()){
+    const post=painel.querySelectorAll('.pd-post')[i];
+    assert.equal(post.querySelector('h3').textContent,p.titulo);
+    post.querySelector('[data-acao=legenda]').click();
+    const legenda=await arquivos.pop().text();
+    assert.ok(legenda.startsWith(p.legenda));
+    for(const [j,s] of p.slides.entries()){
+      const tela=post.querySelectorAll('.pd-slide')[j];
+      assert.ok(legenda.includes(s.arquivo)&&legenda.includes(s.alt));
+      assert.equal(tela.querySelector('img').getAttribute('alt'),s.alt);
+      assert.equal(tela.querySelector('details p').textContent,s.alt);
+      tela.querySelector('[data-acao=slide]').click();
+      const blob=arquivos.pop();
+      assert.equal(blob.type,'image/jpeg');
+      assert.equal(await blob.text(),'tela'+i+'-'+j);
+    }
+  }
+  assert.equal(a.run('emp.placasDemonstrativas'),undefined);
+  a.sair();
+});
+
+test('Mercado filtra fontes e perfis válidos sem expor dados sem fonte societária ou fazer requisições',t=>{
+  const a=abrirPainel(t),q=s=>a.painel.querySelector(s),lista=()=>a.painel.querySelectorAll('.pd-concorrente');
+  let acessos=0;
+  a.ctx.fetch=()=>acessos++;
+  q('nav [data-valor="9"]').click();
+  assert.equal(lista().length,3);
+  assert.equal(q('main script,main iframe,main img'),null);
+  assert.doesNotMatch(q('main').innerHTML,/Dado excluído|privado|javascript:|inseguro|exemplo.invalid/);
+  for(const link of a.painel.querySelectorAll('main a')){
+    assert.equal(new URL(link.getAttribute('href')).protocol,'https:');
+    assert.equal(link.getAttribute('rel'),'noopener noreferrer');
+  }
+  const busca=q('[name=buscaMercado]'),tipo=q('[name=tipoMercado]'),perfil=q('[name=comPerfil]');
+  busca.value='arvore';busca.oninput();
+  assert.equal(lista().length,1);
+  busca.value='@teste_ficticio';busca.oninput();
+  assert.equal(lista().length,1);
+  busca.value='';perfil.checked=true;perfil.onchange();
+  assert.equal(lista().length,1);
+  assert.equal(lista()[0].querySelectorAll('a').length,3);
+  tipo.querySelector('[value=Indireto]').selected=true;tipo.onchange();
+  assert.equal(lista().length,0);
+  perfil.checked=false;perfil.onchange();
+  assert.equal(lista().length,1);
+  assert.equal(lista()[0].querySelector('h3').textContent,'Exemplo B');
+  assert.equal(acessos,0);
+  assert.equal(a.run('emp.placasDemonstrativas'),undefined);
+  a.sair();
+});
+
+test('a loja já cadastrada usa o painel oficial e preserva o endereço público configurado',t=>{
+  const a=abrirPainel(t,a=>a.run("emp.placasDemonstrativas=PDModelo.inicial();emp.placasDemonstrativas.canais.loja='https://meudominio.invalid/'"));
+  const q=s=>a.painel.querySelector(s);
+  q('nav [data-valor="4"]').click();
+  assert.ok(q('main a[href="https://loja.invalid/admin/dashboard"]'));
+  assert.ok(q('main a[href="https://meudominio.invalid/"]'));
+  assert.equal(q('[name=loja]').value,'https://meudominio.invalid/');
+  assert.match(q('main').textContent,/Começo · R\$ 0/);
+  assert.doesNotMatch(q('main').innerHTML,/Criar loja|monte-sua-loja/);
+  a.sair();
+});
+
+test('a simulação inicia sem respostas pagas e permite comparar planos sem contratação',t=>{
+  const a=abrirPainel(t),q=s=>a.painel.querySelector(s);
+  q('nav [data-valor="3"]').click();
+  const n=q('[name=mensagens]');
+  assert.equal(n.value,'0');
+  assert.match(q('#custo strong').textContent,/0,00/);
+  assert.equal(a.painel.querySelectorAll('.pd-custo').length,4);
+  n.value='100';n.oninput();
+  assert.match(q('#custo strong').textContent,/65,00/);
+  assert.match(q('#comparativo').textContent,/134,00/);
+  n.value='-1';n.oninput();
+  assert.equal(q('#comparativo').textContent,'');
+  assert.equal(a.run('emp.placasDemonstrativas'),undefined);
+  a.sair();
+});
+
+test('o plano gratuito oferece cadastro manual, imagens individuais e atalhos da loja cadastrada',async t=>{
+  const a=abrirPainel(t),arquivos=capturarArquivos(a),q=s=>a.painel.querySelector(s);
+  q('nav [data-valor="4"]').click();
+  assert.equal(q('[name=loja]').value,a.ctx.PDConteudo.lojaUrl);
+  assert.ok(q('main a[href="https://loja.invalid/"]'));
+  q('nav [data-valor="1"]').click();
+  q('.produto').click();
+  assert.match(q('.pd-manual').textContent,/Plano Começo.*PDP04-15.*PDP04-30.*PDP04-40/s);
+  q('.editor [data-acao=foto]').click();
+  assert.equal(arquivos.pop().type,'image/svg+xml');
+  q('[data-acao=fechar]').click();
+  q('nav [data-valor="6"]').click();
+  q('[data-acao=produto][data-valor=KIT12]').click();
+  const imagens=[...a.painel.querySelectorAll('.pd-manual [data-acao=foto]')];
+  assert.deepEqual(imagens.map(b=>b.dataset.valor),a.ctx.PDConteudo.kits.at(-1).codigos);
+  assert.equal(a.run('emp.placasDemonstrativas'),undefined);
+  a.sair();
+});
+
+test('um orçamento pode reunir todos os SKUs distintos até o limite do catálogo',t=>{
+  const a=abrirPainel(t,a=>{
+    const linhas=a.M.codigos.flatMap(c=>[15,30,40].map(n=>({sku:c+'-'+n,qtd:1})));
+    a.ctx.dadosTeste={...a.M.inicial(),pedidos:[{...pedido,linhas:linhas.slice(0,-1)}]};
+    a.run('emp.placasDemonstrativas=dadosTeste');
+  });
+  const q=s=>a.painel.querySelector(s);
+  q('nav [data-valor="2"]').click();
+  q('.linha').click();
+  const botao=q('[data-acao=somar]');
+  assert.equal(botao.disabled,false);
+  botao.click();
+  const linhas=[...a.painel.querySelectorAll('.item select')];
+  assert.equal(linhas.length,102);
+  assert.equal(linhas.at(-1).value,'KIT12-40');
+  assert.equal(botao.disabled,true);
+  a.sair();
+});
+
+test('os doze kits aparecem com as respectivas placas e a exportação dos kits usa o conteúdo recebido',async t=>{
   const a=abrirPainel(t),arquivos=[];
   a.ctx.URL=class extends URL {
     static createObjectURL(blob){arquivos.push(blob);return 'blob:teste'}
   };
   a.painel.querySelector('nav [data-valor="6"]').click();
   const conjuntos=a.painel.querySelectorAll('.pd-componentes');
-  assert.equal(conjuntos.length,8);
+  assert.equal(conjuntos.length,12);
   for(const [i,k] of a.ctx.PDConteudo.kits.entries()){
     const codigos=[...conjuntos[i].querySelectorAll('figcaption')].map(f=>f.textContent);
     assert.deepEqual(codigos,k.codigos);
