@@ -15,13 +15,13 @@
       ['pacote','Testar embalagem e frete','Expedição','Medir o pacote fechado, pesar, proteger cantos e simular fretes para diferentes CEPs. Validar mais de uma peça por pedido e risco de avaria.']
     ]],
     ['03','Loja e atendimento','Dias 4 a 7',[
-      ['importar','Conferir o cadastro manual do piloto','Comercial','Procure o PDP04 no painel antes de cadastrar. Confira foto, categoria e as três medidas com seus SKUs. Mantenha o produto oculto e o saldo de venda em zero até a aprovação. Use as fichas do catálogo para cadastrar os demais produtos no plano Começo.'],
+      ['importar','Publicar o catálogo sob consulta','Comercial','As 22 placas e os 12 kits foram publicados em três tamanhos. O cliente pede a cotação na página do produto.'],
       ['pagamento','Configurar recebimento, entrega e políticas','Financeiro','Conferir titularidade, conciliação, taxas, prazos, retirada, privacidade, trocas e devoluções com os responsáveis. Simular compra e cancelamento antes da venda direta.'],
       ['ia','Testar o atendimento no simulador','Comercial','Comece com atendimento humano e zero respostas cobradas. Revise a biblioteca, as transferências e o roteiro de 15 conversas em modo de teste antes de considerar a ativação do Nuvem Chat.'],
       ['perfil','Preparar o Instagram da marca','Marketing','Confirmar o nome disponível, ativar autenticação em duas etapas, configurar a bio e revisar os carrosséis da aba Instagram. Testar o link da bio no celular.']
     ]],
     ['04','Piloto e abertura','Dias 8 a 10',[
-      ['piloto','Aprovar a abertura do piloto','Direção','Validar o PDP04 com a equipe e obter autorização para tornar o piloto visível. Manter o atendimento manual até aprovar linha, custos e ativação da IA. O catálogo oculto não fica disponível para a IA.'],
+      ['piloto','Acompanhar as primeiras cotações','Direção','Confira a chegada das consultas, o prazo de resposta e a disponibilidade das placas. Mantenha atendimento manual até aprovar a linha e os custos da IA.'],
       ['teste','Percorrer o fluxo como cliente','Comercial','Entrar pela bio, consultar modelos, pedir orçamento e testar a transferência. Para venda direta, validar o total, o frete, o pagamento confirmado na plataforma, a nota, a produção e o rastreio.'],
       ['abrir','Liberar os demais produtos aprovados','Direção','Só liberar a venda direta das variações com ficha, disponibilidade, preço e logística aprovados. Manter o restante oculto ou sob consulta. Revisar os primeiros atendimentos diariamente.']
     ]],

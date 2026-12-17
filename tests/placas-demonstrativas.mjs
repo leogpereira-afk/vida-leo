@@ -367,7 +367,11 @@ test('o Instagram apresenta e baixa cada tela e legenda na ordem recebida, inclu
   assert.equal(painel.querySelectorAll('.pd-slide').length,8);
   assert.equal(painel.querySelectorAll('.pd-post').length,3);
   assert.equal(painel.querySelector('main teste'),null);
-  assert.equal(painel.querySelector('main a'),null);
+  const destinos=[...painel.querySelectorAll('main a')];
+  assert.equal(destinos.length,3);
+  assert.deepEqual(destinos.map(a=>new URL(a.getAttribute('href')).origin),Array(3).fill('https://loja.invalid'));
+  assert.match(destinos[1].getAttribute('href'),/\/produtos\/kit-.*-kit01-/);
+  assert.match(destinos[2].getAttribute('href'),/\/produtos\/kit-.*-kit07-/);
   for(const [i,p] of a.ctx.PDConteudo.posts.entries()){
     const post=painel.querySelectorAll('.pd-post')[i];
     assert.equal(post.querySelector('h3').textContent,p.titulo);
@@ -564,4 +568,27 @@ test('os botões da Nuvemshop geram somente pré-cadastros ocultos, separados em
   assert.deepEqual(skus,structuredClone(modelos.flatMap(m=>m.variantes.map(v=>v.sku))));
   sair();
   assert.equal(a.document.querySelector('#pd-painel'),null);
+});
+
+
+test('todas as fichas da vitrine têm link público próprio sem gravação e sem abrir o painel administrativo',t=>{
+  const a=abrirPainel(t),q=s=>a.painel.querySelector(s),links=new Set();
+  assert.ok(q('[data-tarefa=importar]').hasAttribute('checked'));
+  assert.ok(q('[data-tarefa=importar]').hasAttribute('disabled'));
+  for (const [aba,grupo] of [[1,a.ctx.PDConteudo.modelos],[6,a.ctx.PDConteudo.kits]]){
+    q('nav [data-valor="'+aba+'"]').click();
+    for(const p of grupo){
+      q('main [data-acao=produto][data-valor="'+p.codigo+'"]').click();
+      const ancora=q('.editor .ficha a');
+      const url=new URL(ancora.getAttribute('href'));
+      assert.equal(ancora.getAttribute('rel'),'noopener noreferrer');
+      assert.equal(url.origin,'https://loja.invalid');
+      assert.ok(url.pathname.startsWith('/produtos/') && url.pathname.includes('-'+p.codigo.toLowerCase()+'-'));
+      links.add(url.href);
+      q('[data-acao=fechar]').click();
+    }
+  }
+  assert.equal(links.size,34);
+  assert.equal(a.run('emp.placasDemonstrativas'),undefined);
+  a.sair();
 });
