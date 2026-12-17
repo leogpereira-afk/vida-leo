@@ -812,6 +812,11 @@ tr:hover .lixo{opacity:1}
 <script src="openclaw-fila.js?v=066cb079a2b5"></script>
 <script src="./saude-comparacao.js?v=c7876474a532"></script>
 <script src="./leonardo-design.js?v=f10733a06ede"></script>
+<script src="./placas/modelo.js?v=79f40ae58b58" defer></script>
+<script src="./placas/desempenho.js?v=17ab6bb3e8e7" defer></script>
+<script src="./placas/gerar.js?v=3c61a0dce9f8" defer></script>
+<script src="./placas/app.js?v=ab209e614ece" defer></script>
+<script src="./placas/central.js?v=35e2d5c409d5"></script>
 <script src="./universe-imports.js?v=4929236ac138" defer></script>
 <script src="./rendimentos-modelo.js?v=443b0353d09b"></script>
 <script src="./rendimentos-dashboards-modelo.js?v=2e17cec21b66"></script>
@@ -13140,6 +13145,7 @@ function empresaDependencias(emp){
   }
   const liderancas=centralLideres(emp);if(liderancas.length)refs.push({titulo:'Lideranças vinculadas',n:liderancas.length});
   for(const k of ['contatosEmpresa','sistemasEmpresa'])if(emp[k]?.length)refs.push({titulo:k==='contatosEmpresa'?'Contatos da empresa':'Sistemas da empresa',n:emp[k].length});
+  if(emp.placasDemonstrativas)refs.push({titulo:'Operação Placas Demonstrativas',n:1});
   const organogramas=(E.organogramas||[]).filter(o=>(o.nos||[]).some(n=>n.empresaId===emp.id));if(organogramas.length)refs.push({titulo:'Organogramas vinculados',n:organogramas.length});
   const n=Object.values(E.rendHist?.detalhe||{}).filter(ano=>Object.keys(ano||{}).some(igual)).length;
   if(n)refs.push({titulo:'Anos com rendimentos detalhados',n});return refs;
@@ -13166,6 +13172,7 @@ async function empresaExcluir(emp,assinatura,continuar=()=>true,{removerConteudo
 function empresaModalExcluir(emp){
   abrirModal('Excluir empresa',esc(emp.nome),(c,fechar)=>{
     c.classList.add('empresa-modal');const assinatura=empresaAssinatura(emp),box=el('<div class="empresa-exclusao"><p>Excluir remove definitivamente esta ficha, seus documentos, obrigações, contatos, sistemas e arquivos anexados. Movimentações financeiras, bens, planejamentos e históricos compartilhados permanecem registrados.</p><div class="empresa-excluir-vinculos"></div><p role="status">Conferindo vínculos e arquivos…</p><p role="alert" class="empresa-erro"></p><div class="empresa-acoes empresa-acoes-final"></div></div>');c.appendChild(box);
+    if(emp.placasDemonstrativas)box.querySelector('p').append(' A exclusão também remove as fichas, os canais e os orçamentos de Placas Demonstrativas.');
     const lista=box.querySelector('.empresa-excluir-vinculos'),estado=box.querySelector('[role=status]'),erro=box.querySelector('[role=alert]'),acoes=box.querySelector('.empresa-acoes');
     const confirmar=acao('Excluir empresa',async()=>{confirmar.disabled=true;erro.textContent='';try{await empresaExcluir(emp,assinatura,()=>box.isConnected,{removerConteudo:true});fechar()}catch(e){if(box.isConnected){erro.textContent=e.message;confirmar.disabled=false}}},'empresa-btn-excluir');confirmar.disabled=true;
     acoes.append(acao('Cancelar',fechar,'ghost'),confirmar);
@@ -13216,6 +13223,7 @@ function empresaSalvarFicha(emp,novo,v,patch=v){
   if(v.site)empresaValidarUrl(v.site);
   if(novo){if(empresaPorId(emp.id))throw Error('Esta empresa já foi salva. Abra a ficha.');const registro={...emp,...v,nome};E.empresasPJ.push(registro);normalizarEmpresas(E);filtro.empresaId=registro.id;salvar();return registro;}
   if(empresaPorId(emp.id)!==emp)throw Error('A ficha mudou. Abra novamente antes de salvar.');
+  if(emp.placasDemonstrativas&&!globalThis.PDCentral?.alvo({...emp,...patch,nome}))throw Error('Confira o vínculo com a Impresilk antes de alterar a empresa de Placas Demonstrativas.');
   if(nome!==emp.nome&&!renomeiaEmpresa(emp.nome,nome,emp))throw Error('Não foi possível renomear. Confira os vínculos dessa empresa.');
   Object.assign(emp,patch,{nome});salvar();return emp;
 }
@@ -13481,6 +13489,16 @@ function vEmpresas(m){
   const contexto=el('<div class="empresa-contexto"><div><h2>'+esc(emp.nome||'Empresa sem nome')+'</h2><span>'+esc(emp.status||'Situação não informada')+'</span></div><small>'+esc(emp.cnpj||'')+'</small></div>');contexto.querySelector('div').prepend(empresaImagem(emp,'empresa-logo-cabecalho'));
   const acoesEmpresa=el('<div class="empresa-acoes empresa-acoes-contexto"></div>');
   acoesEmpresa.append(acao('Editar empresa',()=>empresaModalFicha(emp),'ghost mini'),acao('Excluir empresa',()=>empresaModalExcluir(emp),'ghost mini empresa-btn-excluir'));
+  if(globalThis.PDCentral?.alvo(emp)){
+    const placas=acao('Placas Demonstrativas',async()=>{
+      placas.disabled=true;
+      placas.textContent='Carregando catálogo…';
+      try{await PDCentral.abrir(emp)}catch(erro){alert(erro.message)}
+      finally{placas.disabled=false;placas.textContent='Placas Demonstrativas'}
+    },'mini');
+    placas.dataset.placas='abrir';
+    acoesEmpresa.prepend(placas);
+  }
   contexto.appendChild(acoesEmpresa);m.appendChild(contexto);
   const abas=abasWorkspace(m,'empresas',[['cadastros','🧭 Visão de gestão'],['planejamento','♟️ Planejamento estratégico'],['liderancas','👥 Lideranças'],['organograma','Organograma'],['referencias','🏛️ Referências']],filtro.empresaAba||'cadastros',id=>{filtro.empresaAba=id;if(atual==='estrategia')irTela('empresas');else rr('empresas')()});
   if(filtro.empresaAba==='planejamento'){vEstrategia(abas.paineis.planejamento,emp);return;}
@@ -17622,6 +17640,9 @@ function vinculosEmpresa(nome){
 function renomeiaEmpresa(de,para,registro){
   de=String(de||'');para=String(para||'').trim();
   if(!para||para===de)return false;
+  if((E.empresasPJ||[]).some(e=>e.nome===de&&e.placasDemonstrativas&&!globalThis.PDCentral?.alvo({...e,nome:para}))){
+    alert('Confirme o CNPJ da Impresilk na ficha antes de mudar o nome da empresa vinculada a Placas Demonstrativas.');return false;
+  }
   if(['__proto__','prototype','constructor'].includes(para)){alert('Use outro nome para identificar a empresa.');return false;}
   const fonte=registro&&(E.empresasPJ||[]).includes(registro)?registro:null;
   if(!de.trim()&&!fonte)return false;
@@ -18007,6 +18028,10 @@ function validarBackupEmpresas(j){
   }
   const empresasIds=new Set(),internos=new Set();
   for(const e of j.empresasPJ||[]){
+    if(e.placasDemonstrativas!==undefined){
+      if(!globalThis.PDCentral?.alvo(e) || !globalThis.PDModelo)throw Error('Confira o vínculo de Placas Demonstrativas com a Impresilk.');
+      PDModelo.validar(e.placasDemonstrativas);
+    }
     if(e.id){if(empresasIds.has(e.id))throw Error('ID de empresa duplicado no backup.');empresasIds.add(e.id)}
     for(const col of ['documentosEmpresa','obrigacoesEmpresa'])for(const x of e[col]||[]){
       if(x.id){const chave=e.id+':'+col+':'+x.id;if(internos.has(chave))throw Error('Documento ou obrigação duplicado no backup.');internos.add(chave)}

@@ -1,0 +1,419 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {webcrypto} from 'node:crypto';
+import {setup} from './helpers/dom.mjs';
+import {placasFixture} from './helpers/placas-fixture.mjs';
+
+// O helper da Central carrega o script principal. Os módulos defer vêm do mesmo
+// index publicado e são executados aqui na ordem em que o navegador os recebe.
+function app({sessao=true, painelReal=false}={}) {
+  const a=setup({hostname:'central.test'});
+  const cache=new Map();
+  if (sessao) cache.set('cl_token','sessao-ficticia');
+  a.ctx.localStorage={
+    getItem:k=>cache.get(k)??null, setItem:(k,v)=>cache.set(k,v), removeItem:k=>cache.delete(k)
+  };
+  assert.equal(a.document.querySelector('script[src*="placas/conteudo.js"]'),null);
+  for (const tag of a.document.querySelectorAll('script[src*="placas/"]')) {
+    const nome=tag.getAttribute('src').split('?')[0];
+    a.run(readFileSync(new URL('../publico/'+nome,import.meta.url),'utf8'));
+  }
+  assert.equal(typeof a.ctx.PDApp?.abrir,'function');
+  assert.equal(a.ctx.PDConteudo,undefined);
+  // Resolver o catálogo em memória, sem acesso ao serviço nem a imagens reais.
+  a.ctx.PDConteudo=placasFixture(a.ctx.PDModelo);
+  a.obterOriginal=a.ctx.PDArquivos.obter;
+  a.ctx.PDArquivos.obter=()=>({then:fn=>fn(a.ctx.PDConteudo)});
+  if (!painelReal) a.ctx.PDApp.abrir=op=>(a.op=op);
+  a.run(`
+    E=structuredClone(SEED);
+    E.empresasPJ=[{id:'a',nome:'Impresilk'},{id:'b',nome:'Empresa Exemplo'}];
+    E.liderancas=[];E.planejamentoEmpresas=[];E._mt=1;
+    normalizarEmpresas(E);atual='empresas';filtro.empresaId='a';
+    globalThis.emp=empresaPorId('a');
+  `);
+  return {...a, cache, abrir:()=>a.run('PDCentral.abrir(emp)'), operacao:()=>a.op, M:a.ctx.PDModelo};
+}
+
+const linha={sku:'PDP04-15',qtd:2};
+const pedido={
+  id:'pedido-1',criado:1797500000000,ref:'COT-001',origem:'WhatsApp',etapa:'Consulta',
+  total:null,linhas:[linha],retorno:'2028-02-29'
+};
+const item={preco:2550,custo:1200,taxas:500,peso:10,prazo:3,embalagem:'Teste',material:'Exemplo'};
+
+test('Empresas exibe o atalho somente na Impresilk e não grava dados ao abrir',()=>{
+  const a=app(),antes=a.run('JSON.stringify(E)');
+  const seletor='.empresa-contexto [data-placas="abrir"]';
+  a.run('tela()');
+  const botoes=a.document.querySelectorAll(seletor);
+  assert.equal(botoes.length,1);
+  assert.equal(botoes[0].textContent,'Placas Demonstrativas');
+  botoes[0].click();
+  assert.equal(a.operacao().autorizado(),true);
+  assert.equal(a.operacao().inicial,undefined);
+  assert.equal(a.operacao().conteudo,a.ctx.PDConteudo);
+  a.run("filtro.empresaId='b';tela()");
+  assert.equal(a.document.querySelector(seletor),null);
+  assert.equal(a.operacao().autorizado(),false);
+  assert.throws(()=>a.run("PDCentral.abrir(empresaPorId('b'))"));
+  assert.equal(a.run('JSON.stringify(E)'),antes);
+});
+
+test('CNPJ da Impresilk prevalece sobre nome e aliases de fichas antigas',()=>{
+  const {alvo}=app().ctx.PDCentral;
+  assert.equal(alvo({nome:'Impresilk',cnpj:'12.345.678/0001-95'}),false);
+  assert.ok(alvo({razaoSocial:' IMPRESILK  COMUNICAÇÃO VISUAL LTDA. '}));
+  assert.ok(alvo({nome:'Impresilk Soluções Visuais'}));
+  for(const e of [null,{}, {nome:'Outra Impresilk'}, {nome:'Impresilk 2'},
+    {nome:'Impresilk',cnpj:'11.111.111/1111-11'}, {razaoSocial:'Impresilk',cnpj:'inválido'}])
+    assert.equal(alvo(e),false);
+});
+
+test('fora do modo local, negar a abertura sem sessão ou com ficha não selecionada',()=>{
+  const a=app({sessao:false});
+  let leituras=0;
+  a.ctx.PDArquivos.obter=()=>{leituras++;throw Error('acesso indevido')};
+  assert.equal(a.run('temSessao()'),false);
+  assert.throws(a.abrir);
+  a.cache.set('cl_token','outra-sessao-ficticia');
+  assert.throws(()=>a.run('PDCentral.abrir(structuredClone(emp))'));
+  a.run("filtro.empresaId='b'");
+  assert.throws(a.abrir);
+  assert.equal(a.operacao(),undefined);
+  assert.equal(leituras,0);
+});
+
+test('a resposta do catálogo não abre o painel se a sessão mudar durante o download',async()=>{
+  const a=app();
+  const antes=a.run('JSON.stringify(E)');
+  let concluir;
+  a.ctx.PDArquivos.obter=token=>{
+    assert.equal(token,'sessao-ficticia');
+    return new Promise(resolve=>{concluir=resolve});
+  };
+  const abertura=a.abrir();
+  a.cache.set('cl_token','sessao-trocada');
+  concluir(a.ctx.PDConteudo);
+  await assert.rejects(abertura,/sessão ou a ficha mudou/i);
+  assert.equal(a.operacao(),undefined);
+  assert.equal(a.run('JSON.stringify(E)'),antes);
+});
+
+test('o carregador mantém a sessão fora da URL e recusa respostas sem acesso, falhas e conteúdo alterado',async()=>{
+  const a=app(),requisicoes=[];
+  a.ctx.AbortSignal=AbortSignal;
+  a.ctx.crypto=webcrypto;
+  a.ctx.PDArquivos.obter=a.obterOriginal;
+  let resposta;
+  a.ctx.fetch=async(url,op)=>{
+    requisicoes.push({url,op});
+    if(!resposta)throw Error('falha simulada');
+    return resposta;
+  };
+  await assert.rejects(a.obterOriginal(''),/entre novamente/i);
+  assert.equal(requisicoes.length,0);
+  await assert.rejects(a.abrir(),/conexão/i);
+  resposta={status:401,ok:false};
+  await assert.rejects(a.abrir(),/sessão expirou/i);
+  resposta={status:500,ok:false};
+  await assert.rejects(a.abrir(),/indisponível/i);
+  resposta={status:200,ok:true,arrayBuffer:async()=>new Uint8Array([1,2,3]).buffer};
+  await assert.rejects(a.abrir(),/catálogo mudou/i);
+  assert.equal(requisicoes.length,4);
+  for(const {url,op} of requisicoes){
+    assert.match(url.pathname,/\/leo-placas-conteudo$/);
+    assert.doesNotMatch(String(url),/sessao-ficticia/);
+    assert.equal(op.headers.Authorization,'Bearer sessao-ficticia');
+    assert.equal(op.cache,'no-store');
+    assert.equal(op.redirect,'error');
+    assert.equal(op.credentials,'omit');
+  }
+  assert.equal(a.operacao(),undefined);
+  assert.equal(a.cache.has('centralLeo.v1'),false);
+});
+
+test('gravações sucessivas persistem na ficha selecionada e mantêm o restante da Central',()=>{
+  const a=app(),op=a.abrir(),d=a.M.inicial(),outra=a.run('JSON.stringify(empresaPorId("b"))');
+  d.pedidos.push(structuredClone(pedido));
+  op.salvar(d);
+  d.tarefas.fiscal=true;
+  assert.equal(a.run('emp.placasDemonstrativas.tarefas.fiscal'),undefined);
+  op.salvar(d);
+  assert.equal(op.autorizado(),true);
+  assert.equal(a.run('lerEstadoLocal().empresasPJ[0].placasDemonstrativas.tarefas.fiscal'),true);
+  assert.equal(a.run('JSON.stringify(empresaPorId("b"))'),outra);
+  a.run('E=carregar();emp=empresaPorId("a")');
+  assert.equal(op.autorizado(),false);
+  assert.deepEqual(structuredClone(a.abrir().inicial),structuredClone(d));
+  assert.equal(a.run('empresaPorId("b").placasDemonstrativas'),undefined);
+  assert.equal(a.run('emp.placasDemonstrativas.modelos'),undefined);
+});
+
+test('fecha a permissão de gravação ao trocar sessão, estado, ficha, empresa ou versão dos dados',()=>{
+  const a=app();
+  for (const alterar of [
+    "localStorage.removeItem(T_CHAVE)", "localStorage.setItem(T_CHAVE,'sessao-trocada')",
+    "E=structuredClone(E)", "E.empresasPJ[0]=structuredClone(emp)", "filtro.empresaId='b'",
+    "emp.cnpj='outra'", "emp.placasDemonstrativas=PDModelo.inicial()"
+  ]) {
+    a.run("emp=empresaPorId('a');filtro.empresaId='a';delete emp.cnpj;delete emp.placasDemonstrativas");
+    a.cache.set('cl_token','sessao-ficticia');
+    const op=a.abrir();
+    a.run(alterar);
+    const antes=a.run('JSON.stringify(E)');
+    assert.equal(op.autorizado(),false,alterar);
+    assert.throws(()=>op.salvar(a.M.inicial()),undefined,alterar);
+    assert.equal(a.run('JSON.stringify(E)'),antes,alterar);
+    assert.equal(a.cache.has('centralLeo.v1'),false);
+  }
+});
+
+test('em falha de gravação conserva tanto ficha sem operação quanto a última versão válida',()=>{
+  const a=app(),op=a.abrir(),dados=a.M.inicial(),storage=a.ctx.localStorage;
+  const gravar=storage.setItem;
+  for(const fiscal of [false,true]) {
+    const antes=a.run('JSON.stringify(E)'),salvo=a.cache.get('centralLeo.v1');
+    storage.setItem=()=>{throw Error('sem espaço')};
+    dados.tarefas.fiscal=fiscal;
+    assert.throws(()=>op.salvar(dados),/gravar/);
+    assert.equal(a.run('JSON.stringify(E)'),antes);
+    assert.equal(a.cache.get('centralLeo.v1'),salvo);
+    assert.equal(op.autorizado(),true);
+    storage.setItem=gravar;
+    op.salvar(dados);
+    assert.equal(a.run('emp.placasDemonstrativas.tarefas.fiscal'),fiscal);
+  }
+});
+
+test('backup e cadastro protegem a operação contra perda de vínculo e dados corrompidos',async()=>{
+  const a=app();
+  assert.doesNotThrow(()=>a.run('validarBackup(E)'));
+  a.abrir().salvar(a.M.inicial());
+  assert.doesNotThrow(()=>a.run('validarBackup(JSON.parse(JSON.stringify(E)))'));
+  assert.ok(a.run("empresaDependencias(emp).some(x=>x.titulo.includes('Placas Demonstrativas'))"));
+  const antes=a.run('JSON.stringify(E)');
+  await assert.rejects(a.run('empresaExcluir(emp,empresaAssinatura(emp))'),/vínculos/);
+  assert.throws(()=>a.run("empresaSalvarFicha(emp,false,{nome:'Mudou'})"),/vínculo/);
+  for(const expr of [
+    'copia.empresasPJ[1].placasDemonstrativas=copia.empresasPJ[0].placasDemonstrativas',
+    "copia.empresasPJ[0].cnpj='11111111111111'",
+    'copia.empresasPJ[0].placasDemonstrativas.versao=200',
+    'copia.empresasPJ[0].placasDemonstrativas.pedidos={}'
+  ]) assert.throws(()=>a.run('{const copia=structuredClone(E);'+expr+';validarBackup(copia)}'),undefined,expr);
+  assert.equal(a.run('JSON.stringify(E)'),antes);
+});
+
+test('Configurações também preserva o vínculo da ficha antiga reconhecida só pelo nome',()=>{
+  const a=app();
+  a.abrir().salvar(a.M.inicial());
+  assert.equal(a.run("renomeiaEmpresa('Impresilk','Outra marca')"),false);
+  assert.equal(a.run('emp.nome'),'Impresilk');
+  assert.doesNotThrow(()=>a.run('validarBackup(E)'));
+});
+
+test('campos de controle, SKUs e valores inválidos não alteram o estado',()=>{
+  const a=app(),d=a.M.inicial(),op=a.abrir(),antes=a.run('JSON.stringify(E)');
+  for(const patch of [
+    {versao:0},{extra:true},{tarefas:{fiscal:'sim'}},{tarefas:{desconhecida:false}},
+    {canais:{instagram:'teste'}},{itens:{'PDP04-10':item}},{pedidos:null},
+    ...[{preco:0},{preco:1.5},{preco:1000000000},{custo:-1},{taxas:10001},{peso:0},
+        {prazo:366},{prazo:-1},{material:'x'.repeat(111)},{embalagem:'a\nb'}]
+      .map(erro=>({itens:{'PDP04-15':{...item,...erro}}}))
+  ]) assert.throws(()=>op.salvar({...d,...patch}),undefined,JSON.stringify(patch));
+  assert.equal(a.run('JSON.stringify(E)'),antes);
+  op.salvar({...d,itens:{'PDP04-15':item}});
+  assert.equal(a.run("emp.placasDemonstrativas.itens['PDP04-15'].preco"),2550);
+});
+
+test('canais aceitam celular dedicado, perfil e HTTPS válido sem credenciais nem parâmetros',()=>{
+  const {M}=app(),d=M.inicial();
+  const canais={instagram:'loja_teste.br',telefone:'11900000000',loja:'https://loja.example/placas'};
+  const conferir=patch=>M.validar({...d,canais:{...canais,...patch}});
+  assert.doesNotThrow(()=>conferir({}));
+  for(const loja of [
+    'https://u:p@loja.example','http://loja.example','javascript:alert(1)','https://localhost',
+    'https://loja.example:8010','https://loja.example/?q=1','https://loja.example/#perfil'
+  ]) assert.throws(()=>conferir({loja}),undefined,loja);
+  for(const telefone of ['1190','11800000000','31900000000','(11) 90000-0000']) assert.throws(()=>conferir({telefone}));
+  for(const instagram of ['@perfil','a/b','perfil.','.perfil','a..b','dois nomes']) assert.throws(()=>conferir({instagram}));
+});
+
+test('pedidos exigem etapa, total quando aplicável, canal e quantidades inteiras por SKU único',()=>{
+  const {M}=app(),d=M.inicial();
+  const validar=(...pedidos)=>M.validar({...d,pedidos});
+  for(const etapa of ['Consulta','Cancelado']) assert.doesNotThrow(()=>validar({...pedido,etapa}));
+  for(const etapa of ['Cotação enviada','Aguardando pagamento','Pagamento conferido','Produção','Expedição','Entregue']){
+    assert.throws(()=>validar({...pedido,etapa}));
+    assert.doesNotThrow(()=>validar({...pedido,etapa,total:5100}));
+  }
+  for(const patch of [
+    {id:''},{criado:-1},{ref:' '},{origem:'Qualquer'},{etapa:'Inventada'},{total:-1},{total:0},
+    {total:'5100'},{total:1.1},{linhas:[]},{linhas:[linha,linha]},{linhas:[{sku:'PDP04-99',qtd:1}]},
+    ...[0,1.5,100000,-1,'2'].map(qtd=>({linhas:[{...linha,qtd}]}))
+  ]) assert.throws(()=>validar({...pedido,...patch}),undefined,JSON.stringify(patch));
+  assert.throws(()=>validar(pedido,{...pedido,ref:'COT-002'}));
+});
+
+test('backup rejeita retorno inexistente',()=>{
+  const {M}=app(),d=M.inicial();
+  assert.throws(()=>M.validar({...d,pedidos:[{...pedido,retorno:'2026-02-31'}]}),'data impossível');
+});
+
+test('backup rejeita referência de orçamento repetida, inclusive com caixa diferente',()=>{
+  const {M}=app(),d=M.inicial();
+  assert.throws(()=>M.validar({...d,pedidos:[pedido,{...pedido,id:'outro',ref:'cot-001'}]}),'mesma referência');
+});
+
+test('valores em centavos e simulador de IA distinguem ausência, zero, centavos e mensalidade',()=>{
+  const {M}=app();
+  for (const [valor,esperado] of [['',null],['0',0],['12,34',1234],['0.01',1],['9999999,99',999999999]])
+    assert.equal(M.centavos(valor),esperado);
+  for (const valor of ['-1','1,001','1.000,00','NaN','1e3','10000000']) assert.throws(()=>M.centavos(valor));
+  for(const [plano,base,unitario] of [['Começo',0,65],['Essencial',7900,55],['Impulso',18900,45],['Escala',49900,35]]) {
+    assert.equal(M.custos(plano,0),base);
+    assert.equal(M.custos(plano,100),base+100*unitario);
+  }
+  for (const n of [1.5,-1,1000001]) assert.throws(()=>M.custos('Começo',n));
+  assert.throws(()=>M.custos('Plano inválido',0));
+});
+
+test('a Central aceita 22 modelos, 8 kits e 90 SKUs sem imagens ou catálogo públicos',()=>{
+  const {ctx,M}=app(),{modelos,kits,imagens}=ctx.PDConteudo;
+  assert.equal(modelos.length,22);
+  assert.equal(new Set(modelos.map(m=>m.codigo)).size,22);
+  assert.equal(new Set(modelos.map(m=>m.categoria)).size,8);
+  assert.equal(new Set(modelos.flatMap(m=>m.variantes.map(v=>v.sku))).size,66);
+  assert.equal(kits.length,8);
+  const produtos=[...modelos,...kits],skus=produtos.flatMap(m=>m.variantes.map(v=>v.sku));
+  assert.equal(new Set(skus).size,90);
+  for(const m of produtos) {
+    assert.deepEqual(structuredClone(m.variantes),[15,30,40].map(ladoCm=>({sku:m.codigo+'-'+ladoCm,ladoCm})));
+    assert.ok(imagens[m.imagem]);
+  }
+  for(const k of kits)for(const codigo of k.codigos)assert.ok(modelos.some(m=>m.codigo===codigo));
+  delete ctx.PDConteudo;
+  assert.doesNotThrow(()=>M.validar({...M.inicial(),pedidos:[{...pedido,linhas:skus.map(sku=>({sku,qtd:1}))}]}));
+  assert.throws(()=>ctx.gerarCsvNuvemshop([modelos[0],modelos[0]]));
+  assert.throws(()=>ctx.gerarCsvNuvemshop([{...modelos[0],descricao:'=1+1'}]));
+});
+
+test('restaurar a ficha e validar pedidos de kits independe do download do catálogo',()=>{
+  const a=app(),d=a.M.inicial();
+  d.pedidos.push({...pedido,linhas:[{sku:'KIT07-30',qtd:2}]});
+  a.abrir().salvar(d);
+  delete a.ctx.PDConteudo;
+  a.ctx.PDArquivos.obter=()=>{throw Error('sem conexão')};
+  assert.doesNotThrow(()=>a.run('validarBackup(lerEstadoLocal())'));
+  assert.throws(()=>a.run("emp.placasDemonstrativas.pedidos[0].linhas[0].sku='KIT99-30';validarBackup(E)"));
+});
+
+// O linkedom não exibe janelas nativas e aqui não precisamos de um temporizador real.
+function abrirPainel(t) {
+  const a=app({painelReal:true});
+  const proto=Object.getPrototypeOf(a.document.createElement('dialog'));
+  for(const [nome,fn] of Object.entries({showModal(){this.open=true},close(){this.open=false}})){
+    const anterior=Object.getOwnPropertyDescriptor(proto,nome);
+    t.after(()=>anterior?Object.defineProperty(proto,nome,anterior):delete proto[nome]);
+    Object.defineProperty(proto,nome,{value:fn,configurable:true});
+  }
+  a.ctx.setInterval=()=>0;
+  a.ctx.clearInterval=()=>{};
+  const sair=a.abrir();
+  return {...a,sair,painel:a.document.querySelector('#pd-painel').shadowRoot};
+}
+
+test('o painel grava só o identificador da preferência e não incorpora o acervo no backup',t=>{
+  const a=abrirPainel(t);
+  a.painel.querySelector('nav [data-valor="5"]').click();
+  assert.equal(a.painel.querySelectorAll('.pd-marca').length,4);
+  a.painel.querySelector('[data-acao=favorita][data-valor=opcao2]').click();
+  const salvo=a.run('lerEstadoLocal().empresasPJ[0].placasDemonstrativas');
+  assert.deepEqual(structuredClone(salvo),{...structuredClone(a.M.inicial()),marca:'opcao2'});
+  assert.throws(()=>a.M.validar({...salvo,marca:'opção inválida'}));
+  assert.throws(()=>a.M.validar({...salvo,imagens:{}}));
+  assert.doesNotThrow(()=>a.run('validarBackup(E)'));
+  a.sair();
+});
+
+test('os oito kits aparecem com as respectivas placas e a exportação dos kits usa o conteúdo recebido',async t=>{
+  const a=abrirPainel(t),arquivos=[];
+  a.ctx.URL=class extends URL {
+    static createObjectURL(blob){arquivos.push(blob);return 'blob:teste'}
+  };
+  a.painel.querySelector('nav [data-valor="6"]').click();
+  const conjuntos=a.painel.querySelectorAll('.pd-componentes');
+  assert.equal(conjuntos.length,8);
+  for(const [i,k] of a.ctx.PDConteudo.kits.entries()){
+    const codigos=[...conjuntos[i].querySelectorAll('figcaption')].map(f=>f.textContent);
+    assert.deepEqual(codigos,k.codigos);
+  }
+  a.painel.querySelector('[data-acao=kitsCSV]').click();
+  assert.equal(arquivos.length,1);
+  assert.equal(await arquivos[0].text(),a.ctx.PDConteudo.csvKits);
+  a.painel.querySelector('nav [data-valor="7"]').click();
+  assert.match(a.painel.querySelector('.pd-resultados').textContent,/Ainda não há dados/);
+  assert.equal(a.run('emp.placasDemonstrativas'),undefined);
+  a.sair();
+});
+
+test('na interface, somente o recebimento confirmado autoriza marcar produção',t=>{
+  const a=abrirPainel(t);
+  const envio=new URLSearchParams({
+    ref:'COT-010',origem:'Instagram',etapa:'Produção',retorno:'',
+    total:'51,00',sku:'PDP04-15',qtd:'2'
+  });
+  a.ctx.crypto={randomUUID:()=>'pedido-de-teste'};
+  a.ctx.FormData=class { constructor(){return envio} };
+  a.painel.querySelector('nav [data-valor="2"]').click();
+  a.painel.querySelector('[data-acao=novo]').click();
+  const form=a.painel.querySelector('.editor form');
+  const submeter=()=>form.onsubmit({preventDefault(){},target:form});
+  submeter();
+  assert.match(a.painel.querySelector('.aviso').textContent,/pagamento/i);
+  assert.equal(a.run('emp.placasDemonstrativas'),undefined);
+  envio.set('conferido','on');
+  submeter();
+  assert.equal(a.run('emp.placasDemonstrativas.pedidos.length'),1);
+  assert.equal(a.run('emp.placasDemonstrativas.pedidos[0].etapa'),'Produção');
+  assert.equal(a.run('emp.placasDemonstrativas.pedidos[0].total'),5100);
+  a.sair();
+});
+
+test('os botões da Nuvemshop geram somente pré-cadastros ocultos, separados em 3 e 63 linhas',async t=>{
+  const a=abrirPainel(t),{painel,sair}=a,arquivos=[];
+  a.ctx.URL=class extends URL {
+    static createObjectURL(blob){arquivos.push(blob);return 'blob:teste'}
+  };
+  painel.querySelector('nav [data-valor="1"]').click();
+  assert.equal(painel.querySelectorAll('.produto').length,22);
+  painel.querySelector('[data-acao=csv]').click();
+  const botoes=painel.querySelectorAll('[data-acao=lote]');
+  assert.equal(botoes.length,2);
+  for(const botao of botoes) botao.click();
+  assert.equal(arquivos.length,2);
+  const modelos=a.ctx.PDConteudo.modelos,skus=[];
+  for(const [i,blob] of arquivos.entries()){
+    const csv=await blob.text();
+    const [cabecalho,...linhas]=csv.trim().split(/\r?\n/);
+    const colunas=cabecalho.split(',');
+    assert.equal(linhas.length,i===0?3:63);
+    for(const linha of linhas){
+      // Ler também os campos entre aspas que contêm vírgulas na descrição e nas tags.
+      const valores=linha.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/);
+      assert.equal(valores.length,colunas.length);
+      const row=Object.fromEntries(colunas.map((c,k)=>[c,valores[k]]));
+      assert.equal(row['Identificador URL'],'');
+      assert.equal(row['Exibir na loja'],'NÃO');
+      assert.equal(row.Estoque,'0');
+      assert.equal(row['Preço'],'0.00');
+      assert.equal(row['Preço promocional'],'0.00');
+      assert.equal(row.SKU.startsWith('PDP04-'),i===0);
+      skus.push(row.SKU);
+    }
+  }
+  assert.deepEqual(skus,structuredClone(modelos.flatMap(m=>m.variantes.map(v=>v.sku))));
+  sair();
+  assert.equal(a.document.querySelector('#pd-painel'),null);
+});
