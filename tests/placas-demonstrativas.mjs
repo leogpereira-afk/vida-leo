@@ -340,7 +340,7 @@ test('a marca aprovada prevalece sobre a preferência antiga sem modificar os da
   const a=abrirPainel(t,a=>a.run("emp.placasDemonstrativas={...PDModelo.inicial(),marca:'opcao2',tarefas:{catalogo:true}}"));
   const arquivos=capturarArquivos(a),antes=a.run('JSON.stringify(emp.placasDemonstrativas)');
   const q=s=>a.painel.querySelector(s);
-  assert.equal(a.painel.querySelectorAll('nav button').length,10);
+  assert.equal(a.painel.querySelectorAll('nav button').length,11);
   assert.equal(q('h1').textContent,'Da amostra ao ambiente.');
   assert.equal(q('header img').getAttribute('alt'),'Placas Demonstrativas');
   assert.equal(q('.pd-capa').getAttribute('src'),a.ctx.PDConteudo.capa);
@@ -632,4 +632,25 @@ test('consulta ainda sem tamanho não vira venda nem entra em produção',()=>{
   assert.doesNotThrow(()=>conferir(p));
   assert.throws(()=>conferir({...p,etapa:'Produção',total:200}));
   assert.throws(()=>conferir({...p,total:200}));
+});
+
+test('área comercial só carrega ao abrir e recusa um pacote alterado', async t=>{
+  const a=abrirPainel(t);
+  const q=s=>a.painel.querySelector(s);
+  const abrir=()=>q('nav [data-valor="10"]').click();
+  a.ctx.AbortSignal=AbortSignal;
+  a.ctx.crypto=webcrypto;
+  const pedidos=[];
+  a.ctx.fetch=async (url,op)=>{
+    pedidos.push({url,op});
+    return {ok:true,arrayBuffer:async()=>new Uint8Array([1,2,3]).buffer};
+  };
+  assert.equal(pedidos.length,0);
+  abrir();
+  await new Promise(r=>setTimeout(r,30));
+  assert.equal(pedidos.length,1);
+  assert.match(pedidos[0].url.pathname,/[/]leo-placas-comercial$/);
+  assert.equal(pedidos[0].op.headers.Authorization,'Bearer sessao-ficticia');
+  assert.equal(q('iframe'),null);
+  assert.match(q('main').textContent,/Tentar novamente/);
 });

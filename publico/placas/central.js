@@ -19,7 +19,22 @@
     return PDArquivos.obter(sessao).then(conteudo=>{
       if(!autorizado())throw Error('A sessão ou a ficha mudou. Reabra Placas Demonstrativas.');
       return PDApp.abrir({
-        conteudo, inicial:anterior, autorizado, base:'./placas/',
+        conteudo, inicial:anterior, autorizado,
+        comercial:async()=>{
+          if(!autorizado())throw Error('Sessão expirada.');
+          const res=await fetch(new URL('./leo-placas-comercial',API_SYNC),{
+            credentials:'omit',redirect:'error',cache:'no-store',
+            headers:{Authorization:'Bearer '+sessao},signal:AbortSignal.timeout(30000)
+          });
+          if(!res.ok||!autorizado())throw Error('Área comercial indisponível.');
+          const bytes=await res.arrayBuffer();
+          const soma=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+          if(soma!=='6b784c53b878ff91d8804f53d8a93037b8cc9d2b4ecf24a8f0c90b0607c4dcd6')throw Error('Atualize a Central para abrir a versão atual.');
+          const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+          return new Response(stream).text();
+        },
+        abrirComercial:new URLSearchParams(location.search).get('area')==='comercial',
+        base:'./placas/',
         salvar(dados){
           if(!autorizado())throw Error('A sessão ou a ficha mudou. Reabra Placas Demonstrativas.');
           PDModelo.validar(dados);

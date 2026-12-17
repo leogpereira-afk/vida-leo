@@ -18,7 +18,7 @@
   const tit = (a,b,c='')=>`<div class="cab"><div><h2>${a}</h2><p>${b}</p></div>${c}</div>`;
   const campo = (nome,rotulo,valor='',tipo='text',attrs='')=>`<label>${h(rotulo)}<input type="${tipo}" name="${nome}" value="${h(valor)}" ${attrs}></label>`;
   const selecao = (nome,rotulo,opcoes)=>`<label>${rotulo}<select name="${nome}">${opcoes}</select></label>`;
-  const abas = ['Comando','Catálogo','CRM e pedidos','Atendimento IA','Canais','Marca','Kits','Mais vendidos','Instagram','Mercado'];
+  const abas = ['Comando','Catálogo','CRM e pedidos','Atendimento IA','Canais','Marca','Kits','Mais vendidos','Instagram','Mercado','Comercial'];
   function abrir(op) {
     if(!op.autorizado())throw Error('Acesso expirado.');
     const M=globalThis.PDModelo, C=op.conteudo;
@@ -76,7 +76,7 @@
     const img=p=>C.imagens?.[p] || op.base+p;
     const vitrine=op.local||!C.loja?'./Loja.html':URL.createObjectURL(new Blob([C.loja],{type:'text/html;charset=utf-8'}));
     const local=!!op.local;
-    let aba=0, busca='', grupo='', filtro='', timer, relogio;
+    let aba=op.abrirComercial?10:0, busca='', grupo='', filtro='', timer, relogio;
     const host=document.createElement('div');
     host.id='pd-painel';
     const root=host.attachShadow({mode:'open'});
@@ -144,7 +144,7 @@
     }
     function render(){
       $$('nav button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===aba)));
-      [inicio,catalogo,pedidos,atendimento,canais,identidade,combinacoes,()=>PDDesempenho.render(main,d,produtos,M),instagram,mercado][aba]();
+      [inicio,catalogo,pedidos,atendimento,canais,identidade,combinacoes,()=>PDDesempenho.render(main,d,produtos,M),instagram,mercado,comercial][aba]();
     }
     const indicador=(titulo,valor,nota)=>`<article class="kpi"><small>${titulo}</small><b>${valor}</b><span>${nota}</span></article>`;
     const O=PDOperacao;
@@ -152,6 +152,26 @@
     const whats='https://wa.me/55'+O.linha;
     const rede='https://www.instagram.com/'+O.perfil+'/';
     const drive='https://drive.google.com/drive/folders/1sKh8ajBVAG0wxV3vppnlynPqAKnBrgI6';
+    let documentoComercial;
+    async function comercial(){
+      main.innerHTML='<div role="status" class="cartao bloco">Carregando o plano, os anúncios e o simulador…</div>';
+      const aviso=main.firstElementChild;
+      try {
+        documentoComercial??=op.comercial();
+        const html=await documentoComercial;
+        if(!op.autorizado()||!host.isConnected||aba!==10||aviso!==main.firstElementChild)return;
+        const quadro=document.createElement('iframe');
+        quadro.title='Plano comercial, Mercado Livre e simulador';
+        quadro.setAttribute('sandbox','allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox');
+        quadro.setAttribute('referrerpolicy','no-referrer');
+        quadro.style.cssText='display:block;width:100%;height:76vh;height:76dvh;min-height:440px;border:0;border-radius:12px;background:#fff';
+        quadro.srcdoc=html;
+        main.replaceChildren(quadro);
+      } catch {
+        documentoComercial=undefined;
+        if(aba===10&&aviso===main.firstElementChild)aviso.innerHTML='Não foi possível abrir o plano comercial. Confira a conexão e a sessão. '+btn('aba','Tentar novamente','',10);
+      }
+    }
     function comando(){
       const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
       const abertos=d.pedidos.filter(p=>!M.etapas.slice(-2).includes(p.etapa));
@@ -159,7 +179,7 @@
       const fabricar=abertos.filter(p=>['Pagamento conferido','Produção'].includes(p.etapa));
       const pecas=fabricar.reduce((s,p)=>s+O.montar(p.linhas,produtos).total,0);
       const fila=[...abertos].sort((a,b)=>(a.retorno||'9999').localeCompare(b.retorno||'9999'));
-      return `<section class="pd-comando"><div class="pd-assinatura cartao"><div><div class="rotulo">IMPRESILK / PLACAS DEMONSTRATIVAS</div><h2>Painel de comando</h2><p>${O.material} · 15 × 15, 30 × 30 e 40 × 40 cm</p></div><div class="acoes">${btn('novo','+ Atendimento','primario')}${btn('aba','CRM e pedidos','',2)}</div></div>
+      return `<section class="pd-comando"><div class="pd-assinatura cartao"><div><div class="rotulo">IMPRESILK / PLACAS DEMONSTRATIVAS</div><h2>Painel de comando</h2><p>${O.material} · 15 × 15, 30 × 30 e 40 × 40 cm</p></div><div class="acoes">${btn('novo','+ Atendimento','primario')}${btn('aba','CRM e pedidos','',2)}${btn('aba','Plano • Mercado Livre • Simulador','',10)}</div></div>
       <div class="grade pd-numeros">${indicador('Retornos até hoje',vencidos.length,'Inclui atrasados')}${indicador('Consultas',fila.filter(p=>p.etapa==='Consulta').length,'A orçar')}${indicador('Placas a produzir',pecas,'Pagas ou em produção')}${indicador('Expedição',fila.filter(p=>p.etapa==='Expedição').length,'Pedidos a acompanhar')}</div>
       <div class="dupla"><section class="cartao bloco"><div class="cab"><h3>Próximos atendimentos</h3>${btn('aba','Ver todos','texto',2)}</div>
       ${fila.slice(0,5).map(p=>`<div class="pd-fila"><div><b>${h(p.ref)}</b><small>${h(p.crm?.responsavel||'Equipe')} · ${p.origem} · ${p.etapa} · ${p.retorno?p.retorno.split('-').reverse().join('/'):'Sem retorno marcado'}</small><small>${h(p.crm?.nota)}</small></div>${btn('ficha',p.linhas.length?'Conferir':'Qualificar','',p.id)}</div>`).join('')||'<p>Sem atendimentos em aberto no CRM. Registre a primeira consulta com a referência da conversa.</p>'}
