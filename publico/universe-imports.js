@@ -1,7 +1,7 @@
 // A Central autentica o titular. O quadro isolado recebe só os dados da Universe.
 (() => {
   'use strict';
-  const pacote = '4ad35dfa7bca83e2abe5e94ad297a43d36a6c4bd26e91082f6bb5e9259bebf44';
+  const pacote = '3e2b207199977fa64b744b7e059b296df8bfcdd4aee66356ed6faf7589284912';
   const parte = 524288;
   const sessao = () => typeof pegaToken === 'function' ? pegaToken() : '';
   let ativo = false;
