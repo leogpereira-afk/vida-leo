@@ -7,7 +7,7 @@
       ['conta','Loja cadastrada na Nuvemshop','Direção','Plano Começo confirmado, com mensalidade de R$ 0. O cadastro manual dos produtos mantém o plano atual.'],
       ['fiscal','Validar a emissão pela Impresilk','Financeiro','Conferir a razão social, o CNPJ, os dados de recebimento e a emissão de uma nota de teste com a contabilidade. Separar o canal Placas Demonstrativas no controle da Impresilk.'],
       ['marca','Revisar fotos e aplicação da marca','Direção','Confira a aplicação da identidade escolhida, as autorizações de uso e as fotos dos produtos antes da publicação. Identifique as imagens ilustrativas.'],
-      ['linha','Solicitar a nova linha DDD 11','Direção','Pedir chip ou eSIM empresarial para a Impresilk, com SMS e chamadas. Conferir DDD, preço, fidelidade, aparelho e recuperação de acesso. Ativar o WhatsApp Business e conferir o portfólio da Meta.']
+      ['linha','Verificar o WhatsApp comercial','Direção','Abra o botão da loja e confira o recebimento no DDD 38. A automação depende de conexão empresarial e teste de transferência.']
     ]],
     ['02','Produto e preço','Dias 2 a 4',[
       ['amostra','Produzir e conferir uma amostra por medida','Produção','Testar o uso com uma amostra real de acabamento. Registrar material, espessura, áreas de demonstração, acabamento, capacidade, lote mínimo e prazo. Fotografar as peças em uso.'],
@@ -33,7 +33,7 @@
   const etapas = ['Consulta','Cotação enviada','Aguardando pagamento','Pagamento conferido','Produção','Expedição','Entregue','Cancelado'];
   const origens = ['WhatsApp','Instagram','Nuvemshop','Outro'];
   const tarefas = fases.flatMap(f=>f[3]);
-  const canais = {instagram:'',telefone:'',loja:''};
+  const canais = {instagram:'placasdemonstrativas.shop',telefone:'38998647971',loja:''};
   const inicial = () => ({versao:1, tarefas:{catalogo:true,conta:true}, canais:{...canais}, itens:{}, pedidos:[]});
   function conferir(ok, msg='Dados de Placas Demonstrativas inválidos. Confira a cópia antes de continuar.') {
     if (!ok) throw new Error(msg);
@@ -48,7 +48,7 @@
   const skuValido = sku => skusCatalogo.has(sku);
   function validarCanais(c) {
     conferir(campos(c,Object.keys(canais)));
-    conferir(txt(c.telefone,11) && (!c.telefone || /^119\d{8}$/.test(c.telefone)),'Use um celular com DDD 11, incluindo o 9 e os oito dígitos seguintes.');
+    conferir(txt(c.telefone,11) && (!c.telefone || /^(?:11|38)9\d{8}$/.test(c.telefone)),'Use um celular com DDD 38 ou 11, incluindo o 9 e os oito dígitos seguintes.');
     conferir(txt(c.instagram,30) && (!c.instagram || /^(?!\.)(?!.*\.\.)(?!.*\.$)[a-z\d._]+$/i.test(c.instagram)),'Confira o nome do perfil do Instagram.');
     let url;
     try { url = new URL(c.loja); } catch {}
@@ -69,10 +69,16 @@
       conferir(valor(v.preco) && v.preco!==0 && valor(v.custo) && valor(v.peso) && v.peso!==0 && valor(v.prazo) && (v.prazo===null||v.prazo<=365));
       conferir(valor(v.taxas) && (v.taxas===null || v.taxas<=10000) && txt(v.embalagem,60) && txt(v.material,110));
     }
-    const ids = new Set(), referencias = new Set();
+    const os=new Set(), ids = new Set(), referencias = new Set();
     conferir(Array.isArray(d.pedidos) && d.pedidos.length<=5000);
     for (const p of d.pedidos) {
-      conferir(campos(p,['id','criado','ref','origem','etapa','total','linhas','retorno']));
+      conferir(campos(p,['id','criado','ref','origem','etapa','total','linhas','retorno',...(Object.hasOwn(p,'crm')?['crm']:[])]));
+      if(Object.hasOwn(p,'crm')){
+        const c=p.crm;
+        conferir(campos(c,['aprovado','os','responsavel','nota'])&&typeof c.aprovado==='boolean'&&txt(c.os,20)&&/^\d*$/.test(c.os)&&txt(c.responsavel,45)&&txt(c.nota,240));
+        conferir(!etapas.slice(3,7).includes(p.etapa)||c.aprovado,'Confirme a medida e a composição com o cliente.');
+        if(c.os){conferir(!os.has(c.os),'OS já vinculada a outro pedido.');os.add(c.os)}
+      }
       conferir(txt(p.id,50) && /^[a-z0-9-]+$/i.test(p.id) && !ids.has(p.id) && Number.isSafeInteger(p.criado) && p.criado>0 && p.criado<8640000000000000);ids.add(p.id);
       conferir(txt(p.ref,70) && p.ref.trim() && origens.includes(p.origem) && etapas.includes(p.etapa));
       const ref=p.ref.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -84,7 +90,8 @@
         const dt = new Date(p.retorno+'T00:00:00Z');
         conferir(Number.isFinite(dt.valueOf()) && dt.toISOString().slice(0,10)===p.retorno,'Confira a data de retorno.');
       }
-      conferir(Array.isArray(p.linhas) && p.linhas.length>0 && p.linhas.length<=skusCatalogo.size);
+      conferir(Array.isArray(p.linhas) && p.linhas.length<=skusCatalogo.size && (p.linhas.length>0 ||
+        (p.crm&&!p.crm.aprovado&&!p.crm.os&&p.total===null&&['Consulta','Cancelado'].includes(p.etapa))));
       const skus = new Set();
       for(const l of p.linhas){
         conferir(campos(l,['sku','qtd']) && skuValido(l.sku) && !skus.has(l.sku) && Number.isInteger(l.qtd) && l.qtd>0 && l.qtd<=99999,'Confira as quantidades e reúna itens do mesmo SKU em uma linha.');

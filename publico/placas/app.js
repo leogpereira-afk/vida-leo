@@ -18,7 +18,7 @@
   const tit = (a,b,c='')=>`<div class="cab"><div><h2>${a}</h2><p>${b}</p></div>${c}</div>`;
   const campo = (nome,rotulo,valor='',tipo='text',attrs='')=>`<label>${h(rotulo)}<input type="${tipo}" name="${nome}" value="${h(valor)}" ${attrs}></label>`;
   const selecao = (nome,rotulo,opcoes)=>`<label>${rotulo}<select name="${nome}">${opcoes}</select></label>`;
-  const abas = ['Lançamento','Catálogo','Orçamentos','Atendimento IA','Canais','Marca','Kits','Mais vendidos','Instagram','Mercado'];
+  const abas = ['Comando','Catálogo','CRM e pedidos','Atendimento IA','Canais','Marca','Kits','Mais vendidos','Instagram','Mercado'];
   function abrir(op) {
     if(!op.autorizado())throw Error('Acesso expirado.');
     const M=globalThis.PDModelo, C=op.conteudo;
@@ -80,7 +80,7 @@
     const host=document.createElement('div');
     host.id='pd-painel';
     const root=host.attachShadow({mode:'open'});
-    root.innerHTML=`${op.css?'<style>'+op.css+'</style>':'<link rel="stylesheet" href="'+op.base+'estilo.css?v=9b08ea173ae4">'}
+    root.innerHTML=`${op.css?'<style>'+op.css+'</style>':'<link rel="stylesheet" href="'+op.base+'estilo.css?v=bb159f03eff9">'}
       <dialog class="painel" aria-label="Placas Demonstrativas">
         <header><div class="largura faixa">
           ${!local?btn('sair','‹ Central','voltar'):''}
@@ -147,6 +147,41 @@
       [inicio,catalogo,pedidos,atendimento,canais,identidade,combinacoes,()=>PDDesempenho.render(main,d,produtos,M),instagram,mercado][aba]();
     }
     const indicador=(titulo,valor,nota)=>`<article class="kpi"><small>${titulo}</small><b>${valor}</b><span>${nota}</span></article>`;
+    const O=PDOperacao;
+    const regras=O.prompt+'\n\nAtalhos do Instagram\n'+O.temas.map(([pal,c,g])=>pal+' • '+g+' • '+c).join('\n')+'\n\nCatálogo • 15, 30 e 40 cm de lado\n'+produtos.map(m=>m.codigo+' • '+m.ambiente+(m.codigos?' • '+m.codigos.join(', '):'')).join('\n');
+    const whats='https://wa.me/55'+O.linha;
+    const rede='https://www.instagram.com/'+O.perfil+'/';
+    const drive='https://drive.google.com/drive/folders/1sKh8ajBVAG0wxV3vppnlynPqAKnBrgI6';
+    function comando(){
+      const hoje=new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'});
+      const abertos=d.pedidos.filter(p=>!M.etapas.slice(-2).includes(p.etapa));
+      const vencidos=abertos.filter(p=>p.retorno&&p.retorno<=hoje);
+      const fabricar=abertos.filter(p=>['Pagamento conferido','Produção'].includes(p.etapa));
+      const pecas=fabricar.reduce((s,p)=>s+O.montar(p.linhas,produtos).total,0);
+      const fila=[...abertos].sort((a,b)=>(a.retorno||'9999').localeCompare(b.retorno||'9999'));
+      return `<section class="pd-comando"><div class="pd-assinatura cartao"><div><div class="rotulo">IMPRESILK / PLACAS DEMONSTRATIVAS</div><h2>Painel de comando</h2><p>${O.material} · 15 × 15, 30 × 30 e 40 × 40 cm</p></div><div class="acoes">${btn('novo','+ Atendimento','primario')}${btn('aba','CRM e pedidos','',2)}</div></div>
+      <div class="grade pd-numeros">${indicador('Retornos até hoje',vencidos.length,'Inclui atrasados')}${indicador('Consultas',fila.filter(p=>p.etapa==='Consulta').length,'A orçar')}${indicador('Placas a produzir',pecas,'Pagas ou em produção')}${indicador('Expedição',fila.filter(p=>p.etapa==='Expedição').length,'Pedidos a acompanhar')}</div>
+      <div class="dupla"><section class="cartao bloco"><div class="cab"><h3>Próximos atendimentos</h3>${btn('aba','Ver todos','texto',2)}</div>
+      ${fila.slice(0,5).map(p=>`<div class="pd-fila"><div><b>${h(p.ref)}</b><small>${h(p.crm?.responsavel||'Equipe')} · ${p.origem} · ${p.etapa} · ${p.retorno?p.retorno.split('-').reverse().join('/'):'Sem retorno marcado'}</small><small>${h(p.crm?.nota)}</small></div>${btn('ficha',p.linhas.length?'Conferir':'Qualificar','',p.id)}</div>`).join('')||'<p>Sem atendimentos em aberto no CRM. Registre a primeira consulta com a referência da conversa.</p>'}
+      <small>Indicadores dos registros da Central. Sem importação automática de mensagens ou vendas.</small></section>
+      <aside class="cartao bloco"><h3>Canais da marca</h3><div class="pd-canais">${link(loja(),'Vitrine')}${link(rede,'Instagram')}${link(whats,'WhatsApp da loja')}${link(drive,'Google Drive')}</div><p>WhatsApp no site · (38) 99864-7971<br>Plá em simulação · Mubi por conferência</p>
+      <div class="acoes">${btn('aba','Testar atendimento','',3)}${btn('aba','Mais vendidos','',7)}</div></aside></div></section>`;
+    }
+    function conferirPedido(id){
+      const p=d.pedidos.find(p=>p.id===id);
+      if(!p)throw Error('Pedido não localizado.');
+      if(!p.linhas.length)return pedido(id);
+      const pacote=O.pedido(p,produtos);
+      const apto=p.crm?.aprovado&&M.etapas.slice(3,6).includes(p.etapa);
+      editar('Conferência · '+p.ref,`<p>${apto?'Pagamento e especificação registrados. Confira a OS na Impresilk.':'Prévia comercial. Produção bloqueada até conferir medidas e pagamento.'}</p>
+      <pre>${h(pacote.ficha)}</pre>
+      <div class="acoes">${btn('pedido','Editar pedido','primario',id)}${apto?btn('exportar','Ficha para Mubi','',''+id):''}</div>
+      <p>${p.crm?.os?'OS informada pela equipe · '+h(p.crm.os):'Sem OS vinculada'} · Exportar não grava no ERP.</p>
+      <h3>Conferência por WhatsApp</h3><pre>${h(pacote.mensagem)}</pre>
+      ${campo('destino','Celular do cliente com DDD · não será salvo','','tel','maxlength="16" placeholder="DDD + número"')}
+      <div class="acoes">${btn('conversar','Preparar conversa','',id)}<span id="abrir-conversa"></span></div><small>Confira o destinatário e a conta de envio no WhatsApp antes de enviar.</small>`);
+      modal.querySelector('[name=destino]').oninput=()=>$('#abrir-conversa').textContent='';
+    }
     function inicio(){
       const publicado=k=>k==='conta'||k==='importar';
       const concluida=k=>publicado(k)||d.tarefas[k];
@@ -156,7 +191,7 @@
       const precos=Object.values(d.itens).filter(x=>x.preco>0).length;
       const abertos=new Set($$('details[open]').map(e=>e.id));
       const ativo=M.fases.find(f=>f[3].includes(prox));
-      main.innerHTML=`<div class="resumo"><div class="intro">
+      main.innerHTML=comando()+`<div class="resumo"><div class="intro">
         <div class="rotulo">PLACAS DEMONSTRATIVAS</div>
         <h1>${slogan}</h1>
         <p>Consulte modelos e kits, prepare orçamentos e acompanhe os pedidos da Impresilk.</p>
@@ -174,7 +209,7 @@
         <aside><article class="escuro cartao"><div class="rotulo">${prox?'PRÓXIMA AÇÃO':'REVISÃO'}</div>
         <h3>${prox?.[1]||'Revisar a operação'}</h3><p>${prox?.[3]||'Confira os indicadores e revise os pontos de melhoria.'}</p>
         <progress max="${M.tarefas.length}" value="${marcadas}" aria-label="Progresso"></progress></article>
-        <article class="cartao bloco"><h3>Da consulta à entrega</h3><ol><li><b>Instagram e loja</b><br>Apresentar os ambientes e captar o interesse.</li><li><b>WhatsApp Business · DDD 11</b><br>Identificar modelo, medida e quantidade. Passar a cotação para a equipe.</li><li><b>Comercial e financeiro</b><br>Validar frete, proposta, pagamento e nota pela Impresilk.</li><li><b>Produção e expedição</b><br>Conferir a peça, embalar, registrar rastreio e acompanhar a entrega.</li></ol>${btn('aba','Configurar canais','',4)}</article></aside></section>`;
+        <article class="cartao bloco"><h3>Da consulta à entrega</h3><ol><li><b>Instagram e loja</b><br>Apresentar os ambientes e captar o interesse.</li><li><b>WhatsApp Business · DDD 38</b><br>Identificar modelo, medida e quantidade. Passar a cotação para a equipe.</li><li><b>Comercial e financeiro</b><br>Validar frete, proposta, pagamento e nota pela Impresilk.</li><li><b>Produção e expedição</b><br>Conferir a peça, embalar, registrar rastreio e acompanhar a entrega.</li></ol>${btn('aba','Configurar canais','',4)}</article></aside></section>`;
       $$('[data-tarefa]').forEach(c=>c.onchange=()=>{
         try{atualizar(x=>x.tarefas[c.dataset.tarefa]=c.checked);inicio();$('[data-tarefa="'+c.dataset.tarefa+'"]').focus({preventScroll:true})}
         catch(e){c.checked=!c.checked;avisar(e.message,true)}
@@ -192,8 +227,9 @@
         }).join('')}</div>`;
     }
     function instagram(){
-      main.innerHTML=tit('Instagram','Baixe as telas na ordem indicada. A publicação é manual.',
+      main.innerHTML=tit('Instagram','Série do Plá publicada. Abaixo, arquivos dos primeiros estudos.',
         `<div class="acoes">${btn('texto','Bio e calendário','','instagram')}${btn('arte','Foto de perfil','','perfil')}</div>`)+
+        '<div class="acoes">'+['DhDzsXaPUt6','DhDz2KPOWaQ','DhDz5tfBY_z','DhDz-_rB0-C','DhD0ENSvQXS','DhD0G3Ch7LT','DhD0PdtOlhz','DhD0U6ps3HW'].map((id,i)=>link(rede+'p/'+id+'/',O.temas[i][2])).join('')+'</div>'+
         C.posts.map((p,i)=>`<article class="cartao bloco pd-post">
           <div class="cab"><div><div class="rotulo">CARROSSEL 0${i+1} · ${p.slides.length} TELAS</div><h3>${h(p.titulo)}</h3></div>
           <div class="acoes">${i===0?link(loja(),'Abrir loja'):i===1?pagina('KIT01','Abrir KIT01'):i===2?pagina('KIT07','Abrir KIT07'):''}${btn('legenda','Baixar legenda','primario',i)}</div></div>
@@ -287,7 +323,7 @@
               ${campo(sku+'g','Peso embalado (g)',v.peso,'number','min="1" max="999999"')}
               ${campo(sku+'e','Pacote em cm (A × L × C)',v.embalagem,'text','maxlength="60"')}
               ${campo(sku+'d','Produção (dias úteis)',v.prazo,'number','min="0" max="365"')}
-              ${campo(sku+'m','Material e acabamento',v.material,'text','maxlength="110"')}
+              ${campo(sku+'m','Material e acabamento',v.material||O.material,'text','maxlength="110"')}
             </div><p class="saldo"></p></details>`;
         }).join('')}`,'Salvar fichas',f=>{
           atualizar(x=>{
@@ -325,12 +361,12 @@
       const pagos=d.pedidos.filter(p=>M.etapas.slice(3,7).includes(p.etapa));
       const ativos=d.pedidos.filter(p=>!M.etapas.slice(-2).includes(p.etapa));
       const soma=pagos.reduce((v,p)=>v+p.total,0);
-      main.innerHTML=tit('Orçamentos e pedidos','Controle manual de oportunidades. O pagamento deve ser conferido no canal de recebimento.',btn('novo','+ Orçamento','primario'))+
+      main.innerHTML=tit('Orçamentos e pedidos','Registre a consulta e use Conferir para abrir a mensagem ou a ficha de produção. O pagamento deve ser conferido no canal de recebimento.',btn('novo','+ Orçamento','primario'))+
         `<div class="grade indicadores">${indicador('Em andamento',ativos.length,'Até a expedição')}${indicador('Pagamento conferido',pagos.length,'Inclui os entregues')}${indicador('Valor dos pagos',pagos.length?brl(soma):'Sem dados','Total registrado')}${indicador('Ticket médio',pagos.length?brl(soma/pagos.length):'Sem dados','Por pedido pago')}</div>
         <div class="filtros">${selecao('status','Filtrar por etapa',opts(['Todas as etapas',...M.etapas],filtro))}</div><div class="cartao lista"></div>`;
       function lista(){
         const ps=d.pedidos.filter(p=>!filtro||p.etapa===filtro);
-        $('.lista').innerHTML=ps.map(p=>`<button class="linha" data-acao="pedido" data-valor="${p.id}"><span><b>${h(p.ref)}</b><small>${data(p.criado)} · ${p.origem}${p.retorno?' · Retorno '+p.retorno.split('-').reverse().join('/'):''}</small></span><span>${p.linhas.map(l=>l.qtd+' × '+l.sku).join(' · ')}</span><em>${p.etapa}</em><b>${brl(p.total)} ›</b></button>`).join('')||
+        $('.lista').innerHTML=ps.map(p=>`<div class="pd-fila"><button class="linha" data-acao="pedido" data-valor="${p.id}"><span><b>${h(p.ref)}</b><small>${data(p.criado)} · ${p.origem}${p.retorno?' · Retorno '+p.retorno.split('-').reverse().join('/'):''}</small></span><span>${p.linhas.map(l=>l.qtd+' × '+l.sku).join(' · ')}</span><em>${p.etapa}</em><b>${brl(p.total)} ›</b></button>${btn('ficha',p.linhas.length?'Conferir':'Qualificar','',p.id)}</div>`).join('')||
         `<div class="vazio"><b>${filtro?'Nenhum registro nesta etapa':'O primeiro pedido começa com uma consulta.'}</b><p>Registre uma referência interna, o canal de origem, os modelos e as quantidades.</p>${btn('novo','Registrar orçamento')}</div>`;
       }
       $('[name=status]').onchange=e=>{filtro=e.target.selectedIndex?e.target.value:'';lista()};lista();
@@ -338,33 +374,58 @@
     function pedido(id,codigo){
       const p=d.pedidos.find(x=>x.id===id);
       function linha(l) {
-        return `<div class="item">${selecao('sku','Modelo e tamanho',produtos.map(m=>`<optgroup label="${h(m.ambiente)}">${m.variantes.map(v=>`<option value="${v.sku}" ${v.sku===l?.sku?'selected':''}>${m.codigo} · ${v.ladoCm} × ${v.ladoCm} cm</option>`).join('')}</optgroup>`).join(''))}
+        return `<div class="item">${selecao('sku','Modelo e tamanho','<option value="" disabled '+(!l?.sku?'selected':'')+'>Selecione a medida</option>'+produtos.map(m=>`<optgroup label="${h(m.ambiente)}">${m.variantes.map(v=>`<option value="${v.sku}" ${v.sku===l?.sku?'selected':''}>${m.codigo} · ${v.ladoCm} × ${v.ladoCm} cm</option>`).join('')}</optgroup>`).join(''))}
           ${campo('qtd','Qtd.',l?.qtd??1,'number','min="1" max="99999" required')}${btn('retirar','Retirar','texto')}</div>`;
       }
       editar(p?'Editar orçamento':'Novo orçamento',`<p>Use um código de atendimento ou de pedido. Guarde dados pessoais apenas nos canais próprios da loja.</p>
         <div class="grade campos">${campo('ref','Referência interna',p?.ref,'text','required maxlength="70" placeholder="Ex.: COT-001"')}
           ${selecao('origem','Origem',opts(M.origens,p?.origem))}${selecao('etapa','Etapa',opts(M.etapas,p?.etapa))}
           ${campo('retorno','Próximo contato',p?.retorno,'date')}</div>
-        <div id="linhas">${(p?.linhas||[{sku:codigo?codigo+'-15':todos[0]}]).map(linha).join('')}</div>
+        <div class="grade campos">${campo('responsavel','Responsável',p?.crm?.responsavel,'text','maxlength="45"')}${campo('os','Número da OS no Mubi',p?.crm?.os,'text','maxlength="20" inputmode="numeric"')}</div>
+        ${campo('nota','Próxima ação · sem dados pessoais',p?.crm?.nota,'text','maxlength="240"')}
+        <label class="confirmacao"><input type="checkbox" name="pendente" ${p&&!p.linhas.length?'checked':''}>Consulta sem modelo ou medida. Registrar só o atendimento.</label>
+        <small>${codigo?'Modelo sugerido · '+h(codigo)+' · ':''}${O.material}</small><div id="linhas">${(p?.linhas?.length?p.linhas:[{sku:''}]).map(linha).join('')}</div>
         ${btn('somar','+ Outro modelo ou medida','texto')}
         <div class="nota" id="estimativa"></div>
         ${campo('total','Total da proposta com frete (R$)',decimal(p?.total),'text','inputmode="decimal" placeholder="Pendente"')}
-        <label class="confirmacao" hidden><input type="checkbox" name="conferido">Conferi o recebimento diretamente na plataforma.</label>`,
+        <div id="corte" class="nota" aria-live="polite"></div>
+        <label class="confirmacao aceite"><input type="checkbox" name="aprovado" ${p?.crm?.aprovado?'checked':''}>Cliente confirmou modelos, medidas, quantidades e composição.</label>
+        <label class="confirmacao pgto" hidden><input type="checkbox" name="conferido">Conferi o recebimento diretamente na plataforma.</label>`,
         'Salvar orçamento',f=>{
           const etapa=f.get('etapa'), precisa=M.etapas.slice(3,7).includes(etapa);
           if(precisa&&!f.has('conferido'))throw Error('Confira o pagamento antes de registrar a etapa.');
+          if(precisa&&!f.has('aprovado'))throw Error('Confirme a medida e a composição com o cliente.');
           const ref=f.get('ref').trim();
           if(!ref||d.pedidos.some(x=>x.id!==id&&norm(x.ref)===norm(ref)))throw Error('Use uma referência única para este atendimento.');
           const registro={id:p?.id||crypto.randomUUID(),criado:p?.criado||Date.now(),ref,origem:f.get('origem'),etapa,retorno:f.get('retorno'),total:M.centavos(f.get('total')),
+            crm:{aprovado:f.has('aprovado'),os:(f.get('os')||'').trim(),responsavel:(f.get('responsavel')||'').trim(),nota:(f.get('nota')||'').trim()},
             linhas:f.getAll('sku').map((sku,i)=>({sku,qtd:Number(f.getAll('qtd')[i])}))};
+          if(f.has('pendente')){
+            if(p?.linhas.length||registro.linhas.some(l=>l.sku)||registro.total!==null||registro.crm.os||registro.crm.aprovado||!['Consulta','Cancelado'].includes(etapa))throw Error('Para salvar itens ou valores, desmarque a consulta sem medida.');
+            registro.linhas=[];
+          }else{
+            if(f.getAll('qtd').length!==registro.linhas.length)throw Error('Selecione a medida de todas as linhas.');
+            O.montar(registro.linhas,produtos);
+          }
+          if(p?.crm?.os&&JSON.stringify(p.linhas)!==JSON.stringify(registro.linhas))throw Error('Pedido vinculado. Confira e desvincule a OS antes de mudar os itens.');
           atualizar(x=>{if(p)x.pedidos[x.pedidos.findIndex(r=>r.id===id)]=registro;else x.pedidos.unshift(registro)});
           aba=2;filtro='';tela.scrollTop=0;
         });
+      function redefinir(){ $('[name=aprovado]').checked=false; $('[name=conferido]').checked=false; calcular() }
       function calcular(){
         let certo=true, t=0;
+        const pendente=$('[name=pendente]').checked;
+        $('#linhas').hidden=!!pendente;
+        $('#estimativa').hidden=!!pendente;
+        $('#corte').hidden=!!pendente;
+        $('[data-acao=somar]').hidden=!!pendente;
         $$('.item').forEach(l=>{const valor=d.itens[l.querySelector('select').value]?.preco, qtd=Number(l.querySelector('input').value);if(!valor||qtd<1||!Number.isInteger(qtd))certo=false;else t+=valor*qtd});
         $('#estimativa').textContent=certo?'Soma dos produtos pelas fichas, sem frete • '+brl(t):'Estimativa indisponível. Confira preços e quantidades.';
-        $('.confirmacao').hidden=!M.etapas.slice(3,7).includes($('[name=etapa]').value);
+        try{
+          const corte=O.montar($$('.item').map(l=>({sku:l.querySelector('select').value,qtd:Number(l.querySelector('input').value)})),produtos);
+          $('#corte').textContent=corte.total+' peça(s) • '+corte.pecas.map(x=>x.quantidade+' × '+x.sku+' ('+x.largura_mm+' × '+x.altura_mm+' × 2 mm)').join(' • ');
+        }catch{$('#corte').textContent='Escolha o tamanho de cada item e confira as quantidades.'}
+        $('.pgto').hidden=!M.etapas.slice(3,7).includes($('[name=etapa]').value);
         const totalLinhas=$$('.item').length;
         $$('[data-acao=retirar]').forEach(b=>b.disabled=totalLinhas===1);
         $('[data-acao=somar]').disabled=totalLinhas>=todos.length;
@@ -372,14 +433,17 @@
       $('[data-acao=somar]').onclick=()=>{
         const usados=new Set($$('#linhas select').map(s=>s.value));
         const sku=todos.find(c=>!usados.has(c));
-        if(sku&&$$('.item').length<todos.length)$('#linhas').insertAdjacentHTML('beforeend',linha({sku}));
-        calcular();
+        if(sku&&$$('.item').length<todos.length)$('#linhas').insertAdjacentHTML('beforeend',linha({sku:''}));
+        redefinir();
       };
-      $('#linhas').onclick=e=>{if(e.target.dataset.acao==='retirar'&&$$('.item').length>1){e.target.closest('.item').remove();calcular()}};
-      modal.querySelector('form').oninput=calcular;calcular();
+      $('#linhas').onclick=e=>{if(e.target.dataset.acao==='retirar'&&$$('.item').length>1){e.target.closest('.item').remove();redefinir()}};
+      modal.querySelector('form').oninput=e=>{if(['sku','qtd','ref','pendente'].includes(e.target.name))redefinir();else calcular()};calcular();
     }
     function atendimento(){
       main.innerHTML=tit('Atendimento com IA','Comece com atendimento humano e zero respostas cobradas. A IA está em estudo. Nenhum serviço de IA contratado por este painel.')+`
+        <article class="cartao bloco"><h3>Plá · Simulação por regras</h3>
+        ${campo('pergunta','Mensagem de teste','','text','maxlength="240" placeholder="Ex.: MDF ou KIT01 30 x 30 cm"')}<p id="resposta" aria-live="polite"></p>
+        <div class="acoes">${O.temas.map(([pal,k])=>btn('produto',pal,'',k)).join('')}</div></article>
         <div class="dupla"><div><article class="cartao bloco">
         <div class="rotulo">01 / CONFIGURAÇÃO</div><h3>Assistente de vendas</h3>
         <p>Revise os blocos de Preferências, Biblioteca e Atendimento humano. Use apenas o simulador enquanto a operação não aprovar a ativação e os custos.</p>
@@ -388,8 +452,8 @@
         <article class="cartao bloco"><div class="rotulo">02 / VALIDAÇÃO</div><h3>15 conversas para testar</h3>
         <p>Abra Chat › Configurações › Testar. A IA deve identificar modelo, medida e quantidade. A equipe assume preço, prazo, frete, personalização, pagamento e pós-venda. Se a transferência não funcionar, mantenha atendimento manual.</p>
         <div class="acoes">${btn('texto','Ver casos','','testes')}${btn('baixar','Baixar roteiro','','testes')}</div></article>
-        <article class="cartao bloco"><div class="rotulo">03 / APÓS APROVAÇÃO</div><h3>Conectar a linha DDD 11</h3>
-        <p>Teste a nova linha no WhatsApp Business e valide o portfólio da Meta. Depois da aprovação do piloto, confira o catálogo visível e conecte o WhatsApp em Canais. Só anuncie resposta automática no Instagram após validar a opção na conta.</p>
+        <article class="cartao bloco"><div class="rotulo">03 / APÓS APROVAÇÃO</div><h3>Automação do WhatsApp</h3>
+        <p>Teste o recebimento no WhatsApp Business e valide o portfólio da Meta. Depois da aprovação do piloto, confira o catálogo visível e conecte o WhatsApp em Canais. Só anuncie resposta automática no Instagram após validar a opção na conta.</p>
         ${link('https://atendimento.nuvemshop.com.br/pt_BR/configure-seu-assistente/como-conectar-meu-assistente-virtual-do-nuvem-chat-ao-whatsapp','Ver instruções oficiais')}</article></div>
         <aside><article class="cartao bloco"><h3>Simulador de custo mensal</h3>
         <p>Plano atual · Começo, R$ 0/mês. Compare o custo de respostas pagas. Esta simulação não ativa mensagens, altera o plano nem contrata serviços.</p>
@@ -399,6 +463,7 @@
         <div id="comparativo" aria-live="polite"></div>
         <p>Estimativa de 17/12/2026. Confira as tarifas antes de ativar. Linha, Meta, domínio, aplicativos e taxas de venda ficam à parte.</p>
         ${link('https://www.nuvemshop.com.br/planos-e-precos','Planos da Nuvemshop')}<br>${link('https://atendimento.nuvemshop.com.br/pt_BR/ativar-nuvem-chat/qual-o-custo-do-nuvem-chat','Tarifas do Nuvem Chat')}</article></aside></div>`;
+      $('[name=pergunta]').oninput=e=>$('#resposta').textContent=O.orientar(e.target.value,produtos);
       function simular(){
         const plano=$('[name=plano]').value, qtd=$('[name=mensagens]');
         const n=Number(qtd.value);
@@ -419,15 +484,15 @@
         <article class="cartao bloco"><div class="rotulo">LOJA PUBLICADA</div><h3>Nuvemshop · Começo · R$ 0/mês</h3>
         <p>${produtos.length} produtos sob consulta. Registre os pedidos na Central para atualizar o ranking de vendas. Revise com a Impresilk os dados fiscais, o recebimento, a nota e o frete antes de vender.</p>
         <div class="acoes">${link(loja(),'Abrir loja')}${link(admin,'Painel da loja')}${btn('csv','Cadastro manual')}</div></article>
-        <article class="cartao bloco"><h3>WhatsApp Business · DDD 11</h3><p>Solicite linha nova no CNPJ da Impresilk com SMS, chamadas e chip ou eSIM. Peça confirmação do DDD 11 para a sede em Minas, preço final, cobertura, fidelidade e recuperação do número.</p>
+        <article class="cartao bloco"><h3>WhatsApp Business · DDD 38</h3><p>Botão publicado no site. A automação de mensagens depende da integração da conta empresarial.</p>
         <div class="acoes">${c.telefone?link('https://wa.me/55'+c.telefone,'Abrir WhatsApp'):''}${link('https://flexempresas.claro.com.br/','Claro Empresas')}${link('https://vivo.com.br/para-empresas/produtos-e-servicos/servicos-essenciais/movel/planos-lite','Vivo Empresas')}</div></article>
-        <article class="cartao bloco"><h3>Instagram</h3><p>Revise a bio, a apresentação da marca e os carrosséis de pisos e armários. Comece atendendo as mensagens do Direct manualmente.</p>
-        <div class="acoes">${btn('aba','Ver carrosséis','primario',8)}${btn('texto','Bio e calendário','','instagram')}${link('https://www.instagram.com/'+(c.instagram?c.instagram+'/':'accounts/emailsignup/'),c.instagram?'Abrir perfil':'Criar perfil')}</div></article>
+        <article class="cartao bloco"><h3>Instagram</h3><p>Oito segmentos publicados com o Plá. Comece atendendo as mensagens do Direct manualmente.</p>
+        <div class="acoes">${btn('aba','Ver carrosséis','primario',8)}${btn('texto','Bio e calendário','','instagram')}${link(rede,'Abrir perfil')}</div></article>
         </div><aside><form id="canais" class="cartao bloco"><h3>Atalhos da operação</h3>
         <p>Este registro não cria contas nem conecta a IA.</p>
         ${campo('loja','URL pública da loja',loja(),'url','placeholder="https://…" maxlength="250"')}
-        ${campo('telefone','WhatsApp dedicado',c.telefone,'tel','placeholder="(11) 9XXXX-XXXX" maxlength="15"')}
-        ${campo('instagram','Usuário do Instagram',c.instagram,'text','placeholder="@perfil" maxlength="31"')}
+        ${campo('telefone','WhatsApp dedicado',c.telefone||O.linha,'tel','placeholder="(38) 9XXXX-XXXX" maxlength="15"')}
+        ${campo('instagram','Usuário do Instagram',c.instagram||O.perfil,'text','placeholder="@perfil" maxlength="31"')}
         <button type="submit" class="primario">Salvar atalhos</button></form></aside></div>`;
       $('#canais').onsubmit=e=>{
         e.preventDefault();
@@ -464,6 +529,18 @@
         }
         if(a==='produto')produto(v);
         if(a==='pedido')pedido(v);
+        if(a==='ficha')conferirPedido(v);
+        if(a==='exportar'){
+          const p=d.pedidos.find(x=>x.id===v);
+          if(!p?.crm?.aprovado||!M.etapas.slice(3,6).includes(p.etapa))throw Error('Confira o pedido antes de exportar.');
+          baixar('Placas-'+p.id+'.json',JSON.stringify(O.pedido(p,produtos),null,2),'application/json');
+        }
+        if(a==='conversar'){
+          const tel=modal.querySelector('[name=destino]').value.replace(/[() -]/g,'');
+          if(!/^[1-9]\d9\d{8}$/.test(tel)||tel===O.linha)throw Error('Confira o celular do cliente com DDD.');
+          const pacote=O.pedido(d.pedidos.find(x=>x.id===v),produtos);
+          $('#abrir-conversa').innerHTML=link('https://wa.me/55'+tel+'?text='+encodeURIComponent(pacote.mensagem),'Abrir WhatsApp');
+        }
         if(a==='novo')pedido(null,v);
         if(a==='csv')arquivos();
         if(a==='lote')baixar(v==='1'?'01-Piloto-PDP04.csv':'02-Outros-'+(C.modelos.length-1)+'-modelos.csv',globalThis.gerarCsvNuvemshop(v==='1'?C.modelos.slice(0,1):C.modelos.slice(1)),'text/csv;charset=utf-8');
@@ -482,9 +559,9 @@
           baixar('0'+(Number(v)+1)+'-legenda.txt',post.legenda+'\n\nORDEM E TEXTOS ALTERNATIVOS\n\n'+textos);
         }
         if(a==='texto'){
-          editar(({instagram:'Instagram',testes:'Roteiro de testes',atendimento:'Configuração da IA'})[v],`<pre>${h(C[v])}</pre>${btn('baixar','Baixar texto','primario',v)}`);
+          editar(({instagram:'Instagram',testes:'Roteiro de testes',atendimento:'Configuração da IA'})[v],`<pre>${h(v==='atendimento'?regras:C[v])}</pre>${btn('baixar','Baixar texto','primario',v)}`);
         }
-        if(a==='baixar')baixar('Placas-'+v+'.txt',C[v]);
+        if(a==='baixar')baixar('Placas-'+v+'.txt',v==='atendimento'?regras:C[v]);
       }catch(err){avisar(err.message,true)}
     });
     render();

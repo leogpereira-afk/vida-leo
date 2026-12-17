@@ -367,7 +367,8 @@ test('o Instagram apresenta e baixa cada tela e legenda na ordem recebida, inclu
   assert.equal(painel.querySelectorAll('.pd-slide').length,8);
   assert.equal(painel.querySelectorAll('.pd-post').length,3);
   assert.equal(painel.querySelector('main teste'),null);
-  const destinos=[...painel.querySelectorAll('main a')];
+  assert.equal(painel.querySelectorAll('main a[href^="https://www.instagram.com/placasdemonstrativas.shop/p/"]').length,8);
+  const destinos=[...painel.querySelectorAll('.pd-post a')];
   assert.equal(destinos.length,3);
   assert.deepEqual(destinos.map(a=>new URL(a.getAttribute('href')).origin),Array(3).fill('https://loja.invalid'));
   assert.match(destinos[1].getAttribute('href'),/\/produtos\/kit-.*-kit01-/);
@@ -484,7 +485,8 @@ test('um orçamento pode reunir todos os SKUs distintos até o limite do catálo
   botao.click();
   const linhas=[...a.painel.querySelectorAll('.item select')];
   assert.equal(linhas.length,102);
-  assert.equal(linhas.at(-1).value,'KIT12-40');
+  assert.equal(linhas.at(-1).value,'');
+  assert.ok(linhas.at(-1).querySelector('option[value="KIT12-40"]'));
   assert.equal(botao.disabled,true);
   a.sair();
 });
@@ -526,6 +528,10 @@ test('na interface, somente o recebimento confirmado autoriza marcar produção'
   assert.match(a.painel.querySelector('.aviso').textContent,/pagamento/i);
   assert.equal(a.run('emp.placasDemonstrativas'),undefined);
   envio.set('conferido','on');
+  submeter();
+  assert.match(a.painel.querySelector('.aviso').textContent,/medida/i);
+  assert.equal(a.run('emp.placasDemonstrativas'),undefined);
+  envio.set('aprovado','on');
   submeter();
   assert.equal(a.run('emp.placasDemonstrativas.pedidos.length'),1);
   assert.equal(a.run('emp.placasDemonstrativas.pedidos[0].etapa'),'Produção');
@@ -591,4 +597,39 @@ test('todas as fichas da vitrine têm link público próprio sem gravação e se
   assert.equal(links.size,34);
   assert.equal(a.run('emp.placasDemonstrativas'),undefined);
   a.sair();
+});
+test('comando separa avulsas e kits por lado, identifica pendências e não transmite conversas',t=>{
+  const a=abrirPainel(t,a=>{
+    a.ctx.dadosTeste={...a.M.inicial(),pedidos:[{...pedido,retorno:'2020-01-01'}]};
+    a.run('emp.placasDemonstrativas=dadosTeste');
+  });
+  const q=s=>a.painel.querySelector(s), O=a.ctx.PDOperacao,c=a.ctx.PDConteudo,prods=[...c.modelos,...c.kits];
+  assert.match(q('.pd-numeros').textContent,/Retornos até hoje1/);
+  assert.equal(q('a[href^="https://wa.me"]').getAttribute('href'),'https://wa.me/5538998647971');
+  const t1=O.montar([{sku:'KIT01-30',qtd:2},{sku:'PDP04-30',qtd:1},{sku:'PDP04-40',qtd:1}],prods);
+  assert.equal(t1.total,6);assert.equal(t1.pecas[0].quantidade,3);
+  assert.equal(t1.pecas.at(-1).largura_mm,400);assert.equal(t1.pecas[0].espessura_mm,2);
+  assert.equal(t1.area_m2,0.61);
+  for(const sku of ['PDP04-20','KIT01-15-30','PDM02','PDP12-015','XXX-30'])assert.throws(()=>O.montar([{sku,qtd:1}],prods));
+  assert.match(O.orientar('MDF',prods),/PDA03/);
+  assert.match(O.orientar('PDP12 30x40 cm',prods),/confirmar a medida/);
+  q('[data-acao=ficha]').click();
+  assert.equal(q('[data-acao=exportar]'),null);
+  assert.match(q('.editor').textContent,/150 × 150 × 2 mm/);
+  assert.equal(q('#abrir-conversa a'),null);
+  a.sair();
+});
+test('a Central permite o atalho na Impresilk e preserva o estado anterior do CRM',()=>{
+  const a=app();a.run('menu()');assert.ok(a.document.querySelector('[data-pd-comando]'));
+  const crm={os:'120',aprovado:true,responsavel:'Equipe',nota:'Voltar amanhã'};
+  const d={...a.M.inicial(),pedidos:[{...pedido,crm}]};a.M.validar(d);
+  assert.throws(()=>a.M.validar({...d,pedidos:[...d.pedidos,{...pedido,id:'a2',ref:'2',crm}]}),/vinculada/);
+  assert.throws(()=>a.M.validar({...d,pedidos:[{...pedido,etapa:'Produção',total:100,crm:{...crm,aprovado:false}}]}));
+});
+test('consulta ainda sem tamanho não vira venda nem entra em produção',()=>{
+  const {M}=app(),p={...pedido,linhas:[],crm:{aprovado:false,os:'',responsavel:'Equipe',nota:'Perguntar o tamanho'}};
+  const conferir=p=>M.validar({...M.inicial(),pedidos:[p]});
+  assert.doesNotThrow(()=>conferir(p));
+  assert.throws(()=>conferir({...p,etapa:'Produção',total:200}));
+  assert.throws(()=>conferir({...p,total:200}));
 });

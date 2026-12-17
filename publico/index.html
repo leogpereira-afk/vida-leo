@@ -812,10 +812,11 @@ tr:hover .lixo{opacity:1}
 <script src="openclaw-fila.js?v=066cb079a2b5"></script>
 <script src="./saude-comparacao.js?v=c7876474a532"></script>
 <script src="./leonardo-design.js?v=f10733a06ede"></script>
-<script src="./placas/modelo.js?v=6ff1f477a157" defer></script>
+<script src="./placas/modelo.js?v=6c4ddeb1f190" defer></script>
 <script src="./placas/desempenho.js?v=17ab6bb3e8e7" defer></script>
 <script src="./placas/gerar.js?v=3c61a0dce9f8" defer></script>
-<script src="./placas/app.js?v=d50146b4b017" defer></script>
+<script src="./placas/operacao.js?v=5818143fe502" defer></script>
+<script src="./placas/app.js?v=bc3671f16bdb" defer></script>
 <script src="./placas/central.js?v=142e07e94f92"></script>
 <script src="./universe-imports.js?v=4929236ac138" defer></script>
 <script src="./rendimentos-modelo.js?v=443b0353d09b"></script>
@@ -2551,6 +2552,18 @@ function menu(){
       b.onclick=()=>window.open(m.url,'_blank','noopener');}
     else {b.onclick=()=>irTela(m.id);if(selecionado)b.setAttribute('aria-current','page')}
     nav.appendChild(b);
+    if(m.id==='empresas' && typeof E!=='undefined' && E?.empresasPJ?.some(e=>globalThis.PDCentral?.alvo(e))){
+      const pd=el('<button type="button" data-pd-comando><span class="ic" aria-hidden="true">◩</span><span class="tx">Placas Demonstrativas</span></button>');
+      pd.onclick=()=>{
+        const emp=empresaLista('').find(globalThis.PDCentral.alvo);
+        if(!emp)return alert('Confira a ficha da Impresilk em Empresas.');
+        alternarMenu(false);
+        irTela('empresas');
+        empresaSelecionar(emp.id);
+        if(!document.querySelector('#pd-painel'))document.querySelector('[data-placas="abrir"]')?.click();
+      };
+      nav.appendChild(pd);
+    }
     if(m.id==='minaslab')nav.appendChild(atalhoUniverseImports('menu'));
   });
 }

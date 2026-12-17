@@ -144,3 +144,11 @@ input,select{font-size:16px}.variante{padding-inline:10px}.variante summary{font
 }
 @media(max-width:360px){.pd-telas{grid-template-columns:100%}}
 @media(max-height:580px) and (max-width:1060px){.barra{position:static}}
+nav{overflow-x:auto;gap:18px}
+.pd-comando{margin-bottom:24px}.pd-comando .pd-assinatura p{color:#ddd;margin-bottom:0}
+.pd-numeros{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.pd-fila{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:12px;border-bottom:1px solid var(--borda);overflow-wrap:anywhere}
+.pd-fila .linha{min-width:0;flex:1}.pd-fila .linha span{min-width:0}
+.pd-canais{display:flex;flex-wrap:wrap;gap:16px}
+#corte,pre{overflow-wrap:anywhere}
+@media(max-width:700px){.pd-numeros{grid-template-columns:repeat(2,minmax(0,1fr))}.pd-fila{flex-wrap:wrap}.pd-fila .linha{flex-basis:100%}.pd-comando .pd-assinatura{padding:18px}}
