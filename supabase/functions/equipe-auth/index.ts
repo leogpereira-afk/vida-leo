@@ -133,6 +133,7 @@ const MODULOS_PAINEL = ["virada", "ferramenta-ia", "gestao", "contas-atrasadas",
   // segurada e a ficha dos carros e maquinas. A tela de conceder acesso
   // prometia o contrario, com todas as letras.
   "documentos", "documentos-pessoais",
+  "financeiro", "financeiro-pessoas", "financeiro-fiscal", "financeiro-conferencia", "financeiro-exportar", "financeiro-documentos",
   "patrimonio", "inventario-valores", "seguranca",
   // 15/09/2026 -- "planilhas": as planilhas do Google que a casa mexe (a
   // Caixinha, os servicos de terceiro), abertas DENTRO do Painel, no molde da
