@@ -268,3 +268,44 @@ for(const [de,para,comando] of [['ig','wa','Quero continuar no WhatsApp'],['wa',
     assert.doesNotMatch(JSON.stringify(t.chamadas),privado);
   });
 }
+
+const numeroPublico='5538998647971';
+const numeroMetaTeste=numeroPublico.slice(0,4)+numeroPublico.slice(5);
+test('WhatsApp · não tratar o próprio número como cliente, mesmo com formatos diferentes',async()=>{
+  for(const origem of [numeroPublico,numeroMetaTeste]){
+    const t=preparar(),m=mensagem('wa');
+    m.entry[0].changes[0].value.messages[0].from=origem;
+    assert.ok((await t.post('wa',m)).ok);
+    assert.deepEqual(t.chamadas,[]);
+    assert.deepEqual(t.envios,[]);
+  }
+});
+
+test('WhatsApp · formato alternativo só com linha, conta e autorização explícita do número correspondentes',async()=>{
+  const legado=numeroMetaTeste;
+  const setNumero=(m,n)=>{m.entry[0].changes[0].value.metadata.display_phone_number=n;return m};
+  for(const variaveis of [{},{PLA_WA_NUMERO_META:'sim'},{PLA_WA_NUMERO_META:numeroPublico},{PLA_WA_NUMERO_META:'5500000000000'}]){
+    const t=preparar({variaveis});
+    assert.ok((await t.post('wa',setNumero(mensagem('wa'),legado))).ok);
+    assert.deepEqual(t.chamadas,[]);
+  }
+  const t=preparar({variaveis:{PLA_WA_NUMERO_META:legado}});
+  for(const mudar of [e=>e.id='123456',e=>e.changes[0].value.metadata.phone_number_id='111111',
+    e=>e.changes[0].value.metadata.display_phone_number=numeroMetaTeste.slice(0,-1)+'2',
+    e=>e.changes[0].value.metadata.display_phone_number='outro'+legado,
+    e=>e.changes[0].value.messages[0].from=legado,
+    e=>e.changes[0].field='smb_message_echoes',e=>e.changes[0].field='history']){
+    const m=setNumero(mensagem('wa'),legado);
+    mudar(m.entry[0]);
+    assert.ok((await t.post('wa',m)).ok);
+    assert.deepEqual(t.chamadas,[]);
+  }
+  assert.ok((await t.post('wa',setNumero(mensagem('wa'),'+'+numeroMetaTeste.slice(0,2)+' ('+numeroMetaTeste.slice(2,4)+') '+numeroMetaTeste.slice(4,8)+'-'+numeroMetaTeste.slice(8)))).ok);
+  assert.equal(t.envios.length,1);
+  for(const formato of [numeroPublico,legado])
+    assert.ok((await t.post('wa',setNumero(mensagem('wa'),formato))).ok);
+  assert.equal(t.envios.length,1);
+  assert.equal(t.registros().length,1);
+  assert.deepEqual(t.estado().crm_oportunidades[0].linhas,[{sku:'KIT09-40',qtd:2}]);
+  for(const linha of [numeroMetaTeste,numeroPublico])assert.ok(!JSON.stringify(t.chamadas).includes(linha));
+});

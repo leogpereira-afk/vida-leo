@@ -3,6 +3,16 @@ const enc=new TextEncoder();
 const numeros=s=>typeof s==='string'&&/^\d{5,32}$/.test(s);
 const lista=v=>Array.isArray(v)?v:[];
 const longo=v=>typeof v==='string'&&v.trim().length>=24;
+// A Meta pode exibir esta linha sem o nono dígito. Não generalizar
+// para clientes nem usar o telefone para unir atendimentos.
+const numeroPla='5538998647971';
+const numeroCurto=numeroPla.slice(0,4)+numeroPla.slice(5);
+const propriaLinha=n=>n===numeroPla||n===numeroCurto;
+export function linhaConferida(cfg,exibido){
+  if(cfg.id!=='wa'||typeof exibido!=='string'||!/^\+?[0-9 ()-]+$/.test(exibido))return false;
+  const numero=exibido.replace(/\D/g,'');
+  return numero===numeroPla||(numero===numeroCurto&&cfg.curtoConfirmado===true);
+}
 // O token do login unificado pertence à integração empresarial. Não testar
 // a credencial em outro host se o modo configurado falhar.
 const loginValido=login=>login==='instagram'||login==='unificado';
@@ -25,7 +35,8 @@ export function config(env,id){
   // No WhatsApp só sinalizar após verificar a conta da linha e as condições do provedor.
   if(ler('SEM_CUSTO')!=='sim')pendencias.push(wa?'Confirmar operação sem cobrança, sem forma de pagamento nem crédito na conta de mensagens.':
     'Conferir se o atendimento pode operar sem cobranças adicionais.');
-  return {id,conta,login,negocio,segredo,verificacao,token,identidade,pendencias,habilitado:!pendencias.length};
+  const curtoConfirmado=wa&&ler('NUMERO_META')===numeroCurto;
+  return {id,conta,login,negocio,segredo,verificacao,token,identidade,curtoConfirmado,pendencias,habilitado:!pendencias.length};
 }
 const chave=(s,usos)=>crypto.subtle.importKey('raw',enc.encode(s),{name:'HMAC',hash:'SHA-256'},false,usos);
 export async function assinado(cfg,bytes,cabecalho){
@@ -64,9 +75,9 @@ export function entradas(cfg,pacote){
       for(const mudanca of lista(entry.changes)){
         const v=mudanca?.value,m=v?.metadata;
         if(mudanca?.field!=='messages'||v?.messaging_product!=='whatsapp'||m?.phone_number_id!==cfg.conta||
-          String(m.display_phone_number||'').replace(/\D/g,'')!=='5538998647971')continue;
+          !linhaConferida(cfg,m.display_phone_number))continue;
         for(const msg of lista(v.messages)){
-          if(!msg||['system','reaction','unsupported','request_welcome','order_status'].includes(msg.type)||msg.errors||msg.from==='5538998647971')continue;
+          if(!msg||['system','reaction','unsupported','request_welcome','order_status'].includes(msg.type)||msg.errors||propriaLinha(msg.from))continue;
           guardar(msg.from,msg.id,msg.timestamp,msg.type==='text'?msg.text?.body:'');
         }
       }
@@ -84,6 +95,7 @@ export function entradas(cfg,pacote){
 export async function responder(cfg,destino,texto,requisitar=fetch){
   if(!cfg.habilitado||!numeros(destino)||!texto?.trim()||texto.length>950)return false;
   const wa=cfg.id==='wa';
+  if(wa&&propriaLinha(destino))return false;
   const base=contaGraph(cfg);
   if(!base)return false;
   const body=wa?{messaging_product:'whatsapp',recipient_type:'individual',to:destino,type:'text',text:{preview_url:false,body:texto}}:

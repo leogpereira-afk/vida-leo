@@ -179,3 +179,33 @@ test('Login do Direct desconhecido bloqueia ativação e envio sem tentar outra 
   assert.equal(rede.mock.callCount(),0);
   assert.deepEqual(chamadas,[]);
 });
+
+const numeroPublico='5538998647971';
+const numeroMetaTeste=numeroPublico.slice(0,4)+numeroPublico.slice(5);
+test('Linha do Plá no formato mostrado pela Meta exige autorização específica e coexistência',async t=>{
+  const cfg={PLA_WA_COEXISTENCIA:'sim',PLA_WA_SEM_CUSTO:'sim',PLA_WA_ID:'100010001000100',PLA_WA_WABA:'200020002000200'};
+  for(const campo of ['IDENTIDADE','WA_SECRET','WA_TOKEN','WA_VERIFY'])cfg['PLA_'+campo]=crypto.randomUUID();
+  const conta={id:cfg.PLA_WA_ID,display_phone_number:'+'+numeroMetaTeste.slice(0,2)+' ('+numeroMetaTeste.slice(2,4)+') '+numeroMetaTeste.slice(4,8)+'-'+numeroMetaTeste.slice(8),is_on_biz_app:true,platform_type:'CLOUD_API'};
+  let retorno=conta;
+  t.mock.method(globalThis,'fetch',async()=>Response.json(retorno));
+  const retomar=op=>op.post({acao:'retomar',canal:'wa'});
+  assert.equal((await retomar(montar(cfg))).status,409);
+  const op=montar({...cfg,PLA_WA_NUMERO_META:numeroMetaTeste});
+  for(const mudanca of [{is_on_biz_app:false},{platform_type:'ON_PREMISE'},{id:'999999'},{display_phone_number:numeroMetaTeste.slice(0,-1)+'2'}]){
+    retorno={...conta,...mudanca};
+    assert.equal((await retomar(op)).status,409);
+  }
+  assert.deepEqual(op.chamadas,[]);
+  retorno=conta;
+  assert.equal((await retomar(op)).status,200);
+});
+
+test('Bloqueio de envio à própria linha do WhatsApp nos dois formatos',async()=>{
+  const cfg={id:'wa',conta:'10000000000000',habilitado:true,token:segredo};
+  for(const numero of [numeroMetaTeste,numeroPublico]){
+    let enviado=false;
+    const resultado=await responder(cfg,numero,'Oi',async()=>{enviado=true;return Response.json({messages:[{id:'abc'}]})});
+    assert.equal(enviado,false);
+    assert.equal(resultado,false);
+  }
+});

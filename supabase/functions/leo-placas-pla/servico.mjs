@@ -2,7 +2,7 @@ import {inicial,aplicar,fases} from '../../../publico/placas/crm-dominio.mjs';
 import {atender} from './dialogo.mjs';
 import {classificar} from './classificar.mjs';
 import {autorizar} from './dono.mjs';
-import {config,contaGraph,entradas,verificar,assinado,pseudonimo,responder} from './meta.mjs';
+import {config,contaGraph,entradas,verificar,assinado,pseudonimo,responder,linhaConferida} from './meta.mjs';
 
 const nomes={wa:'WhatsApp',ig:'Instagram Direct'};
 const exemplos={
@@ -40,7 +40,7 @@ async function conferir(cfg){
   if(!r.ok)return false;
   const v=await r.json();
   if(wa)return v?.id===cfg.conta&&v.is_on_biz_app===true&&v.platform_type==='CLOUD_API'&&
-    String(v.display_phone_number).replace(/\D/g,'')==='5538998647971';
+    linhaConferida(cfg,v.display_phone_number);
   // O /me do Instagram Login devolve user_id. No unificado, /me apontaria
   // para o usuário do sistema e a identificação do perfil vem de /{conta}.
   const perfil=!unificado&&Array.isArray(v?.data)?(v.data.length===1?v.data[0]:null):v;
