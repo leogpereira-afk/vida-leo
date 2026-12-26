@@ -117,7 +117,7 @@
     const host=document.createElement('div');
     host.id='pd-painel';
     const root=host.attachShadow({mode:'open'});
-    root.innerHTML=`${op.css?'<style>'+op.css+'</style>':'<link rel="stylesheet" href="'+op.base+'estilo.css?v=5aaba79d8ad7">'}
+    root.innerHTML=`${op.css?'<style>'+op.css+'</style>':'<link rel="stylesheet" href="'+op.base+'estilo.css?v=db4a194e887e">'}
       <dialog class="painel" aria-label="Placas Demonstrativas">
         <header class="barra" id="areas">
           <div class="pd-logo"><img src="${h(img('logo.svg'))}" alt="Placas Demonstrativas">${atalho('menu','','fechar','','pd-alterna')}</div>
@@ -277,13 +277,6 @@
     }
     function historico(){
       PDDesempenho.render(main,d,C.historico,M);
-      const cab=main.querySelector('.pd-vendas .cab');
-      cab.querySelector('h2').textContent='Histórico de vendas';
-      cab.querySelector('p').textContent='Registros anteriores ao CRM de 3 mm, somente para consulta. Novos pedidos e devoluções ficam em CRM e pedidos.';
-      const atalho=cab.querySelector('button');
-      atalho.dataset.acao='aba';
-      atalho.dataset.valor='2';
-      atalho.textContent='CRM e pedidos';
     }
     const indicador=(titulo,valor,nota)=>`<article class="kpi"><small>${titulo}</small><b>${valor}</b><span>${nota}</span></article>`;
     const O=PDOperacao;
@@ -365,6 +358,11 @@
         <div class="pd-links">${link(loja(),'Vitrine')}${link(admin,'Nuvemshop')}${link(rede(),'Instagram')}${link(whats(),'WhatsApp da loja')}${link(drive,'Google Drive')}</div>
       </section>`;
     }
+    function identificador(ref){
+      // A referência inteira continua na busca e na ficha. Não abreviar códigos curtos.
+      return /^[A-F0-9]{8}-(?:[A-F0-9]{4}-){3}[A-F0-9]{12}$/i.test(ref)
+        ?`<span title="${h(ref)}">${h(ref.slice(0,8))}…${h(ref.slice(-4))}</span>`:h(ref);
+    }
     function mostrarFila(){
       const area=$('[data-resumo-crm]'), lista=$('.pd-lista');
       if(!area||!ultimaLeitura||!op.autorizado())return;
@@ -380,7 +378,7 @@
           const atraso=filaAtual!=='pagos'&&o.retorno&&o.retorno<hoje;
           const retorno=o.retorno===hoje?'Hoje':o.retorno?dataBR(o.retorno):'Sem data';
           return `<button type="button" class="pd-reg" data-acao="retomar" data-valor="${h(o.ref)}">
-            <span><strong>${h(o.ref)}</strong><small>${h(o.canal)}</small></span>
+            <span><strong>${identificador(o.ref)}</strong><small>${h(o.canal)}</small></span>
             <span>${h(o.proximo)}<small>${h(o.segmento||o.fase)}</small></span>
             <span class="pd-data ${atraso?'pd-atraso':''}">${h(retorno)}</span>${ico('abrir',15)}</button>`;
         }).join('')+(linhas.length>limite?btn('maisFila','Ver mais atendimentos','texto'):''):
@@ -407,7 +405,7 @@
     function linhasEquipe(itens,acao){
       return `<div class="pd-espera">${itens.map(({o,minutos,meta,passou,texto,horas},i)=>`<article>
         <div><button type="button" class="texto" data-acao="retomar" data-valor="${h(o.ref)}">${h(o.canal)} · ${h(o.segmento||o.responsavel)}</button>
-        <small>${h(o.ref)} · ${h(o.proximo)}</small></div>
+        <small>${identificador(o.ref)} · ${h(o.proximo)}</small></div>
         <span class="${passou?'pd-atraso':''}">${horas?horas+'h':(minutos==null?'Sem horário':minutos+' min')+(meta?' / '+meta+' min':'')}</span>
         <button type="button" class="${acao==='assumir'?'primario':''}" data-operar="${acao}" data-indice="${i}">${acao==='assumir'?'Assumir e copiar':'Copiar rascunho'}</button>
         <details><summary>Revisar rascunho</summary><p>${h(texto)}</p></details></article>`).join('')}</div>`;

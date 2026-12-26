@@ -179,6 +179,9 @@ test('DOM troca dimensões, período e canal sem expor identificador, valores ou
 test('DOM vazio não exibe campeão fictício e consultas sozinhas não viram vendas',()=>{
   const vazio=painel([]);
   assert.match(vazio.buscar('.pd-resultados').textContent,/Ainda não há dados/);
+  assert.match(vazio.buscar('.pd-resultados').textContent,/CRM e pedidos/);
+  assert.doesNotMatch(vazio.buscar('.pd-vendas').textContent,/Registre uma consulta|Orçamentos/);
+  assert.equal(vazio.buscar('.pd-vendas [data-acao="novo"]'),null);
   assert.equal(vazio.buscar('.pd-posicoes'),null);
   const consulta=painel([fixture()[2]]);
   assert.equal(consulta.buscar('.pd-posicoes'),null);

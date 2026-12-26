@@ -167,9 +167,9 @@
     const origens={'':'Todas',...Object.fromEntries(M.origens.map(o=>[o,o]))};
     const [desde,hoje]=limites('trinta',Date.now());
     main.innerHTML=`<style>${css}</style><div class="pd-vendas">
-      <div class="cab"><div><h2>Mais vendidos</h2>
-        <p>Registros de Orçamentos pela data de criação em Brasília. Cancelados ficam fora.</p></div>
-        <button type="button" data-acao="novo" class="primario">+ Orçamento</button></div>
+      <div class="cab"><div><h2>Histórico de vendas</h2>
+        <p>Registros anteriores ao CRM de 3 mm, somente para consulta. Os totais excluem cancelamentos.</p></div>
+        <button type="button" data-acao="aba" data-valor="2" class="primario">CRM e pedidos</button></div>
       <div class="pd-filtros">
         ${escolha('periodo','Período',periodos)}${escolha('origem','Origem',origens)}
         ${escolha('grupo','Agrupar por',grupos)}${escolha('ordem','Ordenar por',ordens)}
@@ -194,8 +194,8 @@
       const dados=calcular(d,produtos,M,op),t=dados.totais;
       if(!t.registros){
         const filtrado=op.origem||op.periodo!=='todos';
-        saida.innerHTML=`<div class="cartao vazio pd-aviso"><h3>${filtrado?'Nenhum registro para estes filtros':'Ainda não há dados de vendas'}</h3>
-          <p>${filtrado?'Altere o período ou a origem para consultar outros registros.':'Registre uma consulta em Orçamentos. A primeira venda aparecerá aqui quando a equipe confirmar o recebimento.'}</p></div>`;
+        saida.innerHTML=`<div class="cartao vazio pd-aviso"><h3>${filtrado?'Nenhum registro para estes filtros':'Ainda não há dados neste histórico'}</h3>
+          <p>${filtrado?'Altere o período ou a origem para consultar outros registros.':'Esta área preserva o acervo anterior. Acompanhe cotações, pedidos e devoluções em CRM e pedidos.'}</p></div>`;
         return;
       }
       saida.innerHTML=`<div class="grade indicadores">
