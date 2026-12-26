@@ -2,6 +2,7 @@ import {inicial,aplicar,fases} from '../../../publico/placas/crm-dominio.mjs';
 import {atender} from './dialogo.mjs';
 import {classificar} from './classificar.mjs';
 import {autorizar} from './dono.mjs';
+import {ponte,receberMake} from './make.mjs';
 import {config,contaGraph,entradas,verificar,assinado,pseudonimo,responder,linhaConferida} from './meta.mjs';
 
 const nomes={wa:'WhatsApp',ig:'Instagram Direct'};
@@ -47,7 +48,7 @@ async function conferir(cfg){
   return perfil?.username==='placasdemonstrativas.shop'&&
     (unificado?perfil.id===cfg.conta:String(perfil.user_id)===cfg.conta);
 }
-async function administrar(req,env,rpc,agora){
+async function administrar(req,env,rpc,agora,lerPonte){
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cabecalhos});
   if(req.method!=='POST')return erro(405);
   if(!await autorizar(req.headers.get('authorization'),env('EQUIPE_JWT_SECRET'),env('LEO_USUARIO')||'leonardo'))return erro(401);
@@ -60,20 +61,22 @@ async function administrar(req,env,rpc,agora){
     if(typeof exemplo!=='string'||!Object.hasOwn(exemplos,exemplo))return erro(400);
     return json(simular(canal,exemplo,hoje(agora())));
   }
+  const integrada=await ponte(env,lerPonte).catch(()=>null);
   if(acao==='retomar'){
-    const cfg=config(env,canal);
-    if(!cfg.habilitado||!await conferir(cfg))return erro(409);
+    const cfg=canal==='wa'&&integrada||config(env,canal);
+    if(!cfg.habilitado||(!cfg.make&&!await conferir(cfg)))return erro(409);
   }
   const s=await rpc(acao,canal?{canal}:{});
   const canais=s.canais.map(c=>{
-    const {habilitado,pendencias}=config(env,c.id);
+    const {habilitado,pendencias}=c.id==='wa'&&integrada||config(env,c.id);
     return {...c,habilitado,pendencias};
   });
   const wa=canais.find(c=>c.id==='wa');
   const limite=Number.isInteger(wa?.limite)&&Number.isInteger(wa.reservadas)
     ?' · WhatsApp · '+wa.reservadas.toLocaleString('pt-BR')+' de '+wa.limite.toLocaleString('pt-BR')+
       ' tentativas do Plá nos últimos 32 dias'+(wa.reservadas>=wa.limite?' · Limite atingido. Mantenha o atendimento no celular.':''):'';
-  return json({motor:'IA local para reconhecer a intenção e respostas guiadas pelo catálogo'+limite,canais});
+  return json({motor:'IA local para reconhecer a intenção e respostas guiadas pelo catálogo'+
+    (integrada?' · WhatsApp via Make · final 7971':'')+limite,canais});
 }
 
 // O código de passagem entre os perfis é um segredo de uso único. O banco
@@ -84,7 +87,7 @@ function desejaMigrar(canal,texto){
   const para=canal==='ig'?'(?:whatsapp|whats|zap)':'(?:instagram|direct|insta)';
   return new RegExp('^(?:(?:quero|posso|vamos) )?(?:continuar|seguir|migrar|falar|ir|passar) (?:pelo|para o|pro|no) '+para+'[?.! ]*$','i').test(texto.trim());
 }
-export function criar({env,rpc,enviar,agora=Date.now}){
+export function criar({env,rpc,enviar,agora=Date.now,lerPonte}){
   async function processar(cfg,m){
     if(!janela(m.instante,agora()))return;
     const canal=cfg.id;
@@ -120,7 +123,8 @@ export function criar({env,rpc,enviar,agora=Date.now}){
         r=migrar&&o?{novo:aplicar(estado,{tipo:'canal',...base,versao:o.versao}),humano:false}:
           atender(estado,{...base,hoje:hoje(agora()),texto,intencao:classificar(texto),pendencia});
         if(migrar&&!r.humano){
-          const ativo=config(env,destino).habilitado&&(await rpc('status',{})).canais.some(c=>c.id===destino&&!c.pausado);
+          const outro=destino==='wa'&&await ponte(env,lerPonte).catch(()=>null)||config(env,destino);
+          const ativo=outro.habilitado&&(await rpc('status',{})).canais.some(c=>c.id===destino&&!c.pausado);
           r.pendencia=pendencia??vazio();
           if(ativo){
             const codigo=id().replaceAll('-','');
@@ -131,11 +135,14 @@ export function criar({env,rpc,enviar,agora=Date.now}){
           }else r.resposta='O Plá está indisponível por lá. Podemos continuar por aqui?';
         }
       }
-      const pode=Boolean(r.resposta)&&janela(m.instante,agora());
+      const pode=Boolean(r.resposta)&&r.resposta.length<=950&&janela(m.instante,agora());
       const gravado=await rpc('registrar',{...ids,...(oferta?{oferta}:{}),ref,instante:m.instante,
         revisao:estado.revisao,novo:r.novo,pendencia:r.pendencia,humano:r.humano,responder:pode});
       if(!gravado.ok)continue;
       if(!gravado.enviar||!pode)return;
+      // O Make envia pela mesma linha e devolve o aceite em outra chamada.
+      // Uma falha após a reserva fica pendente para conferência, sem reenvio.
+      if(cfg.make)return janela(m.instante,agora())?{evento,texto:r.resposta}:undefined;
       let sucesso=false;
       try{
         if(janela(m.instante,agora()))sucesso=await (enviar?enviar(canal,m.origem,r.resposta):responder(cfg,m.origem,r.resposta));
@@ -148,7 +155,8 @@ export function criar({env,rpc,enviar,agora=Date.now}){
   return async req=>{
     try{
       const url=new URL(req.url),rota=url.pathname.replace(/\/$/,'').split('/').pop();
-      if(rota==='admin')return await administrar(req,env,rpc,agora);
+      if(rota==='admin')return await administrar(req,env,rpc,agora,lerPonte);
+      if(rota==='make')return await receberMake(req,{env,lerPonte,rpc,processar,json,erro});
       if(!Object.hasOwn(nomes,rota))return erro(404);
       const cfg=config(env,rota);
       if(req.method==='GET'){
