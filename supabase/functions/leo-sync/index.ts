@@ -6,6 +6,7 @@
 //   POST {acao:'trocar', senhaAtual, senhaNova} +Bearer -> { ok: true }
 //   GET  (Bearer)                                    -> { mt, dados } | { mt: 0, dados: null }
 //   PUT  (Bearer) { dados }                          -> { mt }
+//   POST {acao:"placasCrm", revisao?, comando?} +Bearer do dono -> estado privado do CRM
 //   POST {acao:"strava…"} +Bearer                       -> strava.ts (ler, sincronizar, autorizarUrl)
 //   GET  ?acao=stravaCallback&code&state (sem Bearer)   -> strava.ts (volta do OAuth; state = crachá CURTO)
 //
@@ -30,6 +31,8 @@ import { receberWebhookStrava } from "./strava-webhook.mjs";
 import { atualizarResumos } from "./resumos-servidor.mjs";
 import { sincronizarAgendaServidor } from "./agenda-servidor.mjs";
 import { tokenAcesso } from "./google.ts";
+import { atenderPlacasCrm } from "./placas-crm.mjs";
+import { aplicar as aplicarPlacasCrm } from "../../../publico/placas/crm-dominio.mjs";
 import { atenderContaEstrategia, bancoContaEstrategia } from "./estrategia-conta.mjs";
 import { executarSyncEstrategia } from "./estrategia-sync.mjs";
 import { lerFontesEstrategia } from "./estrategia-fontes.mjs";
@@ -282,6 +285,11 @@ Deno.serve(async (req: Request) => {
   if (req.method === "POST") {
     const corpo = await req.json().catch(() => ({}));
     const { acao, senha, senhaAtual, senhaNova, id: corpoId } = corpo;
+
+    if (acao === "placasCrm") {
+      const token = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+      return atenderPlacasCrm(corpo, await crachaPayload(token), DONO, sb, aplicarPlacasCrm, CORS);
+    }
 
     if (typeof acao === "string" && acao.startsWith("estrategia")) {
       const privado = (dados: unknown, status = 200) => {

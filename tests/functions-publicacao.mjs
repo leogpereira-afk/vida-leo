@@ -74,3 +74,36 @@ test('inclui módulos JavaScript na publicação da função de Marketing',t=>{
  assert.match(r.chamadas()[0],/filename=marketing.mjs/);
  assert.match(r.chamadas()[0],/filename=util.js/);
 });
+
+test('alterar só o catálogo ou o domínio do CRM inclui os dois módulos em leo-sync',t=>{
+ const r=repo(t);
+ r.mudar('supabase/functions/leo-sync/index.ts','import { aplicar } from "../../../publico/placas/crm-dominio.mjs";\n');
+ const curl=join(r.dir,'fake-bin/curl');
+ const conferir=`for campo do
+   case "$campo" in
+     file=@*";filename=index.ts;"*)
+       arquivo=\${campo#file=@}
+       arquivo=\${arquivo%%;*}
+       grep -Fq 'from "./crm-dominio.mjs"' "$arquivo" || exit 7
+       ;;
+   esac
+ done`;
+ writeFileSync(curl,readFileSync(curl,'utf8').replace('#!/bin/sh','#!/bin/sh\n'+conferir));
+ mkdirSync(join(r.dir,'publico/placas'),{recursive:true});
+ for(const arquivo of ['crm-dominio.mjs','crm-catalogo.mjs']){
+   writeFileSync(join(r.dir,'publico/placas',arquivo),'export const versao=1;\n');
+ }
+ r.git('add','publico');r.git('commit','-qm','base CRM');
+ for(const arquivo of ['crm-dominio.mjs','crm-catalogo.mjs']){
+   const base=r.git('rev-parse','HEAD');
+   writeFileSync(join(r.dir,'publico/placas',arquivo),'export const versao=2;\n');
+   r.git('add','publico');r.git('commit','-qm','nova regra');
+   const p=r.rodar('--changed',base,r.git('rev-parse','HEAD'));
+   assert.equal(p.status,0,p.stderr+p.stdout);
+   const chamada=r.chamadas().at(-1);
+   assert.match(chamada,/slug=leo-sync/);
+   assert.match(chamada,/filename=crm-dominio\.mjs/);
+   assert.match(chamada,/filename=crm-catalogo\.mjs/);
+ }
+ assert.equal(r.chamadas().length,2);
+});

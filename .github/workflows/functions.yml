@@ -23,6 +23,8 @@ on:
     branches: [main]
     paths:
       - 'supabase/functions/**'
+      - 'publico/placas/crm-dominio.mjs'
+      - 'publico/placas/crm-catalogo.mjs'
       - 'scripts/publicar-functions.sh'
       - '.github/workflows/functions.yml'
       - 'tests/functions-publicacao.mjs'

@@ -46,11 +46,13 @@ if [ "${1:-}" = "--changed" ]; then
   [ "$(git rev-parse HEAD)" = "$CABECA" ] || { echo "O checkout nao corresponde ao push; nenhum deploy realizado." >&2; exit 2; }
   # --no-renames inclui origem e destino quando um modulo muda de function.
   # Nomes de function sao slugs; caminhos fora desse formato falham fechados.
-  ALTERADOS=$(git -c core.quotePath=false diff --no-renames --name-only "$BASE" "$CABECA" -- supabase/functions/) || exit 2
+  ALTERADOS=$(git -c core.quotePath=false diff --no-renames --name-only "$BASE" "$CABECA" -- supabase/functions/ \
+      publico/placas/crm-dominio.mjs publico/placas/crm-catalogo.mjs) || exit 2
   FUNCOES=()
   while IFS= read -r caminho; do
     [ -n "$caminho" ] || continue
     case "$caminho" in
+      publico/placas/crm-dominio.mjs|publico/placas/crm-catalogo.mjs) fn=leo-sync ;;
       supabase/functions/*/*) fn="${caminho#supabase/functions/}"; fn="${fn%%/*}" ;;
       *) echo "Arquivo compartilhado de functions alterado: selecione as functions explicitamente." >&2; exit 2 ;;
     esac
@@ -90,7 +92,22 @@ for fn in "${FUNCOES[@]}"; do
   # _shared/cripto.ts sobe junto de quem importa (login e conferencia de cracha).
   # O nome do arquivo tem de ser o CAMINHO RELATIVO que o import usa
   # ("../_shared/cripto.ts"), senao o bundle nao resolve e a function sobe morta.
-  args=(-F "file=@$fn/index.ts;filename=index.ts;type=application/typescript")
+  entrada="$fn/index.ts"
+  args=()
+  if [ "$fn" = leo-sync ] && grep -Fq '../../../publico/placas/crm-dominio.mjs' "$entrada"; then
+    # A API recebe apenas arquivos internos ao pacote. Mantém as mesmas regras
+    # da tela sem duplicar o código no repositório nem enviar a pasta pública.
+    entradaCrm=$(mktemp)
+    trap 'rm -f "$entradaCrm"' EXIT
+    entrada="$entradaCrm"
+    sed 's|\.\./\.\./\.\./publico/placas/crm-dominio\.mjs|./crm-dominio.mjs|g' "$fn/index.ts" > "$entrada"
+    for dep in crm-dominio.mjs crm-catalogo.mjs; do
+      arquivo="../../publico/placas/$dep"
+      [ -s "$arquivo" ] || { echo "Falta a dependência $dep de leo-sync." >&2; exit 2; }
+      args+=(-F "file=@$arquivo;filename=$dep;type=application/javascript")
+    done
+  fi
+  args+=(-F "file=@$entrada;filename=index.ts;type=application/typescript")
   # Procura o IMPORT, nao a mencao. Com `grep -q "_shared/cripto.ts"` bastava a
   # palavra aparecer num comentario para o script anexar um arquivo que aquele
   # repositorio nem tem -- e o curl morria com "Failed to open/read local data",
