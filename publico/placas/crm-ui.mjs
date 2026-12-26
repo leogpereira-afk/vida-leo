@@ -42,6 +42,32 @@ export function contagem(itens){
   const vendas=Array.from(comercial,([sku,qtd])=>({sku,qtd}));
   return {vendas,pecas:vendas.length?separar(vendas):[]};
 }
+export function perfis(linhas){
+  const pecas=separar(linhas);
+  return [30,40].map(lado=>{
+    const qtd=pecas.filter(l=>obterSKU(l.sku).lado===lado).reduce((s,l)=>s+l.qtd,0);
+    return {lado,qtd,perfil:qtd>0&&qtd<=5?lado+' cm · '+qtd+(qtd===1?' peça':' peças'):null};
+  }).filter(p=>p.qtd);
+}
+export function passagem(o,itens,medida,conferidos){
+  const pagos=itens.filter(i=>i.ref===o.ref);
+  const espessura=medida===3||(medida==null&&!!o.os);
+  const pagamento=!!(o.pago&&o.aceita&&o.pedido&&pagos.length&&pagos.every(i=>i.dataPagamento&&
+    i.pedido===o.pedido&&i.versao===o.versao&&i.fechamento===o.fechamento&&!i.devolvidas));
+  let pecas=[],iguais=false;
+  try{
+    pecas=separar(o.linhas);
+    iguais=!!pecas.length&&o.linhas.length===pagos.length&&o.linhas.every(l=>pagos.some(i=>i.sku===l.sku&&i.pagas===l.qtd));
+  }catch{/* Não formar um encaminhamento com item inválido. */}
+  const produtos=iguais&&(conferidos===true||!!o.os);
+  const permite=espessura&&pagamento&&produtos&&!o.bloqueio&&!o.pendentes.length&&['Conferência financeira','Produção'].includes(o.fase);
+  const listar=arr=>arr.map(l=>l.qtd+' × '+l.sku+' ('+obterSKU(l.sku).lado+' × '+obterSKU(l.sku).lado+' cm)').join(', ');
+  const texto=permite?['PCP · Conferência interna · '+o.pedido+' · '+o.ref+' · v'+o.versao,
+    'Acrílico transparente de 3 mm','Venda · '+listar(o.linhas),'Separação · '+listar(pecas),
+    'Financeiro conferido na origem. Conferir arte e transparências antes do corte.',
+    o.os?'OS confirmada · '+o.os:'Aguardar OS real e liberação humana. Este resumo não autoriza corte.'].join('\n'):'';
+  return {espessura,pagamento,produtos,texto};
+}
 export async function montar(elemento,op){
   const root=elemento.attachShadow({mode:'open'});
   const $=s=>root.querySelector(s),todos=s=>[...root.querySelectorAll(s)];
@@ -197,6 +223,11 @@ export async function montar(elemento,op){
   function previa(){
     $('#resumo').hidden=true;$('#texto').value='';
     const linhas=pegarLinhas();
+    const volume=$('#volume');
+    const assinatura=JSON.stringify(linhas);
+    if(volume.dataset.itens!==assinatura){
+      volume.replaceChildren();volume.dataset.itens=assinatura;
+    }
     if(!atual&&f('continuar')){procurarConversa();$('[data-cmd="aproveitar"][data-key=""]').hidden=!linhas.length}
     $('#opcoesCotacao').hidden=!linhas.length&&!sim('entrega');
     $('#pecas').hidden=!linhas.length;
@@ -207,6 +238,16 @@ export async function montar(elemento,op){
     try{
       const pecas=linhas.length?separar(linhas):[];
       const total=pecas.reduce((n,l)=>n+l.qtd,0);
+      if(total&&!volume.firstChild){
+        const grupos=perfis(linhas);
+        volume.innerHTML=`<div class="block parts">${grupos.map(p=>`<span class="pill ${p.perfil?'':'warm'}">${p.lado} × ${p.lado} cm · ${p.qtd} ${p.qtd===1?'placa':'placas'}</span>`).join('')}</div>
+          <details class="block"><summary>Embalagem · ${grupos.map(p=>p.perfil||p.lado+' cm · dimensionar volumes').join(' / ')}</summary>
+          <p>Perfis de 1 a 5 placas por medida. Confirmar peso e proteção com a produção. Acima de 5, conferir a divisão dos volumes.</p>
+          <div class="grid">${grupos.map(p=>campo('peso'+p.lado,'Peso embalado de '+p.lado+' cm (kg)','','number','step="0.001" min="0.001" placeholder="A pesar"')).join('')}
+          ${campo('prevFrete','Frete do pedido (R$)','','number','min="0.01" step="0.01" placeholder="Sob consulta"')}
+          ${campo('prevTabela','Total da tabela de 3 mm (R$)','','number','min="0.01" step="0.01" placeholder="Sem tabela aprovada"')}</div>
+          <small>Simulação local. Estes campos são apagados ao alterar os itens ou fechar a ficha e ficam fora da cotação. Zero não indica gratuidade.</small></details>`;
+      }
       $('#pecas').innerHTML=total?`<h4>Separação física · ${total} ${total===1?'placa':'placas'}</h4><div class="parts">${pecas.map(i=>`<span class="pill">${i.qtd} × ${h(i.sku)}</span>`).join('')}</div>`:'';
     }catch(e){$('#pecas').textContent=e.message}
   }
@@ -323,6 +364,8 @@ export async function montar(elemento,op){
       ${fixo?'':`<details id="rapido"><summary>Inserir por código</summary>
         <div class="inline block">${campo('atalhoSku','Itens separados por +','','text','maxlength="1600" placeholder="2x KIT09-40 + PDP12-30"')}${btn('incluirCodigos','Incluir itens')}</div></details>`}
       <div id="linhas">${o.linhas.map(l=>linha(l,fixo,'',o.segmento)).join('')}${produto?linha({sku:selecionado?.sku},false,selecionado?.codigo||produto,o.segmento):''}</div><div class="block" id="pecas" aria-live="polite"></div>
+      <div id="volume"></div>
+      ${atual?`<div class="block">${btn('versoes','Consultar versões anteriores','tiny')}<div id="versoes" aria-live="polite"></div></div>`:''}
       <div id="opcoesCotacao">
         <div class="rodape-ficha">${check('entrega','Cotação com entrega',o.entrega,fixo)}${btn('resumir','Gerar resumo do Plá','dark','','arquivo')}</div>
         <div id="entrega" ${o.entrega?'':'hidden'}>${check('cepDisponivel','CEP disponível no canal privado',o.cepDisponivel)}
@@ -338,6 +381,7 @@ export async function montar(elemento,op){
     sugerirPasso();
     previa();
     if(!atual)f('referenciaCanal').focus();
+    else atualizarPCP();
   }
   function controle(o){
     const itens=o.pago?estado.itens_por_pedido.filter(i=>i.ref===o.ref):o.pendentes;
@@ -363,7 +407,18 @@ export async function montar(elemento,op){
         ${o.bloqueio?check('revisado','A equipe revisou e corrigiu a divergência.'):''}`:''}
         <div class="block">${btn('producao',o.os?'Comunicar divergência':'Conferir produção e OS','dark')}</div><small class="block">Registro interno. Nenhum cartão ou OS é criado no Mubi.</small>`;
     }
-    return fluxo+'</section>';
+    return fluxo+'<div class="block" id="pcp" aria-live="polite"></div></section>';
+  }
+  function atualizarPCP(){
+    if(!atual||!$('#pcp'))return;
+    const medida=f('espessura');
+    const numero=medida?.validity?.badInput?NaN:medida?.value?Number(medida.value):null;
+    const p=passagem(atual,estado.itens_por_pedido,numero,f('itens')?.checked);
+    const sinais=[['Espessura de 3 mm',p.espessura],['Pagamento na origem',p.pagamento],['SKU, medida e quantidade',p.produtos]];
+    $('#pcp').innerHTML=`<h4>Conferência para o PCP</h4><div class="parts">${sinais.map(([nome,ok])=>`<span class="pill ${ok?'good':'warm'}">${ok?'✓':'Pendente ·'} ${nome}</span>`).join('')}</div>
+      ${p.texto?`<label>Resumo interno<textarea id="textoPCP" readonly rows="6">${h(p.texto)}</textarea></label>${btn('copiarPCP','Copiar para o PCP','dark')}`:
+        '<small>Encaminhamento bloqueado. Confira a versão paga e resolva as pendências antes de prosseguir.</small>'}`;
+    return p.texto;
   }
   function dados(){
     const v={versao:atual?.versao||1,linhas:pegarLinhas(),aceita:sim('aceita'),entrega:sim('entrega'),cepDisponivel:sim('cepDisponivel')};
@@ -439,6 +494,34 @@ export async function montar(elemento,op){
         previa();break;
       }
       case 'remover':botao.closest('.item').remove();previa();break;
+      case 'versoes':{
+        const area=$('#versoes'),ref=atual.ref;
+        area.textContent='Consultando versões…';
+        try{
+          const {versoes}=await op.pla('versoes',{ref});
+          if(!ativo()||!area.isConnected||ref!==atual?.ref)return;
+          if(!Array.isArray(versoes)||versoes.some(v=>v.ref!==ref||!Number.isSafeInteger(v.versao)||v.versao>=atual.versao))throw Error();
+          area.innerHTML=versoes.length?versoes.map(v=>`<div class="block"><strong>v${v.versao} · ${v.entrega?'Com entrega':'Sem entrega informada'}</strong>
+            <small>Substituída em ${h(new Date(v.substituida).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}))}</small>
+            ${h(v.linhas.map(l=>l.qtd+' × '+l.sku).join(' · ')||'Sem itens nessa versão')}</div>`).join(''):'<small>Nenhuma revisão armazenada desde a ativação do histórico.</small>';
+        }catch{area.textContent='Versões indisponíveis. Atualize a ficha e confira a sessão.'}
+        break;
+      }
+      case 'copiarPCP':{
+        conferirSalvo();
+        const agora=await op.transacao();
+        if(!ativo()||!d.open)return;
+        if(agora.revisao!==estado.revisao){
+          $('#pcp').textContent='Ficha desatualizada. Reabra o pedido.';
+          throw Error('Atualize a ficha e confira os itens antes de copiar.');
+        }
+        conferirSalvo();
+        const texto=atualizarPCP();
+        if(!texto)throw Error('Conferência incompleta.');
+        try{await navigator.clipboard.writeText(texto);aviso('Resumo interno copiado. Nenhuma OS foi criada.')}
+        catch{$('#textoPCP').select();aviso('Resumo selecionado. Copie no dispositivo.')}
+        break;
+      }
       case 'resumir':{
         if(f('atalhoSku')&&valor('atalhoSku'))throw Error('Clique em Incluir itens ou limpe o campo de códigos antes de gerar o resumo.');
         const linhas=pegarLinhas();
@@ -520,6 +603,7 @@ export async function montar(elemento,op){
       }catch{$('#contrib').textContent='Contribuição · Confira os campos'}
       return;
     }
+    if($('#pcp'))atualizarPCP();
     if(alvo.name==='atalhoSku'){$('#resumo').hidden=true;$('#texto').value=''}
     if(alvo.name==='canal'&&!atual)selecionar(f('origem'),alvo.value);
     if(['canal','evento','referenciaCanal'].includes(alvo.name))procurarConversa();

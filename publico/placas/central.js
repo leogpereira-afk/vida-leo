@@ -51,10 +51,10 @@
     }
     async function pla(acao,dados={}){
       if(!autorizado())throw Error('Sessão expirada.');
-      const campos={status:[],pausar:['canal'],retomar:['canal'],simular:['canal','exemplo']};
+      const campos={regressao:[],painel:[],assumir:['ref','versao','evento','fase','revisao'],versoes:['ref'],status:[],pausar:['canal'],retomar:['canal'],simular:['canal','exemplo']};
       if(!Object.hasOwn(campos,acao)||!dados||typeof dados!=='object'||Array.isArray(dados)
         ||Object.keys(dados).length!==campos[acao].length||!campos[acao].every(k=>Object.hasOwn(dados,k))
-        ||(acao!=='status'&&!['wa','ig'].includes(dados.canal))
+        ||(campos[acao].includes('canal')&&!['wa','ig'].includes(dados.canal))
         ||(acao==='simular'&&!['pisos','kit','financeiro','espessura'].includes(dados.exemplo)))
         throw Error('Escolha um canal ou exemplo válido.');
       const corpo={acao};

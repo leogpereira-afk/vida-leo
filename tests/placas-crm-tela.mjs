@@ -90,3 +90,35 @@ test('Atalho do Plá abre cotações por canal sem iniciar nova ficha e permite 
   q('[data-cmd=limpar]').click();await aguardar();
   assert.equal(el.shadowRoot.querySelectorAll('.card').length,3);
 });
+
+test('Ficha paga exibe perfis, revisões e trava o texto do PCP assim que a espessura diverge',async()=>{
+  const {document,Event}=parseHTML('<html><body><main></main></body></html>');
+  const el=document.querySelector('main'),e=pago(),o=e.crm_oportunidades[0];
+  o.versao=2;
+  e.itens_por_pedido.forEach(i=>i.versao=2);
+  await montar(el,{autorizado:()=>true,transacao:async c=>{assert.equal(c,undefined);return e},
+    pla:async (acao,dados)=>{
+      assert.equal(acao,'versoes');assert.deepEqual(dados,{ref:o.ref});
+      return {versoes:[{ref:o.ref,versao:1,linhas:[{sku:'PDP12-40',qtd:1}],entrega:false,substituida:'2026-12-26T11:00Z'}]};
+    }});
+  const q=s=>el.shadowRoot.querySelector(s);
+  const clicar=async cmd=>{q('[data-cmd="'+cmd+'"]').click();await aguardar()};
+  const d=q('dialog');
+  d.showModal=()=>{d.open=true};
+  d.close=()=>{d.open=false};
+  await clicar('abrir');
+  assert.match(q('#volume').textContent,/30 × 30 cm · 5 placas.*40 × 40 cm · 1 placa/);
+  for(const nome of ['peso30','peso40','prevTabela','prevFrete'])assert.equal(q('[name='+nome+']').value,'');
+  await clicar('versoes');
+  assert.match(q('#versoes').textContent,/v1.*PDP12-40/s);
+  const esp=q('[name=espessura]'),itens=q('[name=itens]');
+  const digitar=el=>el.dispatchEvent(new Event('input',{bubbles:true}));
+  esp.value='3';digitar(esp);
+  assert.equal(q('#textoPCP'),null);
+  itens.checked=true;digitar(itens);
+  assert.match(q('#textoPCP').textContent,/PDP12-30.*3 mm|3 mm.*PDP12-30/s);
+  assert.equal(el.shadowRoot.querySelectorAll('#pcp .good').length,3);
+  esp.value='2';digitar(esp);
+  assert.equal(q('#textoPCP'),null);
+  assert.equal(q('[data-cmd=copiarPCP]'),null);
+});

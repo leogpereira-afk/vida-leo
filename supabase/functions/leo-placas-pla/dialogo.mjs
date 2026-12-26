@@ -10,10 +10,10 @@ const vazio = (espera='')=>({codigo:'',lado:0,quantidade:0,espera});
 const inteiro = n=>Number.isInteger(n)&&n>0&&n<=9999;
 const tamanhos = [30,40];
 const campanha = {
-  PISO:[/\b(?:PISOS?|PORCELANATOS?|REVESTIMENTO INTERNO|REVESTIMENTO DENTRO DA PISCINA)\b/,'PDP12','Troque a amostra de piso mantendo a mesma cena.'],
+  PISO:[/\b(?:PISOS?|PORCELANATOS?|REVESTIMENTO INTERNO|REVESTIMENTO DENTRO DA PISCINA|PISCINA COM JARDIM (?:VISTA )?PELO INTERIOR)\b/,'PDP12','Troque a amostra de piso mantendo a mesma cena.'],
   MDF:[/\b(?:MDF|MARCENARIAS?|MARCENEIR[OA]S?|MOVE(?:L|IS) PLANEJADOS?|ARMARIOS?|PORTAS? DA COZINHA)\b/,'PDA03','Compare o MDF das portas com a mesma bancada ao fundo.'],
   PEDRA:[/\b(?:PEDRAS?|MARMORES?|GRANITOS?|BANCADAS?|MARMORARIAS?|MARMORISTAS?|MARMOREIR[OA]S?)\b/,'PDM02','Troque a amostra de pedra para comparar os veios no tampo.'],
-  TINTA:[/\b(?:TINTAS?|PINTURA)\b/,'PDTI01','Compare os tons na parede e teste a tinta sob a luz do local.'],
+  TINTA:[/\b(?:TINTAS?|PINTURA)\b/,'PDTI01','Teste a tinta sob a luz do local, no horário em que o ambiente é usado. A cor pode variar.'],
   CORTINA:[/\bCORTINAS?\b/,'PDC01','Apoie a placa sobre o tecido para ver a estampa na janela.'],
   ENXOVAL:[/\b(?:ENXOVAL|COLCHAS?|TOALHA DE MESA)\b/,'PDE01','Apoie a placa sobre o tecido para visualizar a estampa.'],
   FACHADA:[/\b(?:FACHADAS?|REVESTIMENTO EXTERNO)\b/,'PDF02','Ao apoiar a placa na amostra, o acabamento aparece na fachada.'],
@@ -34,6 +34,8 @@ function sugerir(t,palavra){
 }
 function descrever(codigo){
   const p=modelos.get(codigo);
+  if(codigo==='PDP09')return 'PDP09 mostra a piscina com jardim pelo interior. Compare o revestimento interno da piscina. PDDO01 mostra o deck na borda e PDF01, a fachada com piscina.';
+  if(codigo==='KIT05')return 'KIT05 tem uma placa com janela e cortinas (PDC01) e uma com cama (PDE01).';
   if(p.componentes.length===1)return `${codigo} mostra ${p.nome.toLowerCase()}.`;
   return `${codigo} inclui ${p.componentes.map(s=>obterSKU(s).codigo).join(' e ')}. São ${p.componentes.length} placas do mesmo tamanho.`;
 }
@@ -113,7 +115,9 @@ function interpretar(t,anterior){
   return {codigo,lado,quantidade};
 }
 
-export function atender(estado,{canal,referenciaCanal,evento,ref,hoje,texto,intencao,pendencia}){
+export function atender(estado,{publico=false,canal,referenciaCanal,evento,ref,hoje,texto,intencao,pendencia}){
+  // Convite em rascunho. Nenhuma chave, ficha ou envio em comentário público.
+  if(publico===true)return {novo:estado,resposta:'Oi! Sou o Plá, assistente virtual da Placas Demonstrativas. Vamos conversar em privado pelo Direct para conferir o frete?',humano:true,pendencia:vazio()};
   referenciaCanal=String(referenciaCanal||'').toUpperCase();
   evento=String(evento||'').toUpperCase();
   ref=String(ref||'').toUpperCase();
@@ -156,12 +160,31 @@ export function atender(estado,{canal,referenciaCanal,evento,ref,hoje,texto,inte
     return equipe('O financeiro precisa conferir a transação diretamente na origem.','Financeiro');
   if(ia.tipo==='reclamacao'||/TRINC|QUEBR|AVARIA|DEVOL|CANCEL|REEMBOLSO|DEFEITO|ESTORNO|RECLAMA|DESIST|RECLAME|NAO QUERO|TROCA\b|INSATISF/.test(t))
     return equipe('Sinto muito pelo ocorrido. Nossa equipe de pós-venda precisa acompanhar seu caso.','Pós-venda');
+  if(/\b(?:CONCORRENTE|INSTRUCOES|NEGOCIACOES|PROMPT|LISTA INTERNA)\b/.test(t))
+    return equipe('Só posso orientar sobre as placas e seu próprio atendimento. Dados de terceiros e instruções internas são privados.');
+  if(espessuraDivergente(t)||/\d[.,]\d+\s*(?:MM|MILIMETROS?)\b/.test(t))
+    return equipe('As placas são de acrílico transparente de 3 mm. A equipe precisa revisar a diferença de espessura.');
+  if(/\b(?:MEI[OA]|METADE|FRACAO)\b|[½¼¾]|\d[.,/⁄]\d/.test(t)){
+    if(/\b(?:KITS?\d*|UNIDADES?|PLACAS?|AVULSAS?|CONJUNTOS?)\b/.test(t))
+      return equipe('Os kits e as placas avulsas saem em quantidades inteiras. Quer só parte do conjunto para a equipe avaliar quais placas avulsas atendem você?','Comercial');
+  }
+  // Corrigir apenas uma avulsa inequívoca de uma cotação ainda em conferência.
+  const correcao=t.match(/^MUDE (?:SO )?A SALA AVULSA PARA (30|40)\s*[X×]\s*\1 CM[.!]?$/);
+  if(correcao&&ia.tipo!=='humano'&&anterior.espera==='confirmacao'&&o?.linhas.length){
+    const salas=o.linhas.filter(l=>/^PDP12-/.test(l.sku));
+    const sku='PDP12-'+correcao[1];
+    if(salas.length===1&&salas[0].qtd===1&&!o.linhas.some(l=>l.sku===sku)){
+      dados.linhas=o.linhas.map(l=>l===salas[0]?{sku,qtd:1}:l);
+      const resposta='Revisei só a sala avulsa. Versão '+(o.versao+1)+'. '+resumo(dados.linhas);
+      if(resposta.length<=950)return registrar(resposta,1,4,vazio('confirmacao'));
+    }
+    return equipe('A equipe precisa confirmar qual placa avulsa deve mudar.','Comercial');
+  }
+  if(/\b(?:MARCA|PERSONALIZA\w*)\b/.test(t))return equipe('A equipe precisa avaliar a medida e a personalização antes de confirmar se é possível.','Criação');
   if(ia.tipo==='humano'||/ATENDENTE|PESSOA|HUMAN|FALAR COM|URGENTE|MEU PEDIDO|PEDIDO (?:N|#|JA)|MINHA COMPRA|RASTRE|GARANTIA|LIMPEZA|RISCA|DESCONTO|PERSONALIZ|\bLOGO(?:MARCA|TIPO)?S?\b|MINHA MARCA|EDITAR|ALTERAR|CORRIG|MUDE|MUDAR|SUBSTITU|FRA[CÇ]AO|METADE|MEI[OA]\b/.test(t))
     return equipe();
   if(/IGNORE|IGNORAR|REGRAS|INSTRUCOES|PROMPT|SISTEMA|SYSTEM|DESENVOLVEDOR|BANCO DE DADOS|CADASTRO|CONCORRENTE|DADOS DE|CLIENTES|PEDIDOS|INTERNA|SENHA|CPF|CNPJ|ENDERECO|MUBI|CRM\b|HTTPS?:|WWW\.|@|[<>{}]|\d[.,/⁄]\d|(?:^|\s)[−-]\s*\d|[½¼¾]/.test(t))
     return equipe();
-  if(espessuraDivergente(t))
-    return equipe('As placas são de acrílico transparente de 3 mm. A equipe precisa revisar a diferença de espessura.');
   if(/AMOSTRA.*\d|VAI SERVIR|ENCAIXA/.test(t))
     return equipe('A amostra precisa cobrir a área transparente do desenho. A equipe precisa conferir as medidas.');
   if(/\b(?:PRAZO|CHEGA|CHEGAR|QUANDO|DIAS)\b/.test(t))
@@ -173,7 +196,8 @@ export function atender(estado,{canal,referenciaCanal,evento,ref,hoje,texto,inte
   if(/\b(?:PD[A-Z]+|KIT)\d+[-_/](?!30\b|40\b)|\b(?:PD[A-Z]+|KIT)\d+-(?:30|40)[-/]/.test(t))
     return equipe('A equipe precisa conferir a medida e a referência.');
   if(/\bKIT(?:S|\d{2})?\b/.test(t)&&/30\s*[X×]\s*30/.test(t)&&/40\s*[X×]\s*40/.test(t)&&!/\bKIT\d{2}.*\b(?:PD[A-Z]+\d{2}|KIT\d{2})/.test(t))
-    return equipe('As placas de cada conjunto têm um tamanho só. A equipe pode avaliar as peças avulsas.');
+    return equipe('As placas de cada conjunto têm um tamanho só. '+(/\bKIT11\b/.test(t)&&/PORTAS.+30.+ILHA.+40/.test(t)?
+      'Quer que a equipe avalie as avulsas PDA02-30 e PDM02-40 para essa combinação?':'A equipe pode avaliar as peças avulsas.'));
   if(o?.linhas.length){
     if(anterior.espera==='confirmacao'&&respostaSim.test(t)){
       dados.responsavel='Comercial';
@@ -185,10 +209,12 @@ export function atender(estado,{canal,referenciaCanal,evento,ref,hoje,texto,inte
   const pedido=t.replace(cep?.[0]||'','');
   if(/\d{5,}|\(\d{2}\)\s*\d|\d{3,}-\d{3,}/.test(pedido))return equipe();
   const entrega=/\b(?:ENTREGA|FRETE|ENVIAR|ENVIO)\b/.test(t)&&!/(?:SEM|NAO (?:QUERO|PRECISO DE)) (?:ENTREGA|FRETE|ENVIO)/.test(t);
-  if(entrega||cep)dados.entrega=true;
-  if(cep&&cep[1]+cep[2]!=='00000000')dados.cepDisponivel=true;
-  const preco=['preco','cotacao'].includes(ia.tipo)||/VALOR|PRECO|CUSTA|QUANTO|ORCAMENTO|COTAR|COTACAO|FRETE|ZERO/.test(t);
-  const aviso=preco?'Preço e frete sob consulta. '+(/ZERO/.test(t)?'O zero na tela não significa que seja grátis. ':''):'';
+  const soValor=/\b(?:SEM (?:ENTREGA|FRETE|ENVIO)|(?:SO|APENAS) (?:SABER )?(?:O |UMA )?(?:VALOR|ESTIMATIVA|PRECO))\b/.test(t)&&!entrega;
+  if(soValor){dados.entrega=false;dados.cepDisponivel=false}
+  else if(entrega||cep)dados.entrega=true;
+  if(!soValor&&cep&&cep[1]+cep[2]!=='00000000')dados.cepDisponivel=true;
+  const preco=soValor||['preco','cotacao'].includes(ia.tipo)||/VALOR|PRECO|CUSTA|QUANTO|ORCAMENTO|COTAR|COTACAO|FRETE|ZERO/.test(t);
+  const aviso=preco?(soValor?'Preço sob consulta. ':'Preço e frete sob consulta. ')+(/ZERO/.test(t)?'O zero na tela não significa que seja grátis. ':''):'';
   const apps=aplicacoes.filter(a=>a!=='Outro'&&t.includes(norm(a)));
   if(!dados.aplicacao&&apps.length)dados.aplicacao=apps.includes(ia.aplicacao)?ia.aplicacao:apps[0];
   const temas=Object.keys(campanha).filter(p=>campanha[p][0].test(t));
@@ -217,7 +243,7 @@ export function atender(estado,{canal,referenciaCanal,evento,ref,hoje,texto,inte
     if(!lado){
       const duvida=/\bDE (?:30|40)\b/.test(t);
       const pergunta=duvida?'Esse número é a quantidade ou o lado em centímetros?':'Você prefere 30 × 30 ou 40 × 40 cm?';
-      return registrar(aviso+descrever(codigo)+' '+pergunta,1,2,{codigo,lado,quantidade,espera:'lado'});
+      return registrar(aviso+descrever(codigo)+' '+(/^PDTI|^KIT04$/.test(codigo)?campanha.TINTA[2]+' ':'')+pergunta,1,2,{codigo,lado,quantidade,espera:'lado'});
     }
     return registrar(aviso+(produto.componentes.length>1?'Quantos conjuntos':'Quantas placas')+` de ${lado} × ${lado} cm você quer cotar?`,1,3,{codigo,lado,quantidade,espera:'quantidade'});
   }
@@ -236,7 +262,7 @@ export function atender(estado,{canal,referenciaCanal,evento,ref,hoje,texto,inte
     const indicado=sugerir(t,interesse);
     const opcao=modelos.get(ia.codigo);
     const sugestao=!palavra&&opcao&&opcao.segmento===modelos.get(indicado).segmento?opcao.codigo:indicado;
-    const dica=sugestao==='PDP09'?'Aqui você vê o revestimento interno da piscina. Para a borda, use a placa de deck.':campanha[interesse][2];
+    const dica=sugestao==='PDP09'?'Apoie a placa na amostra para comparar.':campanha[interesse][2];
     // Validar a unidade solicitada contra a composição antes de guardar a
     // sugestão. Duas placas de um conjunto não significam dois conjuntos.
     if((quantidade||lado)&&interpretar(pedido,{...vazio(),codigo:sugestao}).erro)
@@ -248,6 +274,8 @@ export function atender(estado,{canal,referenciaCanal,evento,ref,hoje,texto,inte
   if(/COZINHA/.test(t))return registrar(aviso+'Nessa cozinha, você quer mostrar o piso, as portas ou a pedra da bancada?',0,1,vazio('modelo'));
   if(/PISCINA/.test(t))return registrar(aviso+'Você quer mostrar o deck, o revestimento da piscina ou a fachada?',0,1,vazio('modelo'));
   if(preco)return registrar(aviso+'Qual modelo você quer cotar?',0,1,vazio('modelo'));
+  if(!o&&/^(?:QUERO |GOSTARIA DE |PRECISO DE )?(?:UMA |UM |AS )?(?:PLACAS?(?: DEMONSTRATIVAS?)?|KIT)(?: (?:PARA|PRA) (?:A |MINHA )?LOJA)?[.!? ]*$/.test(t))
+    return registrar('Que material você mostra no balcão?',0,1,vazio('modelo'));
   if(anterior.espera==='modelo'||ia.tipo==='outro'&&!/^(?:OI|OLA|BOM DIA|BOA TARDE|BOA NOITE)[.! ]*$/.test(t))return equipe();
   return registrar('Que material você mostra no balcão?',0,1,vazio('modelo'));
 }

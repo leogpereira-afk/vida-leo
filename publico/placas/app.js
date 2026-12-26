@@ -44,7 +44,7 @@
   };
   const ico=(id,n=18)=>`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icones[id]}"/></svg>`;
   const atalho=(acao,valor,icone,texto,classe='')=>`<button type="button" data-acao="${acao}" data-valor="${h(valor)}" class="${classe}">${ico(icone)}${h(texto)}</button>`;
-  const gruposMenu=[['Operação',[0,2,3,7]],['Vendas',[11,1,6,10,9]],['Presença digital',[4,8,5]]];
+  const principais=[0,2,3], abasExtras=[1,6,11,10,9,4,8,5,7];
   const canaisEntrada=[['WhatsApp','wa'],['Instagram Direct',8],['Nuvemshop','loja'],['Mercado Livre','sacola']];
   const dataSP=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
   const dataBR=v=>v.split('-').reverse().join('/');
@@ -117,11 +117,16 @@
     const host=document.createElement('div');
     host.id='pd-painel';
     const root=host.attachShadow({mode:'open'});
-    root.innerHTML=`${op.css?'<style>'+op.css+'</style>':'<link rel="stylesheet" href="'+op.base+'estilo.css?v=a7390a952aea">'}
+    root.innerHTML=`${op.css?'<style>'+op.css+'</style>':'<link rel="stylesheet" href="'+op.base+'estilo.css?v=5aaba79d8ad7">'}
       <dialog class="painel" aria-label="Placas Demonstrativas">
         <header class="barra" id="areas">
           <div class="pd-logo"><img src="${h(img('logo.svg'))}" alt="Placas Demonstrativas">${atalho('menu','','fechar','','pd-alterna')}</div>
-          <nav aria-label="Áreas da operação">${gruposMenu.map(([rotulo,ids])=>`<div class="pd-grupo"><div>${rotulo}</div>${ids.map(i=>atalho('aba',i,i,abas[i])).join('')}</div>`).join('')}</nav>
+          <nav aria-label="Áreas da operação">
+            <div class="pd-grupo"><div>Operação</div>${principais.map(i=>atalho('aba',i,i,abas[i])).join('')}</div>
+            <details class="pd-mais"><summary>Mais / Referência</summary>
+              ${abasExtras.map(i=>atalho('aba',i,i,abas[i])).join('')}
+            </details>
+          </nav>
           <div class="pd-origem">${!local?atalho('sair','','voltar','Central do Léo','voltar'):'Prévia de treinamento'}</div>
         </header>
         <button type="button" class="pd-velar" data-acao="menu" aria-label="Fechar menu" tabindex="-1"></button>
@@ -138,7 +143,7 @@
         </div>
         <main class="largura"></main>
         <footer class="largura"><span>Placas Demonstrativas · Impresilk</span>${btn('backup','Cópia do histórico e ajustes','texto')}</footer>
-        <div class="pd-mobile">${[[0,'Início'],[2,'CRM'],[1,'Catálogo'],[6,'Kits']].map(([i,nome])=>atalho('aba',i,i,nome)).join('')}</div>
+        <div class="pd-mobile">${[[0,'Comando'],[2,'CRM'],[3,'Plá']].map(([i,nome])=>atalho('aba',i,i,nome)).join('')}${atalho('menu','','menu','Mais')}</div>
         <dialog class="editor"></dialog>
         <div class="aviso" role="status" aria-live="polite" hidden></div>
       </dialog>`;
@@ -252,7 +257,8 @@
       }
     });
     function render(codigo,extra={}){
-      $$('.barra nav button,.pd-mobile button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.valor)===aba)));
+      $$('.barra nav button,.pd-mobile button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.acao==='aba'?Number(b.dataset.valor)===aba:abasExtras.includes(aba))));
+      $('.pd-mais').open=abasExtras.includes(aba);
       $('#pd-atual').textContent=abas[aba];
       [inicio,catalogo,()=>crm(codigo,extra),atendimento,canais,identidade,combinacoes,historico,instagram,mercado,comercial,vendas][aba]();
     }
@@ -261,10 +267,10 @@
       elemento.setAttribute('data-pd-crm','');
       elemento.setAttribute('aria-label','CRM e pedidos');
       main.replaceChildren(elemento);
-      import('./crm-ui.mjs?v=5ea6b13d15fe').then(m=>{
+      import('./crm-ui.mjs?v=9f8bf0575608').then(m=>{
         if(!elemento.isConnected||!op.autorizado())return;
         if(typeof op.transacao!=='function')throw Error('Sessão indisponível.');
-        return m.montar(elemento,{transacao:consultar,codigo,autorizado:op.autorizado,...extra});
+        return m.montar(elemento,{transacao:consultar,pla:op.pla,codigo,autorizado:op.autorizado,...extra});
       }).catch(()=>{
         if(elemento.isConnected)elemento.innerHTML='<div role="alert" class="cartao bloco">CRM indisponível. Verifique a sessão e reabra a aba CRM e pedidos.</div>';
       });
@@ -337,6 +343,8 @@
         <div class="pd-titulo"><div><h2>Painel de comando</h2><span>${data}</span></div>
           <div class="pd-sinc">${atalho('aba',11,11,'Vendas e previsão')}<small id="hora-pd"></small><button type="button" class="pd-giro" data-acao="sincronizar" title="Atualizar atendimentos" aria-label="Atualizar atendimentos">${ico('atualizar',16)}</button></div>
         </div>
+        <section data-canais aria-label="Atendimento nos canais"></section>
+        <section data-equipe aria-label="Fila da equipe"></section>
         <div data-resumo-crm role="status">Consultando o CRM…</div>
         <div class="pd-centro">
           <section class="pd-quadro"><div class="pd-sub"><h3>Fila de trabalho</h3>${btn('aba','Abrir CRM','texto',2)}</div>
@@ -347,6 +355,7 @@
             <div class="pd-pla-atalho">${atalho('aba',3,3,'Acompanhar o Plá')}</div>
           </section>
         </div>
+        <div data-acompanhamento></div>
         <section class="pd-pilotos">
           <div class="pd-sub"><h3>Cotação rápida</h3>${btn('aba','Todos os kits','texto',6)}</div>
           <div class="pd-rapidos">${['KIT09','KIT10','KIT06'].map(c=>C.kits.find(p=>p.codigo===c)).map(p=>
@@ -377,6 +386,82 @@
         }).join('')+(linhas.length>limite?btn('maisFila','Ver mais atendimentos','texto'):''):
         `<div class="pd-vazia"><span>${ico(filaAtual==='pagos'?'caixa':'confirmar',26)}</span><strong>${vazio[filaAtual]}</strong><small>${dica[filaAtual]}</small></div>`;
     }
+    const horario=v=>Number.isFinite(Date.parse(v))?new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}).format(new Date(v)):'Sem registro';
+    function semaforo(s,rel){
+      const canais=Array.isArray(s?.canais)?s.canais:[];
+      const wa=canais.find(c=>c.id==='wa');
+      const saldo=Number.isSafeInteger(wa?.limite)&&wa.limite>0&&Number.isSafeInteger(wa.reservadas)&&wa.reservadas>=0?Math.max(wa.limite-wa.reservadas,0):null;
+      return `<div class="pd-semaforo pd-quadro">${['wa','ig'].map(id=>{
+        const c=canais.find(x=>x.id===id);
+        const info=typeof c?.habilitado==='boolean'&&typeof c?.pausado==='boolean'&&Array.isArray(c.pendencias)&&
+          (!c.habilitado||!c.pendencias.length)&&(id!=='wa'||saldo!==null)&&
+          (c.ultima===null||Number.isFinite(Date.parse(c.ultima)));
+        const status=!info?'Sem confirmação':!c.habilitado?'Configuração pendente':c.pausado||id==='wa'&&saldo===0?'Pausado':'Ativo';
+        const data=rel?.webhooks?.[id];
+        return `<button type="button" data-acao="aba" data-valor="3"><span><b>${id==='wa'?'WhatsApp':'Instagram'}</b><em class="${status==='Ativo'?'pd-ativo':info?'pd-pausado':''}">${status}</em></span>
+          <small>${data?'Última entrada':c?.ultima?'Última mensagem':'Última entrada'} · ${horario(data||c?.ultima)}</small></button>`
+      }).join('')}
+      <div><span>Saldo do Plá · WhatsApp <b>${saldo===null?'—':saldo.toLocaleString('pt-BR')}</b></span>
+      <small>${saldo===null?'Limite não confirmado':'Tentativas disponíveis em 32 dias'}</small></div></div>`;
+    }
+    function linhasEquipe(itens,acao){
+      return `<div class="pd-espera">${itens.map(({o,minutos,meta,passou,texto,horas},i)=>`<article>
+        <div><button type="button" class="texto" data-acao="retomar" data-valor="${h(o.ref)}">${h(o.canal)} · ${h(o.segmento||o.responsavel)}</button>
+        <small>${h(o.ref)} · ${h(o.proximo)}</small></div>
+        <span class="${passou?'pd-atraso':''}">${horas?horas+'h':(minutos==null?'Sem horário':minutos+' min')+(meta?' / '+meta+' min':'')}</span>
+        <button type="button" class="${acao==='assumir'?'primario':''}" data-operar="${acao}" data-indice="${i}">${acao==='assumir'?'Assumir e copiar':'Copiar rascunho'}</button>
+        <details><summary>Revisar rascunho</summary><p>${h(texto)}</p></details></article>`).join('')}</div>`;
+    }
+    async function atualizarOperacao(ativa){
+      const equipe=$('[data-equipe]'),visao=$('[data-acompanhamento]');
+      const [status,relatorio]=await Promise.allSettled([op.pla('status'),op.pla('painel')]);
+      if(!ativa())return;
+      const rel=relatorio.value;
+      $('[data-canais]').innerHTML=semaforo(status.value,rel);
+      let grupos;
+      try{grupos=O.painel(ultimaLeitura,rel)}
+      catch{
+        equipe.innerHTML='<p role="alert">Fila da equipe sem confirmação. Atualize os atendimentos.</p>';
+        visao.replaceChildren();return;
+      }
+      const {fila,assumidas,retornos,ranking}=grupos;
+      equipe.innerHTML=`<div class="pd-quadro"><div class="pd-sub"><h3>Aguardando equipe · ${fila.length}</h3>
+        <small>Espera / meta · seg a sex, 8h às 18h de Brasília, sem ajuste de feriados</small></div>
+        ${fila.length?linhasEquipe(fila,'assumir'):'<small class="pd-sem-fila">Nenhuma ficha aguardando a equipe.</small>'}
+        ${assumidas.length?`<details class="pd-assumidas"><summary>Em atendimento · ${assumidas.length}</summary>${linhasEquipe(assumidas,'assumidas')}</details>`:''}
+        </div>`;
+      visao.innerHTML=`<div class="pd-centro pd-acompanhar">
+        <section class="pd-quadro"><div class="pd-sub"><h3>Retornos para revisar · ${retornos.length}</h3><small>24h e 72h · Envio manual</small></div>
+        ${retornos.length?linhasEquipe(retornos,'retornos'):'<small class="pd-sem-fila">Sem retornos vencidos. O relógio começa quando a ficha passa a aguardar o cliente.</small>'}</section>
+        <section class="pd-quadro"><div class="pd-sub"><h3>Palavra e segmento</h3></div>
+        ${ranking.length?`<div class="pd-ranking"><div><b>Origem da demanda</b><span>Cotações abertas</span><span>Pedidos fechados</span></div>${ranking.map(g=>`<div><strong>${h(g.chave)}</strong><span>${g.abertas}</span><span>${g.fechados}</span></div>`).join('')}</div>`:'<small class="pd-sem-fila">O ranking começa com a primeira cotação ou venda encerrada com saldo pago.</small>'}</section></div>`;
+      equipe.onclick=visao.onclick=async e=>{
+        const b=e.target.closest('button[data-operar]');
+        if(!b||b.disabled||!ativa())return;
+        const assumir=b.dataset.operar==='assumir';
+        const {texto,o}=(assumir?fila:grupos[b.dataset.operar])[Number(b.dataset.indice)];
+        b.disabled=true;
+        try{
+          if(assumir){
+            const {ref,versao,evento,fase}=o;
+            const resposta=await op.pla('assumir',{ref,versao,evento,fase,revisao:rel.revisao});
+            if(!ativa())return;
+            if(resposta?.ok!==true)throw Error();
+          }else{
+            const atual=await op.pla('painel');
+            if(!ativa())return;
+            if(atual.revisao!==rel.revisao)throw Error();
+          }
+          try{
+            await navigator.clipboard.writeText(texto);
+            if(ativa())avisar((assumir?'Atendimento assumido. ':'')+'Rascunho copiado. Revise antes de enviar.');
+          }catch{
+            if(ativa())editar(assumir?'Atendimento assumido':'Rascunho para revisão',`<label>Copie o texto e revise no canal privado<textarea readonly rows="5">${h(texto)}</textarea></label>`);
+          }
+        }catch{if(ativa())avisar('A ficha mudou ou não foi possível confirmar. Confira a fila antes de copiar.',true)}
+        finally{b.disabled=false;if(ativa()&&assumir)situacaoCRM($('[data-resumo-crm]'))}
+      };
+    }
     let consulta=0;
     async function situacaoCRM(area){
       const numero=++consulta;
@@ -386,10 +471,13 @@
         await consultar();
         if(!ativa())return;
         mostrarFila();
+        if(typeof op.pla==='function')await atualizarOperacao(ativa);
+        if(!ativa())return;
         $('#hora-pd').textContent='Atualizado às '+new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}).format(new Date());
       }catch{
         if(!ativa())return;
         ultimaLeitura=null;ocultarBusca();
+        for(const alvo of ['[data-equipe]','[data-canais]','[data-acompanhamento]'])$(alvo).replaceChildren();
         area.innerHTML='<p role="alert">Não foi possível consultar o CRM. Confira a sessão e a conexão.</p>';
         $('.pd-lista').innerHTML=btn('sincronizar','Tentar novamente');
         $('#hora-pd').textContent='Sem atualização';
@@ -408,7 +496,7 @@
         <h1>${slogan}</h1>
         <p>Consulte modelos e kits, prepare orçamentos e acompanhe os pedidos da Impresilk.</p>
         <div class="acoes">${btn('aba','Ver catálogo','primario',1)}${btn('aba','Ver kits','',6)}${btn('aba','Instagram','',8)}</div>
-        <div class="pd-loja">Catálogo publicado sob consulta · Começo · R$ 0/mês ${link(loja(),'Abrir loja')} ${link(admin,'Painel da loja')}</div></div>
+        <div class="pd-loja">Catálogo sob consulta · Mensalidade do plano da loja Começo · R$ 0/mês ${link(loja(),'Abrir loja')} ${link(admin,'Painel da loja')}</div></div>
         <figure class="mosaico"><img class="pd-capa" alt="Caixa e placa de sala de estar sobre uma amostra de piso" src="${h(C.capa)}"><figcaption>Imagem ilustrativa</figcaption></figure></div>
         <div class="grade indicadores">${indicador('Catálogo',produtos.length+' produtos',C.modelos.length+' avulsas · '+C.kits.length+' kits')}${indicador('Variações',todos.length+' SKUs','Preço sob consulta')}${indicador('Histórico',d.pedidos.length,'Registros anteriores ao CRM de 3 mm')}${indicador('Plano de abertura',marcadas+' / '+M.tarefas.length,'Tarefas concluídas')}</div>
         <section class="dupla"><div>
@@ -592,6 +680,11 @@
               ${selecao('plaCanal','Canal de teste','<option value="wa" selected>WhatsApp</option><option value="ig">Instagram Direct</option>')}</div>
             <div class="acoes">${Object.entries(exemplos).map(([id,rotulo])=>`<button type="button" data-pla-exemplo="${id}" aria-pressed="false">${rotulo}</button>`).join('')}</div>
             <div id="pla-resultado" aria-live="polite"></div>
+            <div class="pd-regressao">
+              <div class="pd-sub"><div><h3>Conferência do Plá</h3><small>36 situações do roteiro de 25/12. Só rascunhos, sem contato, cobrança ou gravação.</small></div>
+                <button type="button" class="primario" data-testar-pla>Rodar 36 testes</button></div>
+              <div id="pla-testes" aria-live="polite"></div>
+            </div>
           </section>
           <small>Preço e frete sob consulta. A equipe confere o pagamento na origem e autoriza cada OS.</small>
         </div>
@@ -603,16 +696,16 @@
         <div class="dupla"><div><article class="cartao bloco">
         <div class="rotulo">01 / CONFIGURAÇÃO</div><h3>Assistente de vendas</h3>
         <p>Use as orientações para treinar a equipe e conferir a linguagem do Plá.</p>
-        <blockquote>Olá! Sou o assistente virtual da Placas Demonstrativas. Qual produto você quer mostrar aos clientes da sua loja?</blockquote>
+        <blockquote>Oi! Sou o Plá, assistente virtual da Placas Demonstrativas. Que material você mostra no balcão?</blockquote>
         <div class="acoes">${btn('texto','Ler orientações','primario','atendimento')}${btn('baixar','Baixar instruções','','atendimento')}</div></article>
-        <article class="cartao bloco"><div class="rotulo">02 / VALIDAÇÃO</div><h3>15 conversas para testar</h3>
+        <article class="cartao bloco"><div class="rotulo">02 / VALIDAÇÃO</div><h3>15 conversas complementares</h3>
         <p>Confira se o Plá identifica modelo, medida e quantidade. A equipe assume preço, prazo, frete, personalização, pagamento e pós-venda. Se a transferência não funcionar, mantenha atendimento manual.</p>
         <div class="acoes">${btn('texto','Ver casos','','testes')}${btn('baixar','Baixar roteiro','','testes')}</div></article>
         <article class="cartao bloco"><div class="rotulo">03 / REFERÊNCIA</div><h3>Nuvem Chat e WhatsApp</h3>
         <p>O Nuvem Chat é uma opção separada da loja. Confira se já existe outro robô ativo no número para evitar respostas em duplicidade.</p>
         ${link('https://atendimento.nuvemshop.com.br/pt_BR/configure-seu-assistente/como-conectar-meu-assistente-virtual-do-nuvem-chat-ao-whatsapp','Ver instruções oficiais')}</article></div>
         <aside><article class="cartao bloco"><h3>Simulador mensal do Nuvem Chat</h3>
-        <p>Plano atual · Começo, R$ 0/mês. Compare o custo de respostas pagas. Esta simulação não ativa mensagens, altera o plano nem contrata serviços.</p>
+        <p>Mensalidade do plano da loja Começo · R$ 0/mês. Compare o custo de respostas pagas. Esta simulação não ativa mensagens, altera o plano nem contrata serviços.</p>
         ${selecao('plano','Plano para simular',opts(M.planos,'Começo'))}
         ${campo('mensagens','Respostas cobradas no mês',0,'number','min="0" max="1000000" required')}
         <div class="nota" id="custo" role="status"></div>
@@ -621,6 +714,22 @@
         ${link('https://www.nuvemshop.com.br/planos-e-precos','Planos da Nuvemshop')}<br>${link('https://atendimento.nuvemshop.com.br/pt_BR/ativar-nuvem-chat/qual-o-custo-do-nuvem-chat','Tarifas do Nuvem Chat')}</article></aside></div></div></details>`;
       const status=$('#pla-status'),resultado=$('#pla-resultado'),atualizar=$('[data-pla-atualizar]');
       const valido=()=>aba===3&&status.isConnected&&op.autorizado();
+      const testar=$('[data-testar-pla]'),caixa=$('#pla-testes');
+      testar.onclick=async()=>{
+        if(testar.disabled||!valido())return;
+        testar.disabled=true;caixa.textContent='Conferindo o roteiro…';
+        try{
+          const {casos}=await op.pla('regressao');
+          if(!valido())return;
+          if(!Array.isArray(casos)||casos.length!==36||!casos.every((x,i)=>x.id===i+1&&Array.isArray(x.erros)&&typeof x.entrada==='string'&&typeof x.resposta==='string'))throw Error();
+          const falhas=casos.filter(x=>x.erros.length||!x.resposta);
+          caixa.innerHTML=`<p class="${falhas.length?'pd-atraso':'pd-aprovado'}"><strong>${36-falhas.length} de 36 aprovados</strong> · Simulações internas, sem testar a entrega nos canais.</p>
+            <details ${falhas.length?'open':''}><summary>Conferir respostas e motivos</summary>
+              <div class="pd-roteiro">${casos.map(x=>`<details ${falhas.includes(x)?'open':''}><summary>${falhas.includes(x)?'Rever':'OK'} · ${x.id} · ${h(x.entrada)}</summary>
+                <strong class="pd-atraso">${h(x.erros.join(' · '))}</strong><p>${h(x.resposta||'Sem resposta')}</p></details>`).join('')}</div></details>`;
+        }catch{if(valido())caixa.textContent='Não foi possível conferir os 36 testes. Tente novamente.'}
+        finally{if(valido())testar.disabled=false}
+      };
       const controles=$$('[data-pla-exemplo]'),canalTeste=$('[name=plaCanal]');
       const inteiro=n=>Number.isSafeInteger(n)&&n>=0;
       function cartao(c){
@@ -734,7 +843,7 @@
       const c=d.canais;
       main.innerHTML=tit('Canais de venda','Salve os destinos já confirmados. Os atalhos abrem a página oficial de cada canal.',btn('aba','Acompanhar o Plá','primario',3))+`
         <div class="dupla"><div>
-        <article class="cartao bloco"><div class="rotulo">LOJA PUBLICADA</div><h3>Nuvemshop · Começo · R$ 0/mês</h3>
+        <article class="cartao bloco"><div class="rotulo">LOJA PUBLICADA</div><h3>Nuvemshop · Mensalidade do plano da loja Começo · R$ 0/mês</h3>
         <p>${produtos.length} produtos sob consulta. Use a aba CRM e pedidos para acompanhar as vendas de 3 mm. Revise com a Impresilk os dados fiscais, o recebimento, a nota e o frete antes de vender.</p>
         <div class="acoes">${link(loja(),'Abrir loja')}${link(admin,'Painel da loja')}${btn('csv','Cadastro manual')}</div></article>
         <article class="cartao bloco"><h3>WhatsApp Business · DDD ${h((d.canais.telefone||O.linha).slice(0,2))}</h3><p>Botão publicado no site. Confira o recebimento e as respostas do Plá em Atendimento IA.</p>
@@ -763,7 +872,10 @@
         if(a==='sair')return sair();
         if(!op.autorizado())throw Error('A sessão mudou. Reabra o painel.');
         if(a==='fechar')fechar();
-        if(a==='menu')return alternar(!tela.classList.contains('menu-aberto'));
+        if(a==='menu'){
+          if(b.closest('.pd-mobile'))$('.pd-mais').open=true;
+          return alternar(!tela.classList.contains('menu-aberto'));
+        }
         if(a==='sincronizar')return situacaoCRM($('[data-resumo-crm]'));
         if(a==='fila'||a==='maisFila'){
           if(a==='fila'){filaAtual=v;limite=5}else limite+=10;

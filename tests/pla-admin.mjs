@@ -209,3 +209,20 @@ test('Bloqueio de envio à própria linha do WhatsApp nos dois formatos',async()
     assert.equal(resultado,false);
   }
 });
+
+test('Novas ações exigem o dono e as 36 simulações não consultam o banco',async()=>{
+  const {post,chamadas}=montar();
+  const assumir={acao:'assumir',ref:'AT-7',versao:1,fase:'Atendimento humano',evento:'EV-1',revisao:1};
+  for(const acao of ['painel','assumir','versoes','regressao']){
+    assert.equal((await post({acao},{papel:'equipe'})).status,401);
+    assert.equal((await post({acao,texto:'texto livre'})).status,400);
+  }
+  const r=await post({acao:'regressao'});
+  assert.equal(r.status,200);assert.equal((await r.json()).aprovados,36);
+  assert.equal((await post({...assumir,versao:1.1})).status,400);
+  assert.equal((await post({...assumir,ref:'nome completo'})).status,400);
+  assert.equal((await post({...assumir,revisao:null})).status,400);
+  assert.deepEqual(chamadas,[]);
+  for(const corpo of [assumir,{acao:'versoes',ref:assumir.ref},{acao:'painel'}])assert.equal((await post(corpo)).status,200);
+  assert.deepEqual(chamadas.map(c=>c.acao),['assumir','versoes','painel']);
+});

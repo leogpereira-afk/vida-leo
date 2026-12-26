@@ -4,7 +4,7 @@
   const fases = [
     ['01', 'Base da operação', 'Dias 1 e 2', [
       ['catalogo','Conferir modelos e medidas','Comercial','Os códigos das placas vêm do catálogo. O sufixo de cada SKU identifica a medida em centímetros. Cada kit reúne placas de uma única medida.'],
-      ['conta','Loja cadastrada na Nuvemshop','Direção','Plano Começo confirmado, com mensalidade de R$ 0. O cadastro manual dos produtos mantém o plano atual.'],
+      ['conta','Loja cadastrada na Nuvemshop','Direção','Plano Começo confirmado. Mensalidade da loja de R$ 0. Os produtos têm preço sob consulta. O cadastro manual dos produtos mantém o plano atual.'],
       ['fiscal','Validar a emissão pela Impresilk','Financeiro','Conferir a razão social, o CNPJ, os dados de recebimento e a emissão de uma nota de teste com a contabilidade. Separar o canal Placas Demonstrativas no controle da Impresilk.'],
       ['marca','Revisar fotos e aplicação da marca','Direção','Confira a aplicação da identidade escolhida, as autorizações de uso e as fotos dos produtos antes da publicação. Identifique as imagens ilustrativas.'],
       ['linha','Verificar o WhatsApp comercial','Direção','Abra o botão da loja e confira o recebimento no DDD 38. A automação depende de conexão empresarial e teste de transferência.']
@@ -15,7 +15,7 @@
       ['pacote','Testar embalagem e frete','Expedição','Medir o pacote fechado, pesar, proteger cantos e simular fretes para diferentes CEPs. Validar mais de uma peça por pedido e risco de avaria.']
     ]],
     ['03','Loja e atendimento','Dias 4 a 7',[
-      ['importar','Publicar o catálogo sob consulta','Comercial','As 22 placas e os 12 kits foram publicados em três tamanhos. O cliente pede a cotação na página do produto.'],
+      ['importar','Publicar o catálogo sob consulta','Comercial','As 22 placas e os 12 kits estão disponíveis sob consulta em acrílico transparente de 3 mm, em 30 × 30 ou 40 × 40 cm. O cliente pede a cotação na página do produto.'],
       ['pagamento','Configurar recebimento, entrega e políticas','Financeiro','Conferir titularidade, conciliação, taxas, prazos, retirada, privacidade, trocas e devoluções com os responsáveis. Simular compra e cancelamento antes da venda direta.'],
       ['ia','Testar o atendimento no simulador','Comercial','Comece com atendimento humano e zero respostas cobradas. Revise a biblioteca, as transferências e o roteiro de 15 conversas em modo de teste antes de considerar a ativação do Nuvem Chat.'],
       ['perfil','Preparar o Instagram da marca','Marketing','Confirmar o nome disponível, ativar autenticação em duas etapas, configurar a bio e revisar os carrosséis da aba Instagram. Testar o link da bio no celular.']
@@ -44,6 +44,7 @@
   const valor = n=>n===null || (Number.isSafeInteger(n) && n>=0 && n<=999999999);
   const codigos=["PDP04", "PDP05", "PDP09", "PDP12", "PDP13", "PDE01", "PDE02", "PDF01", "PDF02", "PDTI01", "PDTI02", "PDC01", "PDM01", "PDM02", "PDM03", "PDM04", "PDA01", "PDA02", "PDA03", "PDA04", "PDDO01", "PDDO02",
     ...Array.from({length:12},(_,i)=>'KIT'+String(i+1).padStart(2,'0'))];
+  // Apenas para validar a leitura do arquivo antigo. O CRM de 3 mm usa crm-catalogo.mjs.
   const skusCatalogo=new Set(codigos.flatMap(c=>[15,30,40].map(l=>c+'-'+l)));
   const skuValido = sku => skusCatalogo.has(sku);
   function validarCanais(c) {

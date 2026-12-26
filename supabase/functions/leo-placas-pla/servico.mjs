@@ -1,4 +1,5 @@
 import {inicial,aplicar,fases} from '../../../publico/placas/crm-dominio.mjs';
+import {regressao} from './regressao.mjs';
 import {atender} from './dialogo.mjs';
 import {classificar} from './classificar.mjs';
 import {autorizar} from './dono.mjs';
@@ -53,9 +54,19 @@ async function administrar(req,env,rpc,agora,lerPonte){
   if(req.method!=='POST')return erro(405);
   if(!await autorizar(req.headers.get('authorization'),env('EQUIPE_JWT_SECRET'),env('LEO_USUARIO')||'leonardo'))return erro(401);
   const b=await req.json().catch(()=>null);
-  const campos={status:1,pausar:2,retomar:2,simular:3};
+  const campos={regressao:1,painel:1,assumir:6,versoes:2,status:1,pausar:2,retomar:2,simular:3};
   if(!b||typeof b.acao!=='string'||!Object.hasOwn(campos,b.acao)||Object.keys(b).length!==campos[b.acao])return erro(400);
   const {acao,canal,exemplo}=b;
+  if(acao==='regressao')return json(regressao());
+  if(acao==='painel')return json(await rpc(acao,{}));
+  if(acao==='assumir'||acao==='versoes'){
+    const {ref,versao,evento,fase,revisao}=b;
+    const valido=v=>typeof v==='string'&&/^[A-Z0-9_-]{1,64}$/i.test(v);
+    if(!valido(ref))return erro(400);
+    if(acao==='versoes')return json(await rpc(acao,{ref}));
+    if(!Number.isSafeInteger(revisao)||revisao<0||!valido(evento)||!Number.isSafeInteger(versao)||versao<1||!fases.includes(fase))return erro(400);
+    return json(await rpc(acao,{ref,versao,evento,fase,revisao}));
+  }
   if(acao!=='status'&&(typeof canal!=='string'||!Object.hasOwn(nomes,canal)))return erro(400);
   if(acao==='simular'){
     if(typeof exemplo!=='string'||!Object.hasOwn(exemplos,exemplo))return erro(400);

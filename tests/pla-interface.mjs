@@ -15,7 +15,7 @@ const status=()=>({motor:'Classificação local',canais:[
 const simulado={turnos:[{entrada:'KIT09',resposta:'Revisar <script>teste</script>'}],
   ficha:{canal:'WhatsApp',segmento:'Pisos',fase:'Em definição',proximo:'Conferir',responsavel:'Comercial',linhas:[{sku:'KIT09-40',qtd:2}]},humano:false};
 
-function tela(t,retorno,area=''){
+function tela(t,retorno,area='',estado=inicial()){
   let sair;
   t.after(()=>sair?.());
   const {document,HTMLElement}=parseHTML('<html><body></body></html>');
@@ -33,7 +33,7 @@ function tela(t,retorno,area=''){
       const corpo=JSON.parse(op.body);
       if(url.href!=='https://central.invalid/functions/v1/leo-placas-pla/admin'){
         outros.push(corpo);
-        return Response.json(inicial());
+        return Response.json(estado);
       }
       chamadas.push({corpo,op});
       return Response.json(await retorno(corpo));
@@ -54,7 +54,7 @@ function tela(t,retorno,area=''){
   return {q,clicar,chamadas,outros,operacao,ctx};
 }
 
-test('Painel não consulta Plá até abrir Atendimento IA e só permite pausar um canal habilitado',async t=>{
+test('Comando consulta apenas status e fila. Atendimento IA só permite pausar um canal habilitado',async t=>{
   const situacao=status();
   const {q,clicar,chamadas,outros}=tela(t,corpo=>{
     if(corpo.acao==='pausar')situacao.canais[0].pausado=true;
@@ -62,7 +62,10 @@ test('Painel não consulta Plá até abrir Atendimento IA e só permite pausar u
     return situacao;
   });
   await tick();
-  assert.equal(chamadas.length,0);
+  assert.deepEqual(chamadas.map(c=>c.corpo.acao),['status','painel']);
+  assert.match(q('[data-canais]').textContent,/WhatsApp.*Ativo.*Instagram.*Configuração pendente.*999/s);
+  assert.equal(q('nav .pd-grupo').querySelectorAll('button').length,3);
+  assert.equal(q('nav .pd-mais').querySelectorAll('button').length,9);
   await clicar('main [data-acao=aba][data-valor="3"]');
   assert.deepEqual(chamadas[0].corpo,{acao:'status'});
   assert.equal(chamadas[0].op.cache,'no-store');
@@ -141,4 +144,36 @@ test('Simulação converte unidades comerciais nas placas da produção',async t
   assert.match(q('#pla-resultado').textContent,/4 placas/);
   assert.match(q('#pla-resultado').textContent,/2 × PDP12-40/);
   assert.match(q('#pla-resultado').textContent,/2 × PDP04-40/);
+});
+
+test('Roteiro mostra o resultado do servidor com falha explícita e sem salvar uma ficha',async t=>{
+  const casos=Array.from({length:36},(_,i)=>({id:i+1,entrada:'<script>oi</script>',resposta:'Teste',erros:i===3?['Conferir exposição']:[]}));
+  const {q,clicar,chamadas,outros}=tela(t,c=>c.acao==='status'?status():{casos,aprovados:36},'?area=pla');
+  await tick();await clicar('[data-testar-pla]');
+  assert.match(q('#pla-testes').textContent,/35 de 36 aprovados.*Conferir exposição/s);
+  assert.equal(q('#pla-testes script'),null);
+  assert.deepEqual(chamadas.map(c=>c.corpo.acao),['status','regressao']);
+  assert.deepEqual(outros,[]);
+});
+
+test('Assumir desativa repetição, não envia e deixa o texto selecionável quando não há área de transferência',async t=>{
+  const o={ref:'AT-1',canal:'WhatsApp',fase:'Atendimento humano',versao:1,evento:'EV-1',
+    entrada:'2026-12-26',pendentes:[],linhas:[],responsavel:'Financeiro',proximo:'Revisar divergência'};
+  const e={...inicial(),crm_oportunidades:[o],revisao:2};
+  const rel={agora:'2026-12-28T11:30Z',revisao:2,fluxo:[{ref:'AT-1',espera:'2026-12-28T11:01Z'}]};
+  const {q,clicar,chamadas,outros}=tela(t,c=>{
+    if(c.acao==='status')return status();
+    if(c.acao==='painel')return rel;
+    if(c.acao==='assumir'){rel.fluxo[0].assumida=rel.agora;return {ok:true}}
+    throw Error('operação inesperada');
+  },'',e);
+  await tick();await tick();
+  assert.match(q('[data-equipe]').textContent,/29 min \/ 15 min/);
+  await clicar('button[data-operar=assumir]');await tick();
+  assert.match(q('.editor').textContent,/financeira/);
+  assert.equal(q('[data-operar=assumir]'),null);
+  assert.ok(q('[data-operar=assumidas]'));
+  assert.deepEqual(chamadas.filter(c=>c.corpo.acao==='assumir').map(c=>c.corpo),
+    [{acao:'assumir',ref:o.ref,versao:1,fase:o.fase,evento:o.evento,revisao:2}]);
+  assert.ok(outros.every(c=>Object.keys(c).length===1&&c.acao==='placasCrm'));
 });
