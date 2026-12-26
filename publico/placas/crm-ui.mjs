@@ -1,7 +1,7 @@
 import {aplicar,mudaVersao,exportarLinhas,canais,segmentos,palavras,fases,aplicacoes,equipes,passos,perdas,reais,observacoes} from './crm-dominio.mjs';
 import {catalogo_skus,resumoPla,separar,obterSKU} from './crm-catalogo.mjs';
 import {lerArquivo,gerarArquivo} from './crm-arquivos.mjs';
-import {estilo} from './crm-estilo.mjs';
+import {estilo} from './crm-estilo.mjs?v=09a08609f633';
 
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hoje=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
@@ -26,7 +26,7 @@ const tabela=(titulos,linhas)=>`<div class="table"><table><thead><tr>${titulos.m
 const encerrada=o=>[fases[7],fases[9],fases[10]].includes(o.fase);
 const prazo=o=>`<span class="${!encerrada(o)&&o.retorno&&o.retorno<hoje()?'overdue':''}">${data(o.retorno)}</span>`;
 const badge=o=>o.bloqueio||o.pendentes.length?'<span class="pill bad">Revisar</span>':o.pago?'<span class="pill good">Pago</span>':o.aceita?'<span class="pill warm">Aceita</span>':'';
-const metric=(icone,valor,titulo)=>`<div class="metric"><span>${icon(icone)}</span><div><b>${valor}</b><small>${titulo}</small></div></div>`;
+const metric=(icone,valor,titulo,ativo)=>`<button type="button" class="metric" data-cmd="indicador" data-key="${icone}" aria-pressed="${ativo===icone}"><span>${icon(icone)}</span><span><b>${valor}</b><small>${titulo}</small></span></button>`;
 export function filtrar(e,f){
   const busca=f.busca?.trim().toUpperCase();
   const refs=new Set(busca?e.eventos.filter(x=>x.id.includes(busca)||x.referenciaCanal.includes(busca)).map(x=>x.ref):[]);
@@ -54,19 +54,29 @@ export async function montar(elemento,op){
     const el=d.open?$('#msg'):$('#aviso');
     if(el){el.className=(erro?'error':'ok')+' notice';el.textContent=msg}
   }
+  let destinoInicial=true;
   async function ler(){
     try{
       if(!ativo())return;
       estado=await op.transacao();
-      if(ativo())render();
+      if(!ativo())return;
+      render();
     }catch{
       base.innerHTML=`<p role="alert" class="error">CRM indisponível. Verifique a sessão e a conexão. Nenhuma alteração foi enviada.</p>${btn('atualizar','Tentar novamente')}`;
+      return;
     }
+    if(!destinoInicial)return;
+    destinoInicial=false;
+    if(op.referencia){
+      if(estado.crm_oportunidades.some(o=>o.ref===op.referencia))editar(op.referencia);
+      else aviso('Ficha indisponível. Atualize a lista antes de prosseguir.',true);
+    }else if(op.codigo!==undefined||op.canal)editar('',op.codigo,op.canal);
   }
   function janela(titulo,corpo,rodape,sub='Placas Demonstrativas'){
     d.innerHTML=`<header class="title"><div><div class="eyebrow">${h(sub)}</div><h2 id="tit">${h(titulo)}</h2></div>${btn('fechar','Fechar','icon','','fechar')}</header>
     <main>${corpo}</main><footer><div role="alert" id="msg"></div><div class="title">${btn('fechar','Voltar')}<div class="actions">${rodape}</div></div></footer>`;
     if(!d.open)d.showModal();
+    $('dialog main').scrollTop=0;
   }
   function fechar(){d.close();d.replaceChildren();atual=null;importacao=null}
   async function gravar(c,msg,abrir=''){
@@ -79,26 +89,32 @@ export async function montar(elemento,op){
     if(abrir)editar(abrir);
     aviso(msg);
   }
+  let indicador='',mostrarFiltros=false;
+  const filtrosUsados=()=>Object.entries(filtro).filter(([k,v])=>k!=='busca'&&v).length;
   function render(){
     const visoes=['Funil','Tabela','Itens pagos'];
-    base.innerHTML=`<div class="title"><div><div class="eyebrow">Placas Demonstrativas &nbsp; / &nbsp; Comercial</div><h2>CRM e pedidos</h2></div>
+    base.innerHTML=`<div class="title"><div><h2>CRM e pedidos</h2></div>
       <div class="actions">${btn('atualizar','Atualizar','icon','','atualizar')}${btn('arquivos','Arquivos','','','arquivo')}${btn('novo','Atendimento','primary','','mais')}</div></div>
       <div id="aviso" role="status" aria-live="polite"></div>
       <div class="summary"></div>
-      <div class="title"><nav aria-label="Visão do CRM">${visoes.map((v,i)=>`<button type="button" data-cmd="visao" data-key="${v}" aria-pressed="${v===visao}">${icon(['funil','tabela','caixa'][i])}${v}</button>`).join('')}</nav>
-      ${campo('busca','Buscar no CRM',filtro.busca||'','search','class="search" placeholder="Referência, pedido ou SKU"')}</div>
-      <div class="filters">${sel('forigem','Origem',canais,filtro.origem,'Todas')}${sel('fcanal','Canal atual',canais,filtro.canal,'Todos')}
+      <div class="title ferramentas"><nav aria-label="Visão do CRM">${visoes.map((v,i)=>`<button type="button" data-cmd="visao" data-key="${v}" aria-pressed="${v===visao}">${icon(['funil','tabela','caixa'][i])}${v}</button>`).join('')}</nav>
+      <div class="pd-buscar"><input type="search" aria-label="Filtrar no CRM" name="busca" class="search" autocomplete="off" value="${h(filtro.busca)}" placeholder="Filtrar por referência ou SKU">
+      <button type="button" data-cmd="filtros" aria-expanded="${mostrarFiltros}" aria-controls="filtros">Filtros<span id="quantos"></span></button>${btn('limpar','Limpar filtros','icon','','fechar')}</div></div>
+      <div class="filters" id="filtros" ${mostrarFiltros?'':'hidden'}>${sel('forigem','Origem',canais,filtro.origem,'Todas')}${sel('fcanal','Canal atual',canais,filtro.canal,'Todos')}
       ${sel('fsegmento','Segmento',segmentos,filtro.segmento,'Todos')}${sel('ffase','Fase',fases,filtro.fase,'Todas')}
-      ${campo('fretorno','Data de retorno',filtro.retorno||'','date')}${btn('limpar','Limpar filtros')}</div>
+      ${campo('fretorno','Data de retorno',filtro.retorno||'','date')}</div>
       <div id="lista"></div><small class="footnote">Acrílico transparente de 3 mm · 30 × 30 e 40 × 40 cm. Preço sob consulta. Confirme o pagamento na origem antes da liberação humana da produção.</small>`;
     listar();
   }
   function listar(){
-    const oportunidades=filtrar(estado,filtro),abertas=oportunidades.filter(o=>!encerrada(o)),dia=hoje();
-    $('.summary').innerHTML=metric('conversa',abertas.length,'Em aberto')+
-      metric('tempo',abertas.filter(o=>o.retorno&&o.retorno<=dia).length,'Retornos até hoje')+
-      metric('arquivo',abertas.filter(o=>o.fase===fases[2]).length,'Cotações solicitadas')+
-      metric('validar',oportunidades.filter(o=>o.pago).length,'Pagamentos validados');
+    const todas=filtrar(estado,filtro),abertas=todas.filter(o=>!encerrada(o)),dia=hoje();
+    const grupos={conversa:abertas,tempo:abertas.filter(o=>o.retorno&&o.retorno<=dia),
+      arquivo:abertas.filter(o=>o.fase===fases[2]),validar:todas.filter(o=>o.pago)};
+    const oportunidades=grupos[indicador]||todas;
+    const rotulos={conversa:'Em aberto',tempo:'Retornos até hoje',arquivo:'Cotações solicitadas',validar:'Pagamentos validados'};
+    $('.summary').innerHTML=Object.entries(grupos).map(([k,itens])=>metric(k,itens.length,rotulos[k],indicador)).join('');
+    $('#quantos').textContent=filtrosUsados()?' · '+filtrosUsados():'';
+    $('[data-cmd="limpar"]').hidden=!filtrosUsados()&&!filtro.busca&&!indicador;
     const lista=$('#lista');
     const abrir=o=>btn('abrir',o.ref,'tiny',o.ref);
     const semDados=texto=>`<p class="empty">${texto}</p>`;
@@ -123,7 +139,9 @@ export async function montar(elemento,op){
       return;
     }
     const paleta=['#3986c8','#a068c8','#cb8a18','#d66b42','#a98026','#297968','#347977','#318246','#bc4730','#777','#777'];
-    const colunas=fases.filter(fase=>!filtro.fase||fase===filtro.fase);
+    const filtrando=indicador||filtrosUsados()||filtro.busca;
+    const colunas=fases.filter(fase=>!filtrando||oportunidades.some(o=>o.fase===fase));
+    if(!colunas.length){lista.innerHTML=semDados('Nenhum atendimento para esta seleção.');return}
     const cartao=o=>`<button type="button" class="card" data-cmd="abrir" data-key="${h(o.ref)}">
       <span class="title"><strong>${h(o.ref)}</strong>${badge(o)}</span>
       <b>${h(o.segmento||'Segmento a definir')}</b><small>${h(o.canal)} · ${h(o.responsavel)}</small>
@@ -136,69 +154,192 @@ export async function montar(elemento,op){
           ${linhas.map(cartao).join('')||semDados(['Registre o canal e a dúvida.','Defina o modelo e a medida.','Confira as peças e a entrega.','Combine o próximo retorno.','Confira o pagamento na origem.','Aprove a arte e releia a OS.','Acompanhe a entrega.','Vendas concluídas.','Resolva as divergências.','Registre o motivo da perda.','Confira os cancelamentos.'][fases.indexOf(fase)])}</div>`;
       }).join('')}</div>`;
   }
-  function linha(l={},fixo=false,produto=''){
-    const opcoes=catalogo_skus.slice().sort((a,b)=>Number(b.codigo===produto)-Number(a.codigo===produto));
-    const sku=opt('',l.sku,(produto?produto+' · ':'')+'Escolha o tamanho e modelo')+opcoes.map(p=>opt(p.sku,l.sku,p.sku+' · '+p.nome+' · '+p.lado+' × '+p.lado+' cm')).join('');
-    return `<div class="item"><label>SKU comercial<select class="sku" ${fixo?'disabled':''}>${sku}</select></label><label>Unidades<input type="number" min="1" step="1" class="qtd" value="${h(l.qtd??1)}" ${fixo?'disabled':''}></label>${fixo?'':btn('remover','Retirar linha','icon','','fechar')}</div>`;
+  const modelos=catalogo_skus.filter(p=>p.lado===30);
+  function selecionar(el,valor){
+    const opcao=Array.from(el.options).find(o=>o.value===valor);
+    if(opcao)opcao.selected=true;
+  }
+  function opcoesModelo(codigo,segmento){
+    const grupos=segmentos.slice().sort((a,b)=>Number(b===segmento)-Number(a===segmento));
+    return opt('',codigo,'Escolha a placa ou kit')+grupos.map(g=>
+      `<optgroup label="${h(g)}">${modelos.filter(p=>p.segmento===g).map(p=>opt(p.codigo,codigo,p.codigo+' · '+p.nome)).join('')}</optgroup>`).join('');
+  }
+  function linha(l={},fixo=false,produto='',segmento=''){
+    const p=catalogo_skus.find(x=>x.sku===l.sku);
+    const codigo=p?.codigo||produto;
+    const sku=opt('',l.sku||'','Escolha a medida')+catalogo_skus.map(x=>opt(x.sku,l.sku,x.sku+' · '+x.nome+' · '+x.lado+' × '+x.lado+' cm')).join('');
+    const lock=fixo?'disabled':'';
+    const medida=lado=>`<button type="button" data-cmd="medida" data-key="${lado}" aria-label="${lado} × ${lado} cm" aria-pressed="${p?.lado===lado}" ${lock}>${lado}×${lado}</button>`;
+    return `<div class="item linha-rapida">
+      <select class="sku" hidden aria-label="SKU comercial" ${lock}>${sku}</select>
+      <label class="modelo-placa">Modelo<select class="modelo" ${lock}>${opcoesModelo(codigo,segmento)}</select></label>
+      <div class="grupo-item">Medida (cm)<div class="op-medida">${medida(30)}${medida(40)}</div></div>
+      <div class="grupo-item">Unidades<div class="op-qtd">
+        ${fixo?'':btn('menos','Diminuir uma unidade','menos')}
+        <input aria-label="Unidades" type="number" min="1" step="1" class="qtd" inputmode="numeric" value="${h(l.qtd??1)}" ${lock}>
+        ${fixo?'':btn('mais','Adicionar uma unidade','icon','','mais')}</div></div>
+      ${fixo?'':btn('remover','Retirar linha','icon','','fechar')}</div>`;
+  }
+  function atualizarLinha(el,lado=''){
+    const codigo=el.querySelector('.modelo').value;
+    const medida=lado||el.querySelector('[data-cmd="medida"][aria-pressed=true]')?.dataset.key;
+    const p=modelos.find(x=>x.codigo===codigo);
+    selecionar(el.querySelector('.sku'),p&&medida?codigo+'-'+medida:'');
+    for(const b of el.querySelectorAll('[data-cmd="medida"]'))b.setAttribute('aria-pressed',String(b.dataset.key===medida));
+    if(p&&(!valor('segmento')||(!atual&&!f('segmento').dataset.manual&&el===$('.item'))))selecionar(f('segmento'),p.segmento);
+    previa();
   }
   function pegarLinhas(){
     return todos('.item').map(el=>({sku:el.querySelector('.sku').value,qtd:Number(el.querySelector('.qtd').value)}));
   }
   function previa(){
     $('#resumo').hidden=true;$('#texto').value='';
+    const linhas=pegarLinhas();
+    if(!atual&&f('continuar')){procurarConversa();$('[data-cmd="aproveitar"][data-key=""]').hidden=!linhas.length}
+    $('#opcoesCotacao').hidden=!linhas.length&&!sim('entrega');
+    $('#pecas').hidden=!linhas.length;
+    if(linhas.some(l=>!l.sku)){
+      $('#pecas').textContent='Escolha o modelo e a medida de cada item.';
+      return;
+    }
     try{
-      const linhas=pegarLinhas(),pecas=linhas.length?separar(linhas):[];
+      const pecas=linhas.length?separar(linhas):[];
       const total=pecas.reduce((n,l)=>n+l.qtd,0);
-      $('#pecas').innerHTML=total?`<h4>Separação física · ${total} ${total===1?'placa':'placas'}</h4><div class="parts">${pecas.map(i=>`<span class="pill">${i.qtd} × ${h(i.sku)}</span>`).join('')}</div>`:'<small>Você pode salvar a consulta sem itens enquanto define a medida.</small>';
+      $('#pecas').innerHTML=total?`<h4>Separação física · ${total} ${total===1?'placa':'placas'}</h4><div class="parts">${pecas.map(i=>`<span class="pill">${i.qtd} × ${h(i.sku)}</span>`).join('')}</div>`:'';
     }catch(e){$('#pecas').textContent=e.message}
   }
-  function editar(ref='',produto=''){
+  const passoDaFase=fase=>passos[[0,2,7,9,11,13,15,19,17,19,19][fases.indexOf(fase)]];
+  function sugerirPasso(aplicar=false){
+    const sugestao=atual?.pago&&valor('fase')===fases[4]?passos[12]:passoDaFase(valor('fase'));
+    if(aplicar||(!atual&&!f('proximo').dataset.manual))selecionar(f('proximo'),sugestao);
+    const b=$('[data-cmd="sugerir"]');
+    b.hidden=valor('proximo')===sugestao;
+    b.textContent='Usar sugestão · '+sugestao;
+    b.setAttribute('aria-label',b.textContent);
+  }
+  function agendar(dias){
+    const data=new Date(hoje()+'T12:00:00Z');
+    data.setUTCDate(data.getUTCDate()+dias);
+    f('retorno').value=data.toISOString().slice(0,10);
+  }
+  function procurarConversa(){
+    const id=valor('referenciaCanal').toUpperCase();
+    const evento=valor('evento').toUpperCase();
+    const rede=c=>c===canais[0]||c===canais[1];
+    const canal=valor('canal');
+    const anterior=estado.eventos.find(x=>x.ref!==atual?.ref&&(x.id===evento||
+      id&&id===x.referenciaCanal&&(x.canal===canal||rede(x.canal)&&rede(canal))));
+    const aviso=$('#duplicado');
+    aviso.hidden=!anterior;
+    aviso.innerHTML=anterior?'Conversa já registrada. '+btn('abrir','Abrir '+anterior.ref,'tiny',anterior.ref)+
+      (!atual&&$('.item')?btn('aproveitar','Levar itens para a ficha','tiny',anterior.ref):''):'';
+  }
+  // Apenas referências comerciais completas. O texto livre nunca segue para o servidor.
+  function incluirCodigos(){
+    const entrada=valor('atalhoSku').toUpperCase();
+    const novas=entrada.split(/[,;+\n]/).map(parte=>{
+      const padrao=parte.trim().match(/^(?:(\d+)\s*[X×]\s*)?([A-Z0-9]+-(?:30|40))$/);
+      if(!padrao)throw Error('Use um SKU completo por item. Use o formato 2x KIT09-40 + PDP12-30.');
+      if(+padrao[1]>2147483647)throw Error('Confira a quantidade de unidades.');
+      const sku=obterSKU(padrao[2]).sku;
+      return {sku,qtd:Number(padrao[1]||1)};
+    });
+    const existentes=pegarLinhas();
+    if(existentes.some(l=>!l.sku))throw Error('Complete o item em aberto ou retire a linha antes de incluir os códigos.');
+    const linhas=[...existentes,...novas];
+    separar(linhas);
+    for(const l of novas)$('#linhas').insertAdjacentHTML('beforeend',linha(l,false,'',valor('segmento')));
+    if(!valor('segmento'))selecionar(f('segmento'),obterSKU(novas[0].sku).segmento);
+    f('atalhoSku').value='';
+    $('#rapido').open=false;
+    previa();
+  }
+  function aproveitarItens(ref){
+    const alvo=estado.crm_oportunidades.find(o=>o.ref===ref);
+    const novas=pegarLinhas();
+    if(!ref||!alvo||atual)throw Error('Selecione o atendimento anterior.');
+    if(alvo.pago||alvo.pendentes.length||alvo.bloqueio||encerrada(alvo))
+      throw Error('Esta ficha não pode receber novos itens. Abra a ficha anterior para conferir o pedido.');
+    if(!novas.length||novas.some(l=>!l.sku))throw Error('Escolha o modelo e a medida dos itens antes de levá-los para a ficha.');
+    // Não somar duplicatas silenciosamente nem copiar o contato, aceite, CEP ou valores.
+    separar([...alvo.linhas,...novas]);
+    editar(ref);
+    for(const l of novas)$('#linhas').insertAdjacentHTML('beforeend',linha(l,false,'',alvo.segmento));
+    if(!alvo.segmento)selecionar(f('segmento'),obterSKU(novas[0].sku).segmento);
+    previa();
+    aviso('Itens incluídos no rascunho de '+ref+'. Confira a conversa, o canal e as quantidades antes de salvar.');
+  }
+  function editar(ref='',produto='',canalInicial=''){
     atual=estado.crm_oportunidades.find(a=>a.ref===ref);
     const selecionado=catalogo_skus.find(p=>p.sku===produto);
-    const o=atual||{ref:codigo('AT'),evento:codigo('EV'),entrada:hoje(),origem:canais[0],canal:canais[0],versao:1,
-      responsavel:equipes[0],proximo:passos[0],fase:fases[0],linhas:[],pendentes:[],segmento:selecionado?.segmento||catalogo_skus.find(p=>p.codigo===produto)?.segmento};
+    const origemNova=canais.includes(canalInicial)?canalInicial:canais[0];
+    const fase=produto?fases[2]:fases[0];
+    const o=atual||{ref:codigo('AT'),evento:codigo('EV'),entrada:hoje(),origem:origemNova,canal:origemNova,versao:1,
+      responsavel:equipes[0],proximo:passoDaFase(fase),fase,retorno:hoje(),linhas:[],pendentes:[],segmento:selecionado?.segmento||modelos.find(p=>p.codigo===produto)?.segmento};
     const fixo=o.pago||o.pendentes.length>0;
     const lock=fixo?'disabled':'',origem=atual?'disabled':'';
     const etapas=fases.filter((x,i)=>o.pago?[4,8,10].includes(i)||o.os&&[5,6,7].includes(i):![5,6,7].includes(i));
-    const registro=atual?`<div class="actions block">${btn('evento','Novo evento ou troca de canal','','','atualizar')}</div>
+    const registro=atual?`<div class="actions block">${btn('evento','Registrar novo evento','','','atualizar')}</div>
       <details><summary>Histórico de canais</summary>${estado.eventos.filter(x=>x.ref===ref).map(x=>`<p>${h(x.canal)} · ${h(x.referenciaCanal||'Sem vínculo')} · ${h(x.id)}</p>`).join('')}</details>`:'';
-    const duplicado=!atual&&estado.crm_oportunidades.length?`<section><h4>Já existe uma conversa?</h4><p>Se o contato mudou de canal, continue na mesma ficha. Confira o vínculo em privado.</p>
-      <div class="inline"><select name="continuar" aria-label="Atendimento anterior">${opt('','','Escolha uma referência anterior')}${estado.crm_oportunidades.map(x=>opt(x.ref,'',x.ref+' · '+x.canal+' · '+x.referenciaCanal)).join('')}</select>${btn('continuar','Continuar')}</div></section>`:'';
-    const canal=`<section><h3>Conversa</h3>
-      <p>Use códigos internos com até sete dígitos ou UUID. Nunca informe dados pessoais, usuário da rede ou telefone.</p>
+    const duplicado=!atual&&estado.crm_oportunidades.length?`<details class="aux-ficha"><summary>Continuar um atendimento anterior</summary>
+      <div class="inline block"><select name="continuar" aria-label="Atendimento anterior">${opt('','','Escolha a referência')}${estado.crm_oportunidades.map(x=>opt(x.ref,'',x.ref+' · '+x.canal+' · '+x.referenciaCanal)).join('')}</select>${btn('continuar','Abrir')}</div>${btn('aproveitar','Levar itens para a ficha','tiny block')}</details>`:'';
+    const canal=`<section class="ficha-rapida">
       <div class="grid three">
-      ${campo('ref','Referência de atendimento',o.ref,'text',origem)}
-      ${campo('entrada','Data de entrada',o.entrada,'date',origem)}
-      ${sel('origem','Origem',canais,o.origem,'',origem)}
-      ${sel('canal','Canal atual',canais,o.canal,'')}
-      ${campo('referenciaCanal','Referência do canal',o.referenciaCanal,'text','placeholder="Ex. IG-0031"')}
-      ${campo('evento','Identificador do evento',o.evento)}
-      </div>${registro}<div id="vinculo" hidden>${check('vincular','Conferi em privado que esta conversa pertence ao mesmo atendimento.')}</div></section>`;
-    const ficha=`<section><h3>Atendimento</h3><div class="grid">
-      ${sel('segmento','Segmento',segmentos,o.segmento,'A definir')}${sel('palavra','Palavra de entrada',palavras,o.palavra,'Sem palavra')}
-      ${sel('aplicacao','Aplicação',aplicacoes,o.aplicacao,'A definir')}${sel('fase','Fase',etapas,o.fase,'')}
-      ${sel('responsavel','Responsável',equipes,o.responsavel,'')}${sel('proximo','Próximo passo',passos,o.proximo,'')}
-      ${campo('retorno','Data de retorno',o.retorno,'date')}
-      <div id="perda" ${o.fase===fases[9]?'':'hidden'}>${sel('perda','Motivo de perda',perdas,o.perda)}</div></div></section>`;
-    const cotacao=`<section><div class="title"><h3>Cotação · v${o.versao}</h3>${fixo?'':btn('linha','Adicionar item','','','mais')}</div>
-      <small>Acrílico transparente de 3 mm. Cada kit conta como uma unidade comercial.</small>
-      <div id="linhas">${o.linhas.map(l=>linha(l,fixo)).join('')}${produto?linha({sku:selecionado?.sku},false,selecionado?.codigo||produto):''}</div><div class="block" id="pecas"></div>
-      ${check('entrega','Cotação com entrega',o.entrega,fixo)}
-      <div id="entrega" ${o.entrega?'':'hidden'}>${check('cepDisponivel','CEP disponível no canal privado',o.cepDisponivel)}
-      <div class="block">${campo('destino','CEP para esta revisão','','text','inputmode="numeric" maxlength="9" placeholder="00000-000"')}</div></div>
-      <p>Preço, frete e prazo sob consulta. O CEP digitado aqui fica somente no resumo privado.</p>
-      ${btn('resumir','Gerar resumo do Plá','dark','','arquivo')}
-      <div id="resumo" class="block" hidden><label>Rascunho para revisão privada<textarea id="texto" readonly></textarea></label>${btn('copiar','Copiar rascunho')}</div>
-      ${!fixo&&atual?check('revisar','Gerar nova versão por alteração de condições comerciais')+'<small class="block">Mudar itens ou entrega gera uma nova versão, retira o aceite e exige revisão de preço, frete e prazo.</small>':''}</section>`;
-    const pedido=`<section><h3>Proposta e pedido</h3><div class="grid">${campo('pedido','Código interno do pedido',o.pedido,'text',lock)}${sel('fechamento','Canal de fechamento',canais,o.fechamento,'A definir',lock)}</div>
-      ${check('aceita','Proposta vigente aceita pelo cliente',o.aceita,!!o.pago)}</section>`;
-    janela(atual?o.ref:'Novo atendimento',duplicado+(o.bloqueio?' <div class="error notice">'+h(o.bloqueio)+'</div>':'')+canal+ficha+cotacao+pedido+(atual?controle(o):''),
+        ${sel('canal',atual?'Canal atual':'Canal de entrada',canais,o.canal,'')}
+        ${campo('referenciaCanal','Código da conversa',o.referenciaCanal,'text','placeholder="Ex. IG-0031" aria-describedby="dicaCodigo" maxlength="48"')}
+        ${sel('segmento','Segmento',segmentos,o.segmento,'A definir')}
+      </div>
+      <small id="dicaCodigo">Use o código interno da conversa, sem nome, telefone ou perfil. Se houve troca de canal, abra a ficha anterior.</small>
+      <div role="status" id="duplicado" class="note" hidden></div>
+      <div id="vinculo" hidden>${check('vincular','Conferi em privado que esta conversa pertence ao mesmo atendimento.')}</div>
+      ${duplicado}
+      <details class="aux-ficha"><summary>Dados de entrada e identificação</summary>
+        <div class="grid three block">
+          ${sel('palavra','Palavra de entrada',palavras,o.palavra,'Sem palavra')}
+          ${sel('aplicacao','Aplicação',aplicacoes,o.aplicacao,'A definir')}
+          ${campo('entrada','Data de entrada',o.entrada,'date',origem)}
+          ${campo('ref','Referência de atendimento',o.ref,'text',origem)}
+          ${campo('evento','Identificador do evento',o.evento)}
+          ${sel('origem','Origem',canais,o.origem,'','disabled')}
+        </div>${registro}
+      </details></section>`;
+    const ficha=`<section class="ficha-rapida">
+      <div class="grid three">
+        ${sel('fase','Fase',etapas,o.fase,'')}
+        ${sel('proximo','Próximo passo',passos,o.proximo,'')}
+        ${campo('retorno','Data de retorno',o.retorno,'date')}
+        <div id="perda" ${o.fase===fases[9]?'':'hidden'}>${sel('perda','Motivo de perda',perdas,o.perda)}</div>
+      </div>
+      <div class="rodape-ficha">
+        <div class="equipe">${sel('responsavel','Equipe',equipes,o.responsavel,'')}</div>
+        <div class="actions" aria-label="Agendar retorno">${btn('agendar','Hoje','tiny','0')}${btn('agendar','Amanhã','tiny','1')}${btn('agendar','Em 7 dias','tiny','7')}</div>
+      </div>
+      ${btn('sugerir','Usar sugestão','tiny')}
+      </section>`;
+    const cotacao=`<section class="cotacao-rapida"><div class="title"><h3>Cotação · v${o.versao}</h3>${fixo?'':btn('linha','Adicionar item','','','mais')}</div>
+      <small>Acrílico transparente de 3 mm · Preço, frete e prazo sob consulta.</small>
+      ${fixo?'':`<details id="rapido"><summary>Inserir por código</summary>
+        <div class="inline block">${campo('atalhoSku','Itens separados por +','','text','maxlength="1600" placeholder="2x KIT09-40 + PDP12-30"')}${btn('incluirCodigos','Incluir itens')}</div></details>`}
+      <div id="linhas">${o.linhas.map(l=>linha(l,fixo,'',o.segmento)).join('')}${produto?linha({sku:selecionado?.sku},false,selecionado?.codigo||produto,o.segmento):''}</div><div class="block" id="pecas" aria-live="polite"></div>
+      <div id="opcoesCotacao">
+        <div class="rodape-ficha">${check('entrega','Cotação com entrega',o.entrega,fixo)}${btn('resumir','Gerar resumo do Plá','dark','','arquivo')}</div>
+        <div id="entrega" ${o.entrega?'':'hidden'}>${check('cepDisponivel','CEP disponível no canal privado',o.cepDisponivel)}
+        <div class="block">${campo('destino','CEP somente para este resumo privado','','text','inputmode="numeric" maxlength="9" placeholder="00000-000"')}</div></div>
+        <div id="resumo" class="block" hidden><label>Rascunho para revisão privada<textarea id="texto" readonly></textarea></label>${btn('copiar','Copiar rascunho')}</div>
+      </div>
+      ${!fixo&&atual&&(o.linhas.length||o.aceita)?check('revisar','Gerar nova versão por alteração de condições comerciais')+'<small class="block">Mudar itens ou entrega gera nova versão e retira o aceite.</small>':''}</section>`;
+    const pedido=`<details class="box etapa-ficha" id="pedido" ${o.pedido||o.aceita||o.fase===fases[4]?'open':''}><summary>Proposta e pedido</summary><div class="grid block">${campo('pedido','Código interno do pedido',o.pedido,'text',lock)}${sel('fechamento','Canal de fechamento',canais,o.fechamento,'A definir',lock)}</div>
+      <div class="rodape-ficha">${check('aceita','Proposta vigente aceita pelo cliente',o.aceita,!!o.pago)}${fixo?'':btn('mesmoCanal','Usar o canal atual','tiny')}</div></details>`;
+    const operacional=atual?`<details class="box etapa-ficha" id="financeiro" ${o.bloqueio||o.pendentes.length?'open':''}><summary>Pagamento e produção</summary>${controle(o)}</details>`:'';
+    janela(atual?o.ref:'Novo atendimento',(o.bloqueio?' <div class="error notice">'+h(o.bloqueio)+'</div>':'')+canal+cotacao+ficha+pedido+operacional,
       (atual?btn('controle','Pagamento e OS'):'')+btn('salvar','Salvar ficha','primary'),atual?o.fase:'Comercial');
+    sugerirPasso();
     previa();
+    if(!atual)f('referenciaCanal').focus();
   }
   function controle(o){
     const itens=o.pago?estado.itens_por_pedido.filter(i=>i.ref===o.ref):o.pendentes;
-    let fluxo=`<section id="controle"><div class="title"><h3>Pagamento e produção</h3>${badge(o)}</div>
+    let fluxo=`<section id="controle">${badge(o)}
       <p>Salve alterações na ficha antes de confirmar uma etapa. A conferência vale para a versão já salva.</p>`;
     if(itens.length)fluxo+=tabela(['SKU','Unidades','Devolvidas','Receita','Data'],itens.map(i=>[o.pago?btn('item',i.sku,'tiny',i.ref+':'+i.sku):h(i.sku),i.pagas,i.devolvidas,preco(i.receita),data(i.dataPagamento)]));
     if(o.pendentes.length)fluxo+=`<p class="note">Itens em conferência. Ainda não entram nas vendas.</p>${check('retirar','Revisei a divergência e quero retirar os dados importados.')}${btn('descartar','Retirar dados em conferência','tiny')}`;
@@ -265,19 +406,41 @@ export async function montar(elemento,op){
     const k=botao.dataset.key;
     switch(botao.dataset.cmd){
       case 'atualizar':return ler();
-      case 'visao':visao=k;render();break;
-      case 'limpar':filtro={};render();break;
+      case 'visao':visao=k;if(k==='Itens pagos'&&indicador!=='validar')indicador='';render();break;
+      case 'filtros':mostrarFiltros=!mostrarFiltros;$('#filtros').hidden=!mostrarFiltros;botao.setAttribute('aria-expanded',String(mostrarFiltros));break;
+      case 'indicador':
+        indicador=indicador===k?'':k;
+        if(indicador&&visao==='Itens pagos'&&indicador!=='validar')visao='Funil';
+        render();
+        $('[data-cmd="indicador"][data-key="'+k+'"]').focus({preventScroll:true});
+        break;
+      case 'limpar':filtro={};indicador='';render();break;
       case 'anterior':case 'seguinte':$('.board').scrollBy({left:($('.lane').offsetWidth+12)*(botao.dataset.cmd==='anterior'?-1:1),behavior:'smooth'});break;
       case 'novo':return editar();
+      case 'aproveitar':return aproveitarItens(k||valor('continuar'));
+      case 'incluirCodigos':return incluirCodigos();
       case 'abrir':return editar(k);
       case 'fechar':return fechar();
       case 'continuar':if(!valor('continuar'))throw new Error('Escolha o atendimento anterior.');editar(valor('continuar'));break;
-      case 'evento':f('evento').value=codigo('EV');f('canal').focus();aviso('Novo evento preparado. Se mudou de canal, informe também a nova referência e confirme o vínculo.');break;
-      case 'controle':$('#controle').scrollIntoView({block:'start'});break;
-      case 'linha':$('#linhas').insertAdjacentHTML('beforeend',linha());previa();todos('.sku').at(-1).focus();break;
+      case 'evento':f('evento').value=codigo('EV');f('canal').focus();procurarConversa();aviso('Novo evento preparado. Se mudou de canal, informe também a nova referência e confirme o vínculo.');break;
+      case 'controle':$('#financeiro').open=true;$('#controle').scrollIntoView({block:'start'});break;
+      case 'sugerir':sugerirPasso(true);break;
+      case 'mesmoCanal':selecionar(f('fechamento'),valor('canal'));previa();break;
+      case 'agendar':agendar(Number(k));break;
+      case 'linha':$('#linhas').insertAdjacentHTML('beforeend',linha({},false,'',valor('segmento')));previa();todos('.modelo').at(-1).focus();break;
+      case 'medida':atualizarLinha(botao.closest('.item'),k);break;
+      case 'menos':case 'mais':{
+        const qtd=botao.closest('.item').querySelector('.qtd');
+        const n=Number(qtd.value);
+        if(!Number.isInteger(n)||n<1)throw new Error('Informe uma quantidade inteira e positiva.');
+        qtd.value=String(Math.max(1,n+(botao.dataset.cmd==='menos'?-1:1)));
+        previa();break;
+      }
       case 'remover':botao.closest('.item').remove();previa();break;
       case 'resumir':{
+        if(f('atalhoSku')&&valor('atalhoSku'))throw Error('Clique em Incluir itens ou limpe o campo de códigos antes de gerar o resumo.');
         const linhas=pegarLinhas();
+        if(linhas.some(l=>!l.sku))throw new Error('Escolha o modelo e a medida de cada item.');
         const mudou=mudaVersao(atual,linhas,sim('entrega'),f('revisar')?.checked,valor('pedido').toUpperCase(),valor('fechamento'));
         const versao=(atual?.versao||1)+(mudou?1:0);
         $('#texto').value=resumoPla(linhas,{versao,entrega:sim('entrega'),cep:valor('destino')});
@@ -289,8 +452,14 @@ export async function montar(elemento,op){
         break;
       }
       case 'salvar':{
+        if(f('atalhoSku')&&valor('atalhoSku'))throw Error('Clique em Incluir itens ou limpe o campo de códigos antes de salvar.');
         if(f('espessura')?.value&&Number(valor('espessura'))!==3)
           throw new Error('Espessura divergente. Use a conferência de produção para registrar o bloqueio.');
+        if(!atual&&!valor('referenciaCanal')){
+          f('referenciaCanal').focus();
+          throw new Error('Informe o código interno da conversa para localizar este atendimento depois.');
+        }
+        if(pegarLinhas().some(l=>!l.sku))throw new Error('Escolha o modelo e a medida de cada item ou retire a linha.');
         const c=dados();
         const ref=c.dados.ref.toUpperCase();
         const v=aplicar(estado,c).crm_oportunidades.find(o=>o.ref===ref).versao;
@@ -349,9 +518,21 @@ export async function montar(elemento,op){
       }catch{$('#contrib').textContent='Contribuição · Confira os campos'}
       return;
     }
-    if(alvo.name==='origem'&&!atual)f('canal').value=alvo.value;
-    if(alvo.name==='palavra'&&!valor('segmento'))f('segmento').value=segmentos[palavras.indexOf(alvo.value)]||'';
-    if(alvo.name==='fase')$('#perda').hidden=valor('fase')!==fases[9];
+    if(alvo.name==='atalhoSku'){$('#resumo').hidden=true;$('#texto').value=''}
+    if(alvo.name==='canal'&&!atual)selecionar(f('origem'),alvo.value);
+    if(['canal','evento','referenciaCanal'].includes(alvo.name))procurarConversa();
+    if(alvo.name==='segmento')alvo.dataset.manual='1';
+    if(alvo.name==='palavra'&&!valor('segmento'))selecionar(f('segmento'),segmentos[palavras.indexOf(alvo.value)]||'');
+    if(alvo.name==='palavra'||alvo.name==='segmento'){
+      for(const modelo of todos('.modelo'))modelo.innerHTML=opcoesModelo(modelo.value,valor('segmento'));
+    }
+    if(alvo.name==='fase'){
+      $('#perda').hidden=valor('fase')!==fases[9];
+      if(valor('fase')===fases[4])$('#pedido').open=true;
+      sugerirPasso();
+    }
+    if(alvo.name==='proximo'){alvo.dataset.manual='1';sugerirPasso()}
+    if(alvo.matches('.modelo'))atualizarLinha(alvo.closest('.item'));
     if(alvo.name==='entrega')$('#entrega').hidden=!sim('entrega');
     if(atual&&['canal','referenciaCanal'].includes(alvo.name)){
       $('#vinculo').hidden=valor('canal')===atual.canal&&valor('referenciaCanal')===atual.referenciaCanal;
@@ -369,5 +550,4 @@ export async function montar(elemento,op){
   });
   d.addEventListener('cancel',e=>{e.preventDefault();if(!ocupado)fechar()});
   await ler();
-  if(ativo()&&estado&&op.codigo!==undefined)editar('',op.codigo);
 }

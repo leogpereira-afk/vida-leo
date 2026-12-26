@@ -23,7 +23,7 @@ function app({sessao=true, painelReal=false}={}) {
     const fonte=readFileSync(new URL('../publico/'+nome,import.meta.url),'utf8');
     assert.equal(new URL(tag.src,'https://central.test').searchParams.get('v'),createHash('sha256').update(fonte).digest('hex').slice(0,12));
     // O contexto vm não possui carregador ES. Substituir apenas a fronteira de importação da interface.
-    a.run(fonte.replace("import('./crm-ui.mjs')","carregarInterfaceCRM()").replace("import('./crm-comercial.mjs')","carregarComercialCRM()"));
+    a.run(fonte.replace(/import\('\.\/crm-ui\.mjs(?:\?v=[a-f0-9]{12})?'\)/,"carregarInterfaceCRM()").replace("import('./crm-comercial.mjs')","carregarComercialCRM()"));
   }
   assert.equal(typeof a.ctx.PDApp?.abrir,'function');
   assert.equal(a.ctx.PDConteudo,undefined);
@@ -847,4 +847,47 @@ test('Projeto especial inclui Placas entre Universe Imports e Portal dos Bosques
   assert.equal(a.operacao().abrirCRM,false);
   assert.equal(a.operacao().abrirComercial,false);
   assert.equal(a.run('emp.placasDemonstrativas'),undefined);
+});
+
+test('Fila por prioridade, canal rápido e busca global abrem o destino certo sem gravar',async t=>{
+  const ui=await import('../publico/placas/crm-ui.mjs');
+  let estado=inicial(),gravacoes=0;
+  for(const [ref,fase,retorno] of [['AT-25','Em definição','2025-01-07'],['AT-32','Consulta recebida',''],['AT-27','Atendimento humano','']]){
+    estado=aplicar(estado,{tipo:'salvar',dados:{ref,entrada:'2025-01-01',origem:'WhatsApp',canal:'WhatsApp',
+      referenciaCanal:'WA-'+ref,evento:'EV-'+ref,fase,responsavel:'Comercial',proximo:'Responder à consulta',retorno}});
+  }
+  const a=abrirPainel(t,ctx=>{
+    ctx.ctx.carregarInterfaceCRM=async()=>ui;
+    const abrir=ctx.ctx.PDApp.abrir;
+    ctx.ctx.PDApp.abrir=op=>abrir({...op,transacao:async c=>{if(c)gravacoes++;return structuredClone(estado)}});
+  });
+  const q=s=>a.painel.querySelector(s),esperar=()=>new Promise(r=>setImmediate(r));
+  const ficha=()=>q('[data-pd-crm]').shadowRoot.querySelector('dialog');
+  const campo=nome=>ficha().querySelector('[name="'+nome+'"]');
+  await esperar();
+  assert.equal(q('.pd-reg').dataset.valor,'AT-27');
+  q('[data-acao="fila"][data-valor="retornos"]').click();
+  assert.equal(q('.pd-reg').dataset.valor,'AT-25');
+  assert.equal(a.painel.querySelectorAll('.pd-reg').length,1);
+  q('.pd-reg').click();
+  await esperar();
+  assert.equal(campo('ref').value,'AT-25');
+  q('nav [data-valor="0"]').click();
+  await esperar();
+  q('[data-acao=entrada][data-valor=WhatsApp]').click();
+  await esperar();
+  assert.equal(campo('canal').value,'WhatsApp');
+  assert.equal(campo('origem').value,'WhatsApp');
+  const busca=q('[name=atalhoBusca]');
+  busca.value='WA-AT-27';busca.oninput();
+  q('#pd-encontrados [data-acao=retomar]').click();
+  await esperar();
+  assert.equal(campo('ref').value,'AT-27');
+  busca.value='kit09-40';busca.oninput();
+  q('#pd-encontrados [data-acao=novo]').click();
+  await esperar();
+  assert.equal(ficha().querySelector('.sku').value,'KIT09-40');
+  assert.match(ficha().querySelector('#pecas').textContent,/2 placas/);
+  assert.equal(gravacoes,0);
+  a.sair();
 });
