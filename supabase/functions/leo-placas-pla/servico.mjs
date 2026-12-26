@@ -32,13 +32,14 @@ function simular(canal,exemplo,dia){
 }
 async function conferir(cfg){
   const wa=cfg.id==='wa';
-  const url=wa?'https://graph.facebook.com/v27.0/'+cfg.conta+'?fields=id,display_phone_number':
+  const url=wa?'https://graph.facebook.com/v27.0/'+cfg.conta+'?fields=id,display_phone_number,is_on_biz_app,platform_type':
     'https://graph.instagram.com/v27.0/me?fields=user_id,username';
   const r=await fetch(url,{headers:{Authorization:'Bearer '+cfg.token},redirect:'error',
     credentials:'omit',signal:AbortSignal.timeout(5000)});
   if(!r.ok)return false;
   const v=await r.json();
-  return wa?v.id===cfg.conta&&String(v.display_phone_number).replace(/\D/g,'')==='5538998647971':
+  return wa?v.id===cfg.conta&&v.is_on_biz_app===true&&v.platform_type==='CLOUD_API'&&
+    String(v.display_phone_number).replace(/\D/g,'')==='5538998647971':
     String(v.user_id)===cfg.conta&&v.username==='placasdemonstrativas.shop';
 }
 async function administrar(req,env,rpc,agora){
@@ -63,7 +64,11 @@ async function administrar(req,env,rpc,agora){
     const {habilitado,pendencias}=config(env,c.id);
     return {...c,habilitado,pendencias};
   });
-  return json({motor:'IA local para reconhecer a intenção e respostas guiadas pelo catálogo',canais});
+  const wa=canais.find(c=>c.id==='wa');
+  const limite=Number.isInteger(wa?.limite)&&Number.isInteger(wa.reservadas)
+    ?' · WhatsApp · '+wa.reservadas.toLocaleString('pt-BR')+' de '+wa.limite.toLocaleString('pt-BR')+
+      ' tentativas do Plá nos últimos 32 dias'+(wa.reservadas>=wa.limite?' · Limite atingido. Mantenha o atendimento no celular.':''):'';
+  return json({motor:'IA local para reconhecer a intenção e respostas guiadas pelo catálogo'+limite,canais});
 }
 
 // O código de passagem entre os perfis é um segredo de uso único. O banco

@@ -219,3 +219,73 @@ test('Preço ou sugestão não removem travas nem associam medida a outro modelo
   assert.equal(outro.pendencia.lado,0);
   assert.equal(outro.o.linhas.length,0);
 });
+
+test('Espessura só aceita 3 mm, inclusive por extenso, e encaminha todas as divergências',()=>{
+  for(const espessura of ['um milímetro','sete milímetros','oito mm','meio milímetro','três e meio milímetros',
+    '2,3 mm','3.5mm','0,3mm','3,0 mm','03mm','2 mm ou 3 mm','dois ou três milímetros','vinte e três milímetros','setemm']){
+    const r=conversa()('Quero 2 KIT09-40 em acrílico de '+espessura);
+    assert.ok(r.humano&&r.o.fase===fases[8]&&!r.o.linhas.length,espessura);
+    assert.ok(!r.o.aceita&&!r.o.pago&&!r.o.os,espessura);
+  }
+  for(const espessura of ['3mm','3 mm','três milímetros','três mm','3 milímetros']){
+    const r=conversa()('Quero 2 KIT09-40 em acrílico de '+espessura);
+    assert.deepEqual(r.o.linhas,[{sku:'KIT09-40',qtd:2}],espessura);
+  }
+});
+
+test('Profissões e sinônimos reconhecidos sem transformar a sugestão em item',()=>{
+  for(const [pessoa,palavra] of [['marceneiro','MDF'],['marceneira','MDF'],['lojista de móveis planejados','MDF'],
+    ['marmorista','PEDRA'],['marmoreira','PEDRA'],['vendedor de granitos','PEDRA']]){
+    const cliente=conversa();
+    const r=cliente('Olá, sou '+pessoa+'. Qual placa indica?',{intencao:{tipo:'outro'}});
+    assert.equal(r.o.palavra,palavra,pessoa);
+    assert.ok(r.o.segmento&&!r.humano,pessoa);
+    assert.equal(r.pendencia.espera,'sugestao');
+    assert.deepEqual(r.o.linhas,[]);
+    assert.equal(cliente('Sim').pendencia.espera,'lado');
+  }
+});
+
+test('Plá mantém só quantidade e lado explícitos ao confirmar o modelo sugerido',()=>{
+  for(const canal of ['WhatsApp','Instagram Direct']){
+    for(const [texto,codigo,lado,quantidade] of [
+      ['Quero 2 kits de piso 40x40 cm','KIT09',40,2],
+      ['Quero 2 kits de piso 40x40 cm e 3mm','KIT09',40,2],
+      ['Quero dois conjuntos de piso de 30 × 30 cm','KIT09',30,2],
+      ['Quero cinco kits de piso de 30 cm','KIT09',30,5],
+      ['Quero duas placas para marmoraria em 40 cm','PDM02',40,2]
+    ]){
+      const cliente=conversa();
+      const r=cliente(texto,{canal,intencao:{tipo:'cotacao',quantidade:20,lado:35}});
+      assert.deepEqual(r.o.linhas,[],texto);
+      assert.deepEqual(r.pendencia,{codigo,lado,quantidade,espera:'sugestao'},texto);
+      assert.ok(r.resposta.includes(codigo)&&r.resposta.includes(lado+' × '+lado+' cm')&&r.resposta.includes(quantidade+' '),texto);
+      const conferir=cliente('Sim',{canal});
+      assert.deepEqual(conferir.o.linhas,[{sku:codigo+'-'+lado,qtd:quantidade}],texto);
+      assert.equal(conferir.pendencia.espera,'confirmacao');
+      const cotar=cliente('Isso',{canal});
+      assert.equal(cotar.o.fase,fases[2]);
+      assert.ok(!cotar.o.aceita&&!cotar.o.pago&&!cotar.o.os&&!cotar.o.pedido);
+    }
+  }
+});
+
+test('Sugestão não troca peças por kits, não reaproveita dados em outro modelo e retém campos parciais',()=>{
+  for(const texto of ['Kit de piso com duas placas em 40 cm','Quero dois ou três kits de piso em 30 cm',
+    'Quero 2 kits de piso 30 × 40 cm','Quero dois kits de piso 40 cm em sete milímetros']){
+    const r=conversa()(texto);
+    assert.ok(r.humano&&!r.o.linhas.length&&!r.pendencia.quantidade,texto);
+  }
+  const a=conversa();
+  a('Quero 2 kits de piso 40x40 cm');
+  const outro=a('KIT10');
+  assert.deepEqual(outro.pendencia,{codigo:'KIT10',lado:0,quantidade:0,espera:'lado'});
+  const b=conversa();
+  b('Quero dois kits de piso');
+  const primeira=b('40 cm');
+  assert.deepEqual(primeira.pendencia,{codigo:'KIT09',lado:40,quantidade:2,espera:'sugestao'});
+  assert.deepEqual(b('sim').o.linhas,[{sku:'KIT09-40',qtd:2}]);
+  const c=conversa();
+  c('Quero kit de piso 40x40 cm');
+  assert.equal(c('sim').pendencia.espera,'quantidade');
+});

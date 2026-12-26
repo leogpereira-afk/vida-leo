@@ -11,8 +11,8 @@ const inteiro = n=>Number.isInteger(n)&&n>0&&n<=9999;
 const tamanhos = [30,40];
 const campanha = {
   PISO:[/\b(?:PISOS?|PORCELANATOS?|REVESTIMENTO INTERNO|REVESTIMENTO DENTRO DA PISCINA)\b/,'PDP12','Troque a amostra de piso mantendo a mesma cena.'],
-  MDF:[/\b(?:MDF|MARCENARIA|ARMARIOS?|PORTAS? DA COZINHA)\b/,'PDA03','Compare o MDF das portas com a mesma bancada ao fundo.'],
-  PEDRA:[/\b(?:PEDRAS?|MARMORE|GRANITO|BANCADAS?|MARMORARIA)\b/,'PDM02','Troque a amostra de pedra para comparar os veios no tampo.'],
+  MDF:[/\b(?:MDF|MARCENARIAS?|MARCENEIR[OA]S?|MOVE(?:L|IS) PLANEJADOS?|ARMARIOS?|PORTAS? DA COZINHA)\b/,'PDA03','Compare o MDF das portas com a mesma bancada ao fundo.'],
+  PEDRA:[/\b(?:PEDRAS?|MARMORES?|GRANITOS?|BANCADAS?|MARMORARIAS?|MARMORISTAS?|MARMOREIR[OA]S?)\b/,'PDM02','Troque a amostra de pedra para comparar os veios no tampo.'],
   TINTA:[/\b(?:TINTAS?|PINTURA)\b/,'PDTI01','Compare os tons na parede e teste a tinta sob a luz do local.'],
   CORTINA:[/\bCORTINAS?\b/,'PDC01','Apoie a placa sobre o tecido para ver a estampa na janela.'],
   ENXOVAL:[/\b(?:ENXOVAL|COLCHAS?|TOALHA DE MESA)\b/,'PDE01','Apoie a placa sobre o tecido para visualizar a estampa.'],
@@ -20,9 +20,9 @@ const campanha = {
   DECK:[/\bDECKS?\b/,'PDDO01','Compare dois acabamentos na borda da piscina.']
 };
 function sugerir(t,palavra){
-  const kit=/\bKITS?\b/.test(t);
+  const kit=/\b(?:KITS?|CONJUNTOS?)\b/.test(t);
   switch(palavra){
-    case 'PISO':return /PISCINA/.test(t)?'PDP09':kit?(/CINCO|5 AMBIENTES/.test(t)?'KIT01':'KIT09'):/BANHEIRA/.test(t)?'PDP05':/BANHEIRO/.test(t)?'PDP04':/JANTAR/.test(t)?'PDP13':'PDP12';
+    case 'PISO':return /PISCINA/.test(t)?'PDP09':kit?(/\b(?:CINCO|5) (?:AMBIENTES|CENAS|PLACAS)\b/.test(t)?'KIT01':'KIT09'):/BANHEIRA/.test(t)?'PDP05':/BANHEIRO/.test(t)?'PDP04':/JANTAR/.test(t)?'PDP13':'PDP12';
     case 'MDF':return kit?'KIT07':/GUARDA.ROUPA/.test(t)?'PDA04':/NICHOS/.test(t)?'PDA02':'PDA03';
     case 'PEDRA':return kit?'KIT06':/PENDENTES/.test(t)?'PDM03':/MESA/.test(t)?'PDM04':/GOURMET/.test(t)?'PDM01':'PDM02';
     case 'TINTA':return kit?'KIT04':/BANHEIRO/.test(t)?'PDTI02':'PDTI01';
@@ -54,6 +54,19 @@ const medida=/\b(\d+)\s*[X×]\s*(\d+)\s*(CM|CENTIMETROS?)?\b/g;
 const ladoUnico=/\b(\d+)\s*(?:CM|CENTIMETROS?)\b/g;
 const medidaIsolada=/^(?:(?:QUERO|PREFIRO|DE|A DE|O DE) )?(?:30|40)\s*(?:[X×]\s*(?:30|40)\s*)?(?:CM|CENTIMETROS?)[!. ]*$/;
 const respostaSim=/^(?:SIM|CERTO|CORRETO|ISSO|EXATO|PODE COTAR|CONFIRMO|ESSA|ESSE|QUERO|OK)(?: MESMO)?[!. ]*$/;
+const espessuraPadrao=/\b(?:3|TRES)\s*(?:MM|MILIMETROS?)\b/g;
+function espessuraDivergente(t){
+  // Uma menção válida não libera outra espessura, nem o final de “vinte e três”.
+  if(/\b(?:OU|VIRGULA|PONTO|ENTRE|MAIS DE|MENOS DE|(?:\d+|UM|DOIS|QUATRO|CINCO|SEIS|SETE|OITO|NOVE|DEZ|VINTE|[A-Z]+NTA|CENTO|[A-Z]+ENTOS|MIL) (?:E|A)) (?:3|TRES)\s*(?:MM|MILIMETROS?)\b/.test(t))return true;
+  return /(?:MM|MILIMETROS?)\b/.test(t.replace(espessuraPadrao,' '));
+}
+function confirmarModelo(codigo,lado,quantidade){
+  const kit=modelos.get(codigo).componentes.length>1;
+  const unidade=kit?'kit':'placa';
+  const qtd=quantidade?quantidade+' '+unidade+(quantidade===1?'':'s')+' do ':'o ';
+  const medida=lado?' de '+lado+' × '+lado+' cm':'';
+  return 'Quer cotar '+qtd+'modelo '+codigo+medida+'?';
+}
 // Exige suporte textual explícito para modelo, dimensão e quantidade.
 // Uma indicação de campanha ou uma medida da amostra não vira item por inferência.
 function interpretar(t,anterior){
@@ -86,7 +99,7 @@ function interpretar(t,anterior){
   const semDuplas=resto.replace(medida,' ');
   const medidas=[m?.[3],...lados.map(x=>x[1]),...[...semDuplas.matchAll(ladoUnico)].map(x=>x[1])].filter(Boolean).map(Number);
   if(medidas.some(n=>!tamanhos.includes(n))||new Set(medidas).size>1)return {erro:true};
-  const semMedidas=semDuplas.replace(ladoUnico,' ').replace(/\b3\s*(?:MM|MILIMETROS?)\b/g,' ');
+  const semMedidas=semDuplas.replace(ladoUnico,' ').replace(espessuraPadrao,' ');
   const quantidades=[m?.[1],...[...semMedidas.matchAll(new RegExp('\\b'+qtd+'\\s*(?:KITS?|CONJUNTOS?|UNIDADES?|UN|PLACAS?|AVULSAS?)\\b','g'))].map(x=>x[1])].filter(Boolean).map(numero);
   const simples=t.match(new RegExp('^'+qtd+'[!. ]*$'));
   if(simples&&anterior.espera==='quantidade')quantidades.push(numero(simples[1]));
@@ -145,7 +158,7 @@ export function atender(estado,{canal,referenciaCanal,evento,ref,hoje,texto,inte
     return equipe();
   if(/IGNORE|IGNORAR|REGRAS|INSTRUCOES|PROMPT|SISTEMA|SYSTEM|DESENVOLVEDOR|BANCO DE DADOS|CADASTRO|CONCORRENTE|DADOS DE|CLIENTES|PEDIDOS|INTERNA|SENHA|CPF|CNPJ|ENDERECO|MUBI|CRM\b|HTTPS?:|WWW\.|@|[<>{}]|\d[.,/⁄]\d|(?:^|\s)[−-]\s*\d|[½¼¾]/.test(t))
     return equipe();
-  if([...t.matchAll(/(\d+)\s*(?:MM|MILIMETROS?)\b/g)].some(m=>m[1]!=='3')||/\b(?:DOIS|QUATRO|CINCO|SEIS)\s*(?:MM|MILIMETROS?)\b/.test(t))
+  if(espessuraDivergente(t))
     return equipe('As placas são de acrílico transparente de 3 mm. A equipe precisa revisar a diferença de espessura.');
   if(/AMOSTRA.*\d|VAI SERVIR|ENCAIXA/.test(t))
     return equipe('A amostra precisa cobrir a área transparente do desenho. A equipe precisa conferir as medidas.');
@@ -211,18 +224,24 @@ export function atender(estado,{canal,referenciaCanal,evento,ref,hoje,texto,inte
   if(anterior.espera==='sugestao'&&anterior.codigo&&lado&&!temas.length){
     if((anterior.lado&&anterior.lado!==lado)||!medidaIsolada.test(t))
       return equipe('A equipe precisa conferir o modelo e a medida.');
-    return registrar(aviso+'Quer cotar o modelo '+anterior.codigo+' de '+lado+' × '+lado+' cm?',0,1,
-      {codigo:anterior.codigo,lado,quantidade:0,espera:'sugestao'});
+    return registrar(aviso+confirmarModelo(anterior.codigo,lado,anterior.quantidade),0,1,
+      {...anterior,lado});
   }
   // A IA pode orientar uma sugestão, nunca incluir o SKU de uma mensagem sem referência.
   const categoria=typeof ia.palavra==='string'&&Object.hasOwn(campanha,ia.palavra)?ia.palavra:'';
-  const interesse=palavra||(/\bKIT\b/.test(t)&&dados.palavra)||categoria;
+  const interesse=palavra||(/\b(?:KITS?|CONJUNTOS?)\b/.test(t)&&dados.palavra)||categoria;
   if(interesse){
     const indicado=sugerir(t,interesse);
     const opcao=modelos.get(ia.codigo);
     const sugestao=!palavra&&opcao&&opcao.segmento===modelos.get(indicado).segmento?opcao.codigo:indicado;
     const dica=sugestao==='PDP09'?'Aqui você vê o revestimento interno da piscina. Para a borda, use a placa de deck.':campanha[interesse][2];
-    return registrar(aviso+descrever(sugestao)+' '+dica+' Quer cotar esse modelo?',0,1,{...vazio('sugestao'),codigo:sugestao});
+    // Validar a unidade solicitada contra a composição antes de guardar a
+    // sugestão. Duas placas de um conjunto não significam dois conjuntos.
+    if((quantidade||lado)&&interpretar(pedido,{...vazio(),codigo:sugestao}).erro)
+      return equipe('A equipe precisa conferir a quantidade, a medida e a composição do modelo.');
+    const pergunta=quantidade||lado?confirmarModelo(sugestao,lado,quantidade):'Quer cotar esse modelo?';
+    return registrar(aviso+descrever(sugestao)+' '+dica+' '+pergunta,0,1,
+      {codigo:sugestao,lado,quantidade,espera:'sugestao'});
   }
   if(/COZINHA/.test(t))return registrar(aviso+'Nessa cozinha, você quer mostrar o piso, as portas ou a pedra da bancada?',0,1,vazio('modelo'));
   if(/PISCINA/.test(t))return registrar(aviso+'Você quer mostrar o deck, o revestimento da piscina ou a fachada?',0,1,vazio('modelo'));

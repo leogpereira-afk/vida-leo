@@ -10,8 +10,8 @@ function credencial(extra={}){
   const dados=b64({alg:'HS256'})+'.'+b64({papel:'dono',sis:'central',sub:'dono-teste',exp:Math.floor(Date.now()/1000)+300,...extra});
   return 'Bearer '+dados+'.'+createHmac('sha256',segredo).update(dados).digest('base64url');
 }
-function montar(){
-  const chamadas=[],config={EQUIPE_JWT_SECRET:segredo,LEO_USUARIO:'dono-teste'};
+function montar(opcoes={}){
+  const chamadas=[],config={EQUIPE_JWT_SECRET:segredo,LEO_USUARIO:'dono-teste',...opcoes};
   const atender=criar({env:k=>config[k]||'',rpc:async(acao,dados)=>{
     chamadas.push({acao,dados});
     return {canais:['wa','ig'].map(id=>({id,pausado:true,recebidas:0,enviadas:0,pendentes:0,ultima:null}))};
@@ -74,4 +74,54 @@ test('Saída privada só de texto, sem campanha e sem credenciais na URL',async(
     });
     assert.equal(ok,true);
   }
+});
+
+test('O WhatsApp só pode retomar com a mesma linha, app ativo no celular e Cloud API',async t=>{
+  const cfg={PLA_WA_COEXISTENCIA:'sim',PLA_WA_SEM_CUSTO:'sim',PLA_WA_ID:'100010001000100',PLA_WA_WABA:'200020002000200'};
+  for(const campo of ['IDENTIDADE','WA_SECRET','WA_TOKEN','WA_VERIFY'])cfg['PLA_'+campo]=crypto.randomUUID();
+  const {chamadas,post}=montar(cfg);
+  const conta={id:cfg.PLA_WA_ID,display_phone_number:'+55 (38) 99864-7971',is_on_biz_app:true,platform_type:'CLOUD_API'};
+  let retorno;
+  const urls=[];
+  t.mock.method(globalThis,'fetch',async(url,op)=>{
+    urls.push(new URL(url));
+    assert.equal(op.headers.Authorization,'Bearer '+cfg.PLA_WA_TOKEN);
+    assert.equal(op.redirect,'error');
+    return Response.json(retorno);
+  });
+  const retomar=()=>post({acao:'retomar',canal:'wa'});
+  for(const alteracao of [{id:'900001'},{display_phone_number:'5500000000000'},
+    {is_on_biz_app:undefined},{is_on_biz_app:false},{is_on_biz_app:'true'},{platform_type:'ON_PREMISE'},{platform_type:null}]){
+    retorno={...conta,...alteracao};
+    assert.equal((await retomar()).status,409,JSON.stringify(alteracao));
+  }
+  assert.deepEqual(chamadas,[]);
+  retorno=conta;
+  assert.equal((await retomar()).status,200);
+  assert.deepEqual(chamadas,[{acao:'retomar',dados:{canal:'wa'}}]);
+  for(const url of urls){
+    assert.equal(url.hostname,'graph.facebook.com');
+    assert.ok(url.searchParams.get('fields').includes('is_on_biz_app,platform_type'));
+    assert.ok(!url.href.includes(cfg.PLA_WA_TOKEN));
+  }
+});
+
+test('O Direct só pode retomar com o perfil da marca e o ID correspondente',async t=>{
+  const cfg={PLA_IG_SEM_CUSTO:'sim',PLA_IG_ID:'17841000001000100'};
+  for(const campo of ['IDENTIDADE','IG_TOKEN','IG_VERIFY','IG_SECRET'])cfg['PLA_'+campo]=crypto.randomUUID();
+  const {chamadas,post}=montar(cfg);
+  let conta={user_id:cfg.PLA_IG_ID,username:'outro.perfil'};
+  t.mock.method(globalThis,'fetch',async(url,op)=>{
+    assert.equal(new URL(url).hostname,'graph.instagram.com');
+    assert.equal(op.headers.Authorization,'Bearer '+cfg.PLA_IG_TOKEN);
+    return Response.json(conta);
+  });
+  const retomar=()=>post({acao:'retomar',canal:'ig'});
+  assert.equal((await retomar()).status,409);
+  conta={user_id:'17841000001000109',username:'placasdemonstrativas.shop'};
+  assert.equal((await retomar()).status,409);
+  assert.deepEqual(chamadas,[]);
+  conta.user_id=cfg.PLA_IG_ID;
+  assert.equal((await retomar()).status,200);
+  assert.deepEqual(chamadas,[{acao:'retomar',dados:{canal:'ig'}}]);
 });

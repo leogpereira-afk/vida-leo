@@ -12,7 +12,9 @@ export function config(env,id){
   if(!longo(segredo)||!longo(verificacao)||!longo(identidade)||new Set([segredo,verificacao,identidade]).size<3)
     pendencias.push('Concluir a validação das notificações no servidor.');
   if(!longo(token)||[segredo,verificacao,identidade].includes(token))pendencias.push('Conceder acesso às mensagens da marca.');
-  if(ler('SEM_CUSTO')!=='sim')pendencias.push('Conferir se o atendimento pode operar sem cobranças adicionais.');
+  // No WhatsApp só sinalizar após verificar a conta da linha e as condições do provedor.
+  if(ler('SEM_CUSTO')!=='sim')pendencias.push(wa?'Confirmar operação sem cobrança, sem forma de pagamento nem crédito na conta de mensagens.':
+    'Conferir se o atendimento pode operar sem cobranças adicionais.');
   return {id,conta,negocio,segredo,verificacao,token,identidade,pendencias,habilitado:!pendencias.length};
 }
 const chave=(s,usos)=>crypto.subtle.importKey('raw',enc.encode(s),{name:'HMAC',hash:'SHA-256'},false,usos);
