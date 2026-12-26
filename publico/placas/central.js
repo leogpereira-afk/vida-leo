@@ -12,32 +12,67 @@
   function abrir(emp) {
     const sessao=pegaToken(), base=E;
     let anterior=emp.placasDemonstrativas;
-    const autorizado=()=>temSessao() && pegaToken()===sessao && base===E && alvo(emp)
+    const autorizado=()=>!!sessao && temSessao() && pegaToken()===sessao && base===E && alvo(emp)
       && empresaPorId(emp.id)===emp && filtro.empresaId===emp.id && anterior===emp.placasDemonstrativas;
     if(!autorizado())throw Error('Entre na Central e selecione a ficha atual da Impresilk.');
-    if(!globalThis.PDApp || !globalThis.PDModelo || !globalThis.PDArquivos || !globalThis.PDDesempenho)throw Error('O módulo não carregou. Atualize a página e tente de novo.');
+    if(!globalThis.PDApp || !globalThis.PDModelo || !globalThis.PDArquivos || !globalThis.PDDesempenho || !globalThis.PDOperacao)throw Error('O módulo não carregou. Atualize a página e tente de novo.');
+    const historia=d=>JSON.stringify([d.pedidos,d.itens]);
+    const original=historia(anterior??PDModelo.inicial());
+    async function transacao(comando,revisao){
+      const conferirSessao=()=>{
+        if(!autorizado())throw Error('A sessão ou a ficha mudou. Reabra Placas Demonstrativas.');
+      };
+      conferirSessao();
+      const leitura=comando===undefined;
+      if(!leitura && (!comando||typeof comando!=='object'||Array.isArray(comando)||!Number.isSafeInteger(revisao)||revisao<0))
+        throw Error('Informe um comando com a revisão atual do CRM.');
+      let resposta,dados;
+      try{
+        resposta=await fetch(API_SYNC,{
+          method:'POST',credentials:'omit',redirect:'error',cache:'no-store',
+          headers:{Authorization:'Bearer '+sessao,'Content-Type':'application/json'},
+          body:JSON.stringify(leitura?{acao:'placasCrm'}:{acao:'placasCrm',comando,revisao}),
+          signal:AbortSignal.timeout(30000)
+        });
+        dados=await resposta.json();
+      }catch{
+        throw Error('Sem confirmação do servidor. Atualize o CRM antes de tentar novamente.');
+      }
+      conferirSessao();
+      if(!resposta.ok){
+        const mensagem=[400,401,409,413,422,503].includes(resposta.status) && typeof dados?.erro==='string' && dados.erro;
+        throw Object.assign(Error(mensagem||'CRM indisponível. Confira a sessão e atualize antes de continuar.'),{status:resposta.status});
+      }
+      if(resposta.status!==200 || !Number.isSafeInteger(dados?.revisao)||dados.revisao<0 ||
+        (!leitura && dados.revisao!==revisao+1)||Object.keys(dados).length!==4||
+        !['crm_oportunidades','itens_por_pedido','eventos'].every(k=>Array.isArray(dados[k])))
+        throw Error('Resposta do CRM inválida. Atualize e confira os dados na origem.');
+      return dados;
+    }
     return PDArquivos.obter(sessao).then(conteudo=>{
       if(!autorizado())throw Error('A sessão ou a ficha mudou. Reabra Placas Demonstrativas.');
       return PDApp.abrir({
-        conteudo, inicial:anterior, autorizado,
+        conteudo, inicial:structuredClone(anterior), autorizado, transacao,
         comercial:async()=>{
           if(!autorizado())throw Error('Sessão expirada.');
-          const res=await fetch(new URL('./leo-placas-comercial',API_SYNC),{
+          const res=await fetch(new URL('./leo-placas-plano-3mm',API_SYNC),{
             credentials:'omit',redirect:'error',cache:'no-store',
             headers:{Authorization:'Bearer '+sessao},signal:AbortSignal.timeout(30000)
           });
           if(!res.ok||!autorizado())throw Error('Área comercial indisponível.');
           const bytes=await res.arrayBuffer();
           const soma=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
-          if(soma!=='6b784c53b878ff91d8804f53d8a93037b8cc9d2b4ecf24a8f0c90b0607c4dcd6')throw Error('Atualize a Central para abrir a versão atual.');
+          if(soma!=='13b9d90d31a315cfa00fecad7bf9292316be686a1795a47586b2987f94413f36')throw Error('Atualize a Central para abrir a versão atual.');
           const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-          return new Response(stream).text();
+          return new Response(stream).json();
         },
+        abrirCRM:new URLSearchParams(location.search).get('area')==='crm',
         abrirComercial:new URLSearchParams(location.search).get('area')==='comercial',
         base:'./placas/',
         salvar(dados){
           if(!autorizado())throw Error('A sessão ou a ficha mudou. Reabra Placas Demonstrativas.');
           PDModelo.validar(dados);
+          if(historia(dados)!==original)throw Error('Pedidos e fichas do histórico são somente para consulta. Use CRM e pedidos.');
           const mt=E._mt;
           emp.placasDemonstrativas=structuredClone(dados);
           try { salvar(); }
@@ -52,8 +87,7 @@
       });
     });
   }
-  // O catálogo e a vitrine só saem do servidor com o crachá da Central.
-  // Verificar a versão antes de abrir o HTML da vitrine em nova aba.
+  // O acervo privado tem imagens e registros anteriores à linha de 3 mm.
   async function obter(sessao) {
     if(!sessao)throw Error('Entre novamente na Central para acessar o catálogo.');
     const endpoint=new URL('./leo-placas-conteudo-2?v=2',API_SYNC);
@@ -72,11 +106,8 @@
     const pacote=new Blob([dados]).stream().pipeThrough(new DecompressionStream('gzip'));
     const c=await new Response(pacote).json();
     if([...c.modelos,...c.kits].map(p=>p.codigo).join()!==PDModelo.codigos.join())throw Error('Catálogo incompleto.');
-    c.loja=c.loja.replace(/%%PD-FOTO-([^%]+)%%/g,(_,k)=>{
-      if(!c.imagens[k])throw Error('Foto ausente na vitrine.');
-      return c.imagens[k];
-    });
-    return c;
+    const {catalogo_skus}=await import('./crm-catalogo.mjs');
+    return PDOperacao.catalogo(c,catalogo_skus);
   }
   globalThis.PDArquivos={obter};
   let linkAtendido=false;

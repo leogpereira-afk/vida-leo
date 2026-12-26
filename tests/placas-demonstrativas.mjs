@@ -1,7 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {webcrypto} from 'node:crypto';
+import {webcrypto,createHash} from 'node:crypto';
+import {catalogo_skus} from '../publico/placas/crm-catalogo.mjs';
+import {inicial,aplicar} from '../publico/placas/crm-dominio.mjs';
+import {atenderPlacasCrm} from '../supabase/functions/leo-sync/placas-crm.mjs';
 import {setup} from './helpers/dom.mjs';
 import {placasFixture} from './helpers/placas-fixture.mjs';
 
@@ -17,12 +20,15 @@ function app({sessao=true, painelReal=false}={}) {
   assert.equal(a.document.querySelector('script[src*="placas/conteudo.js"]'),null);
   for (const tag of a.document.querySelectorAll('script[src*="placas/"]')) {
     const nome=tag.getAttribute('src').split('?')[0];
-    a.run(readFileSync(new URL('../publico/'+nome,import.meta.url),'utf8'));
+    const fonte=readFileSync(new URL('../publico/'+nome,import.meta.url),'utf8');
+    assert.equal(new URL(tag.src,'https://central.test').searchParams.get('v'),createHash('sha256').update(fonte).digest('hex').slice(0,12));
+    // O contexto vm não possui carregador ES. Substituir apenas a fronteira de importação da interface.
+    a.run(fonte.replace("import('./crm-ui.mjs')","carregarInterfaceCRM()").replace("import('./crm-comercial.mjs')","carregarComercialCRM()"));
   }
   assert.equal(typeof a.ctx.PDApp?.abrir,'function');
   assert.equal(a.ctx.PDConteudo,undefined);
   // Resolver o catálogo em memória, sem acesso ao serviço nem a imagens reais.
-  a.ctx.PDConteudo=placasFixture(a.ctx.PDModelo);
+  a.ctx.PDConteudo=a.ctx.PDOperacao.catalogo(placasFixture(a.ctx.PDModelo),catalogo_skus);
   a.obterOriginal=a.ctx.PDArquivos.obter;
   a.ctx.PDArquivos.obter=()=>({then:fn=>fn(a.ctx.PDConteudo)});
   if (!painelReal) a.ctx.PDApp.abrir=op=>(a.op=op);
@@ -136,7 +142,7 @@ test('o carregador mantém a sessão fora da URL e recusa respostas sem acesso, 
 
 test('gravações sucessivas persistem na ficha selecionada e mantêm o restante da Central',()=>{
   const a=app(),op=a.abrir(),d=a.M.inicial(),outra=a.run('JSON.stringify(empresaPorId("b"))');
-  d.pedidos.push(structuredClone(pedido));
+  d.tarefas.linha=true;
   op.salvar(d);
   d.tarefas.fiscal=true;
   assert.equal(a.run('emp.placasDemonstrativas.tarefas.fiscal'),undefined);
@@ -223,8 +229,10 @@ test('campos de controle, SKUs e valores inválidos não alteram o estado',()=>{
       .map(erro=>({itens:{'PDP04-15':{...item,...erro}}}))
   ]) assert.throws(()=>op.salvar({...d,...patch}),undefined,JSON.stringify(patch));
   assert.equal(a.run('JSON.stringify(E)'),antes);
-  op.salvar({...d,itens:{'PDP04-15':item}});
-  assert.equal(a.run("emp.placasDemonstrativas.itens['PDP04-15'].preco"),2550);
+  for(const sku of ['PDP04-15','PDP04-30','KIT01-40'])
+    assert.throws(()=>op.salvar({...d,itens:{[sku]:item}}),/histórico/);
+  assert.throws(()=>op.salvar({...d,pedidos:[pedido]}),/histórico/);
+  assert.equal(a.run('JSON.stringify(E)'),antes);
 });
 
 test('canais aceitam celular dedicado, perfil e HTTPS válido sem credenciais nem parâmetros',()=>{
@@ -279,33 +287,40 @@ test('valores em centavos e simulador de IA distinguem ausência, zero, centavos
   assert.throws(()=>M.custos('Plano inválido',0));
 });
 
-test('a Central aceita 22 modelos, 12 kits e 102 SKUs sem imagens ou catálogo públicos',()=>{
+test('a operação só oferece os 68 SKUs oficiais, preservando 102 referências para o histórico',()=>{
   const {ctx,M}=app(),{modelos,kits,imagens}=ctx.PDConteudo;
   assert.equal(modelos.length,22);
   assert.equal(new Set(modelos.map(m=>m.codigo)).size,22);
   assert.equal(new Set(modelos.map(m=>m.categoria)).size,8);
-  assert.equal(new Set(modelos.flatMap(m=>m.variantes.map(v=>v.sku))).size,66);
+  assert.equal(new Set(modelos.flatMap(m=>m.variantes.map(v=>v.sku))).size,44);
   assert.equal(kits.length,12);
   const produtos=[...modelos,...kits],skus=produtos.flatMap(m=>m.variantes.map(v=>v.sku));
   assert.equal(produtos.length,34);
-  assert.equal(new Set(skus).size,102);
+  assert.deepEqual(new Set(skus),new Set(catalogo_skus.map(v=>v.sku)));
+  assert.equal(new Set(ctx.PDConteudo.historico.flatMap(m=>m.variantes.map(v=>v.sku))).size,102);
   for(const codigo of ['KIT09','KIT10','KIT11','KIT12'])assert.ok(skus.includes(codigo+'-40'));
   assert.throws(()=>M.validar({...M.inicial(),itens:{'KIT13-15':item}}));
   for(const m of produtos) {
-    assert.deepEqual(structuredClone(m.variantes),[15,30,40].map(ladoCm=>({sku:m.codigo+'-'+ladoCm,ladoCm})));
+    assert.deepEqual(structuredClone(m.variantes),[30,40].map(ladoCm=>({sku:m.codigo+'-'+ladoCm,ladoCm})));
     assert.ok(imagens[m.imagem]);
   }
   for(const k of kits)for(const codigo of k.codigos)assert.ok(modelos.some(m=>m.codigo===codigo));
   delete ctx.PDConteudo;
   assert.doesNotThrow(()=>M.validar({...M.inicial(),pedidos:[{...pedido,linhas:skus.map(sku=>({sku,qtd:1}))}]}));
-  assert.throws(()=>ctx.gerarCsvNuvemshop([modelos[0],modelos[0]]));
-  assert.throws(()=>ctx.gerarCsvNuvemshop([{...modelos[0],descricao:'=1+1'}]));
+  assert.equal(ctx.gerarCsvNuvemshop,undefined);
 });
 
 test('restaurar a ficha e validar pedidos de kits independe do download do catálogo',()=>{
   const a=app(),d=a.M.inicial();
   d.pedidos.push({...pedido,linhas:[{sku:'KIT07-30',qtd:2}]});
-  a.abrir().salvar(d);
+  a.ctx.legado=d;
+  a.run('emp.placasDemonstrativas=structuredClone(legado)');
+  const op=a.abrir();
+  const alterado=op.inicial;
+  alterado.pedidos.length=0;
+  assert.throws(()=>op.salvar(alterado),/histórico/);
+  assert.equal(a.run('emp.placasDemonstrativas.pedidos.length'),1);
+  op.salvar({...d,tarefas:{fiscal:true}});
   delete a.ctx.PDConteudo;
   a.ctx.PDArquivos.obter=()=>{throw Error('sem conexão')};
   assert.doesNotThrow(()=>a.run('validarBackup(lerEstadoLocal())'));
@@ -344,7 +359,7 @@ test('a marca aprovada prevalece sobre a preferência antiga sem modificar os da
   assert.equal(q('h1').textContent,'Da amostra ao ambiente.');
   assert.equal(q('header img').getAttribute('alt'),'Placas Demonstrativas');
   assert.equal(q('.pd-capa').getAttribute('src'),a.ctx.PDConteudo.capa);
-  assert.match(q('.indicadores').textContent,/34 produtos.*22 avulsas · 12 kits.*0 \/ 102/s);
+  assert.match(q('.indicadores').textContent,/34 produtos.*22 avulsas · 12 kits.*68 SKUs.*sob consulta/s);
   assert.ok(q('[data-tarefa=conta]').hasAttribute('checked'));
   assert.ok(q('[data-tarefa=conta]').hasAttribute('disabled'));
   q('nav [data-valor="5"]').click();
@@ -459,7 +474,9 @@ test('o plano gratuito oferece cadastro manual, imagens individuais e atalhos da
   assert.ok(q('main a[href="https://loja.invalid/"]'));
   q('nav [data-valor="1"]').click();
   q('.produto').click();
-  assert.match(q('.pd-manual').textContent,/Plano Começo.*PDP04-15.*PDP04-30.*PDP04-40/s);
+  assert.match(q('.pd-manual').textContent,/Plano Começo.*PDP04-30.*PDP04-40/s);
+  assert.doesNotMatch(q('.editor').textContent,/PDP04-15|2 mm/);
+  assert.equal(q('.editor input'),null);
   q('.editor [data-acao=foto]').click();
   assert.equal(arquivos.pop().type,'image/svg+xml');
   q('[data-acao=fechar]').click();
@@ -471,27 +488,57 @@ test('o plano gratuito oferece cadastro manual, imagens individuais e atalhos da
   a.sair();
 });
 
-test('um orçamento pode reunir todos os SKUs distintos até o limite do catálogo',t=>{
-  const a=abrirPainel(t,a=>{
-    const linhas=a.M.codigos.flatMap(c=>[15,30,40].map(n=>({sku:c+'-'+n,qtd:1})));
-    a.ctx.dadosTeste={...a.M.inicial(),pedidos:[{...pedido,linhas:linhas.slice(0,-1)}]};
-    a.run('emp.placasDemonstrativas=dadosTeste');
-  });
-  const q=s=>a.painel.querySelector(s);
+test('atalhos da Central montam o CRM em seção vazia com o código escolhido e sem herdar o formulário antigo',async t=>{
+  const a=abrirPainel(t),q=s=>a.painel.querySelector(s),chamadas=[];
+  a.ctx.carregarInterfaceCRM=async()=>({montar(elemento,op){
+    chamadas.push({elemento,op,vazio:!elemento.childNodes.length});
+    elemento.innerHTML='<button data-acao="novo">Evento interno</button>';
+  }});
+  const conferir=async(codigo)=>{
+    await new Promise(r=>setImmediate(r));
+    const {elemento,op,vazio}=chamadas.at(-1);
+    assert.equal(vazio,true);
+    assert.equal(elemento,q('main > section[data-pd-crm]'));
+    assert.equal(op.codigo,codigo);
+    assert.equal(op.autorizado(),true);
+    assert.equal(typeof op.transacao,'function');
+    assert.notEqual(q('.editor').open,true);
+  };
+  q('main [data-acao=novo]').click();
+  await conferir('');
+  q('main button').click();
   q('nav [data-valor="2"]').click();
-  q('.linha').click();
-  const botao=q('[data-acao=somar]');
-  assert.equal(botao.disabled,false);
-  botao.click();
-  const linhas=[...a.painel.querySelectorAll('.item select')];
-  assert.equal(linhas.length,102);
-  assert.equal(linhas.at(-1).value,'');
-  assert.ok(linhas.at(-1).querySelector('option[value="KIT12-40"]'));
-  assert.equal(botao.disabled,true);
+  await conferir(undefined);
+  q('nav [data-valor="1"]').click();
+  q('.produto').click();
+  q('.editor [data-acao=novo]').click();
+  await conferir('PDP04');
+  q('nav [data-valor="6"]').click();
+  q('main [data-acao=novo][data-valor=KIT09]').click();
+  await conferir('KIT09');
+  assert.equal(chamadas.length,4);
+  assert.equal(a.run('emp.placasDemonstrativas'),undefined);
+  assert.equal(a.cache.has('centralLeo.v1'),false);
   a.sair();
 });
 
-test('os doze kits aparecem com as respectivas placas e a exportação dos kits usa o conteúdo recebido',async t=>{
+test('troca de aba ou sessão cancela a montagem atrasada do CRM',async t=>{
+  const a=abrirPainel(t),q=s=>a.painel.querySelector(s);
+  let montagens=0;
+  a.ctx.carregarInterfaceCRM=async()=>({montar(){montagens++}});
+  q('nav [data-valor="2"]').click();
+  q('nav [data-valor="1"]').click();
+  await new Promise(r=>setImmediate(r));
+  assert.equal(montagens,0);
+  assert.ok(q('main .produto'));
+  q('nav [data-valor="2"]').click();
+  a.cache.delete('cl_token');
+  await new Promise(r=>setImmediate(r));
+  assert.equal(montagens,0);
+  a.sair();
+});
+
+test('os doze kits usam a composição oficial por tamanho, sem reaproveitar o CSV anterior',async t=>{
   const a=abrirPainel(t),arquivos=[];
   a.ctx.URL=class extends URL {
     static createObjectURL(blob){arquivos.push(blob);return 'blob:teste'}
@@ -505,45 +552,91 @@ test('os doze kits aparecem com as respectivas placas e a exportação dos kits 
   }
   a.painel.querySelector('[data-acao=kitsCSV]').click();
   assert.equal(arquivos.length,1);
-  assert.equal(await arquivos[0].text(),a.ctx.PDConteudo.csvKits);
+  const csv=await arquivos[0].text();
+  assert.equal(csv.trim().split(/\r?\n/).length,25);
+  assert.doesNotMatch(csv,/-15|2 mm|0[,.]00/);
+  for(const v of catalogo_skus.filter(v=>v.codigo.startsWith('KIT'))){
+    const linha=csv.split(/\r?\n/).find(l=>l.startsWith('"'+v.sku+'"'));
+    assert.ok(linha.includes(v.componentes.join(' + ')));
+    assert.ok(linha.includes('3 mm'));
+  }
   a.painel.querySelector('nav [data-valor="7"]').click();
   assert.match(a.painel.querySelector('.pd-resultados').textContent,/Ainda não há dados/);
   assert.equal(a.run('emp.placasDemonstrativas'),undefined);
   a.sair();
 });
 
-test('na interface, somente o recebimento confirmado autoriza marcar produção',t=>{
-  const a=abrirPainel(t);
-  const envio=new URLSearchParams({
-    ref:'COT-010',origem:'Instagram',etapa:'Produção',retorno:'',
-    total:'51,00',sku:'PDP04-15',qtd:'2'
-  });
-  a.ctx.crypto={randomUUID:()=>'pedido-de-teste'};
-  a.ctx.FormData=class { constructor(){return envio} };
-  a.painel.querySelector('nav [data-valor="2"]').click();
-  a.painel.querySelector('[data-acao=novo]').click();
-  const form=a.painel.querySelector('.editor form');
-  const submeter=()=>form.onsubmit({preventDefault(){},target:form});
-  submeter();
-  assert.match(a.painel.querySelector('.aviso').textContent,/pagamento/i);
+test('integração com leo-sync envia só o comando e a revisão, rejeita pagamento por mensagem e não grava na ficha antiga',async()=>{
+  const a=app(),op=a.abrir(),chamadas=[];
+  a.ctx.AbortSignal=AbortSignal;
+  let estado=inicial();
+  const banco={async rpc(nome,dados){
+    if(nome==='leo_placas_crm_ler')return {data:structuredClone(estado)};
+    assert.equal(nome,'leo_placas_crm_salvar');
+    assert.equal(dados.p_revisao,estado.revisao);
+    estado=dados.p_estado;
+    return {data:true};
+  }};
+  a.ctx.fetch=async(url,config)=>{
+    const corpo=JSON.parse(config.body);
+    chamadas.push({url,config,corpo});
+    return atenderPlacasCrm(corpo,{sub:'dono',papel:'dono',uso:''},'dono',banco,aplicar,{});
+  };
+  assert.deepEqual(await op.transacao(),inicial());
+  const comando={tipo:'salvar',dados:{
+    ref:'AT-1',entrada:'2025-01-01',origem:'Instagram Direct',canal:'Instagram Direct',
+    referenciaCanal:'IG-1',evento:'EV-1',fase:'Consulta recebida',responsavel:'Comercial',
+    proximo:'Responder à consulta',linhas:[{sku:'KIT09-30',qtd:1}]
+  }};
+  const gravado=await op.transacao(comando,0);
+  assert.equal(gravado.revisao,1);
+  assert.deepEqual(chamadas[0].corpo,{acao:'placasCrm'});
+  assert.deepEqual(chamadas[1].corpo,{acao:'placasCrm',comando,revisao:0});
+  await assert.rejects(op.transacao(comando,0),e=>e.status===409);
+  await assert.rejects(op.transacao({tipo:'financeiro',ref:'AT-1',versao:1,confirmar:'paguei'},1),e=>e.status===422);
+  assert.equal(estado.crm_oportunidades[0].pago,false);
+  assert.equal(estado.revisao,1);
+  assert.equal(chamadas.length,4);
+  for(const {url,config} of chamadas){
+    assert.equal(url,a.run('API_SYNC'));
+    assert.equal(config.method,'POST');
+    assert.equal(config.headers.Authorization,'Bearer sessao-ficticia');
+    assert.equal(config.headers['Content-Type'],'application/json');
+    assert.equal(config.redirect,'error');
+    assert.equal(config.cache,'no-store');
+    assert.equal(config.credentials,'omit');
+  }
   assert.equal(a.run('emp.placasDemonstrativas'),undefined);
-  envio.set('conferido','on');
-  submeter();
-  assert.match(a.painel.querySelector('.aviso').textContent,/medida/i);
-  assert.equal(a.run('emp.placasDemonstrativas'),undefined);
-  envio.set('aprovado','on');
-  submeter();
-  assert.equal(a.run('emp.placasDemonstrativas.pedidos.length'),1);
-  assert.equal(a.run('emp.placasDemonstrativas.pedidos[0].etapa'),'Produção');
-  assert.equal(a.run('emp.placasDemonstrativas.pedidos[0].total'),5100);
-  a.sair();
+  assert.equal(a.cache.has('centralLeo.v1'),false);
 });
 
-test('os botões da Nuvemshop geram somente pré-cadastros ocultos, separados em 3 e 63 linhas',async t=>{
-  const a=abrirPainel(t),{painel,sair}=a,arquivos=[];
-  a.ctx.URL=class extends URL {
-    static createObjectURL(blob){arquivos.push(blob);return 'blob:teste'}
-  };
+test('CRM sem sessão, sem rede ou com resposta inválida nunca recorre ao armazenamento local',async()=>{
+  const a=app(),op=a.abrir();
+  a.ctx.AbortSignal=AbortSignal;
+  let chamadas=0;
+  a.ctx.fetch=async()=>{chamadas++;throw Error('offline')};
+  await assert.rejects(op.transacao({},-1),/revisão/);
+  assert.equal(chamadas,0);
+  await assert.rejects(op.transacao(),/confirmação/);
+  assert.equal(chamadas,1);
+  a.ctx.fetch=async()=>Response.json({erro:'Entre com a conta do proprietário da Central.'},{status:401});
+  await assert.rejects(op.transacao(),e=>e.status===401);
+  for(const corpo of [null,{}, {estado:inicial()},{...inicial(),eventos:null},{...inicial(),extra:true}]){
+    a.ctx.fetch=async()=>Response.json(corpo);
+    await assert.rejects(op.transacao(),/inválida/);
+  }
+  a.ctx.fetch=async()=>Response.json(inicial());
+  await assert.rejects(op.transacao({tipo:'salvar'},1),/inválida/);
+  a.ctx.fetch=async()=>{chamadas++;a.cache.delete('cl_token');return Response.json(inicial())};
+  await assert.rejects(op.transacao(),/sessão/);
+  await assert.rejects(op.transacao(),/sessão/);
+  assert.equal(chamadas,2);
+  assert.equal(a.run('emp.placasDemonstrativas'),undefined);
+  assert.equal(a.cache.has('centralLeo.v1'),false);
+});
+
+test('referências para cadastro manual incluem somente os 44 SKUs avulsos de 3 mm, sem preços ou fretes',async t=>{
+  const a=abrirPainel(t),{painel,sair}=a,arquivos=capturarArquivos(a);
   painel.querySelector('nav [data-valor="1"]').click();
   assert.equal(painel.querySelectorAll('.produto').length,22);
   painel.querySelector('[data-acao=csv]').click();
@@ -551,31 +644,21 @@ test('os botões da Nuvemshop geram somente pré-cadastros ocultos, separados em
   assert.equal(botoes.length,2);
   for(const botao of botoes) botao.click();
   assert.equal(arquivos.length,2);
-  const modelos=a.ctx.PDConteudo.modelos,skus=[];
+  const skus=[];
   for(const [i,blob] of arquivos.entries()){
     const csv=await blob.text();
-    const [cabecalho,...linhas]=csv.trim().split(/\r?\n/);
-    const colunas=cabecalho.split(',');
-    assert.equal(linhas.length,i===0?3:63);
+    assert.doesNotMatch(csv,/2 mm|-15|Preço|Frete|0[,.]00/);
+    const [, ...linhas]=csv.trim().split(/\r?\n/);
+    assert.equal(linhas.length,i===0?2:42);
     for(const linha of linhas){
-      // Ler também os campos entre aspas que contêm vírgulas na descrição e nas tags.
-      const valores=linha.split(/,(?=(?:[^"]*"[^"]*")*[^"]*$)/);
-      assert.equal(valores.length,colunas.length);
-      const row=Object.fromEntries(colunas.map((c,k)=>[c,valores[k]]));
-      assert.equal(row['Identificador URL'],'');
-      assert.equal(row['Exibir na loja'],'NÃO');
-      assert.equal(row.Estoque,'0');
-      assert.equal(row['Preço'],'0.00');
-      assert.equal(row['Preço promocional'],'0.00');
-      assert.equal(row.SKU.startsWith('PDP04-'),i===0);
-      skus.push(row.SKU);
+      assert.match(linha,/3 mm/);
+      skus.push(linha.split('"')[1]);
     }
   }
-  assert.deepEqual(skus,structuredClone(modelos.flatMap(m=>m.variantes.map(v=>v.sku))));
+  assert.deepEqual(new Set(skus),new Set(catalogo_skus.filter(v=>v.codigo.startsWith('PD')).map(v=>v.sku)));
   sair();
   assert.equal(a.document.querySelector('#pd-painel'),null);
 });
-
 
 test('todas as fichas da vitrine têm link público próprio sem gravação e sem abrir o painel administrativo',t=>{
   const a=abrirPainel(t),q=s=>a.painel.querySelector(s),links=new Set();
@@ -598,25 +681,32 @@ test('todas as fichas da vitrine têm link público próprio sem gravação e se
   assert.equal(a.run('emp.placasDemonstrativas'),undefined);
   a.sair();
 });
-test('comando separa avulsas e kits por lado, identifica pendências e não transmite conversas',t=>{
+test('histórico legível e preservado sem ficha, OS, preço ou exportação operacional antiga',async t=>{
   const a=abrirPainel(t,a=>{
-    a.ctx.dadosTeste={...a.M.inicial(),pedidos:[{...pedido,retorno:'2020-01-01'}]};
-    a.run('emp.placasDemonstrativas=dadosTeste');
+    a.ctx.dadosTeste={...a.M.inicial(),itens:{'PDP04-15':item},pedidos:[{...pedido,retorno:'2020-01-01'}]};
+    a.run('emp.placasDemonstrativas=structuredClone(dadosTeste)');
   });
-  const q=s=>a.painel.querySelector(s), O=a.ctx.PDOperacao,c=a.ctx.PDConteudo,prods=[...c.modelos,...c.kits];
-  assert.match(q('.pd-numeros').textContent,/Retornos até hoje1/);
+  const q=s=>a.painel.querySelector(s),O=a.ctx.PDOperacao,c=a.ctx.PDConteudo,prods=[...c.modelos,...c.kits];
+  assert.match(q('main').textContent,/Histórico1/);
+  assert.doesNotMatch(q('main').textContent,/três tamanhos|15 × 15|2 mm/);
   assert.equal(q('a[href^="https://wa.me"]').getAttribute('href'),'https://wa.me/5538998647971');
-  const t1=O.montar([{sku:'KIT01-30',qtd:2},{sku:'PDP04-30',qtd:1},{sku:'PDP04-40',qtd:1}],prods);
-  assert.equal(t1.total,6);assert.equal(t1.pecas[0].quantidade,3);
-  assert.equal(t1.pecas.at(-1).largura_mm,400);assert.equal(t1.pecas[0].espessura_mm,2);
-  assert.equal(t1.area_m2,0.61);
-  for(const sku of ['PDP04-20','KIT01-15-30','PDM02','PDP12-015','XXX-30'])assert.throws(()=>O.montar([{sku,qtd:1}],prods));
+  assert.equal(O.montar,undefined);
+  assert.equal(O.pedido,undefined);
   assert.match(O.orientar('MDF',prods),/PDA03/);
   assert.match(O.orientar('PDP12 30x40 cm',prods),/confirmar a medida/);
-  q('[data-acao=ficha]').click();
-  assert.equal(q('[data-acao=exportar]'),null);
-  assert.match(q('.editor').textContent,/150 × 150 × 2 mm/);
-  assert.equal(q('#abrir-conversa a'),null);
+  assert.match(O.orientar('PDP12-15',prods),/confirmar a medida/);
+  assert.match(O.orientar('PDP12-30 2mm',prods),/conferir essa diferença/);
+  assert.match(O.orientar('PDP12-30',prods),/30 × 30 cm/);
+  assert.doesNotMatch(O.prompt,/2 mm|15 × 15/);
+  assert.match(O.prompt,/3 mm/);
+  assert.equal(q('[data-acao=ficha],[data-acao=pedido],[data-acao=exportar],[data-acao=conversar]'),null);
+  q('nav [data-valor="7"]').click();
+  assert.match(q('.pd-vendas').textContent,/Histórico de vendas/);
+  assert.equal(q('.pd-vendas [data-acao=novo]'),null);
+  const arquivos=capturarArquivos(a);
+  q('[data-acao=backup]').click();
+  assert.deepEqual(JSON.parse(await arquivos.pop().text()),structuredClone(a.ctx.dadosTeste));
+  assert.deepEqual(structuredClone(a.run('emp.placasDemonstrativas')),structuredClone(a.ctx.dadosTeste));
   a.sair();
 });
 test('a Central permite o atalho na Impresilk e preserva o estado anterior do CRM',()=>{
@@ -647,10 +737,95 @@ test('área comercial só carrega ao abrir e recusa um pacote alterado', async t
   };
   assert.equal(pedidos.length,0);
   abrir();
-  await new Promise(r=>setTimeout(r,30));
+  // A conferência do pacote depende de WebCrypto. Aguarde a tela resolver,
+  // mesmo com o executor concorrendo com a suíte inteira.
+  await t.waitFor(()=>assert.doesNotMatch(q('main').textContent,/Carregando/),{timeout:5000,interval:10});
   assert.equal(pedidos.length,1);
-  assert.match(pedidos[0].url.pathname,/[/]leo-placas-comercial$/);
+  assert.match(pedidos[0].url.pathname,/[/]leo-placas-plano-3mm$/);
   assert.equal(pedidos[0].op.headers.Authorization,'Bearer sessao-ficticia');
   assert.equal(q('iframe'),null);
   assert.match(q('main').textContent,/Tentar novamente/);
+});
+
+test('a aba CRM monta o funil real dentro da Central com o retorno privado de leo-sync',async t=>{
+  const a=abrirPainel(t);
+  const ui=await import('../publico/placas/crm-ui.mjs');
+  a.ctx.carregarInterfaceCRM=async()=>ui;
+  a.ctx.AbortSignal=AbortSignal;
+  let leituras=0;
+  const e=aplicar(inicial(),{tipo:'salvar',dados:{
+    ref:'AT-303',entrada:'2025-01-01',origem:'WhatsApp',canal:'WhatsApp',
+    referenciaCanal:'WA-303',evento:'EV-303',fase:'Consulta recebida',responsavel:'Comercial',
+    proximo:'Responder à consulta',linhas:[{sku:'KIT09-30',qtd:1}]
+  }});
+  a.ctx.fetch=async(url,config)=>{
+    assert.equal(url,a.run('API_SYNC'));
+    assert.deepEqual(JSON.parse(config.body),{acao:'placasCrm'});
+    leituras++;
+    return Response.json(e);
+  };
+  a.painel.querySelector('nav [data-valor="2"]').click();
+  await new Promise(resolve=>setImmediate(resolve));
+  const crm=a.painel.querySelector('main [data-pd-crm]').shadowRoot;
+  assert.equal(leituras,1);
+  assert.match(crm.querySelector('.card').textContent,/AT-303/);
+  crm.querySelector('[data-key="Tabela"]').click();
+  assert.match(crm.querySelector('tbody').textContent,/WA-303/);
+  assert.equal(a.run('emp.placasDemonstrativas'),undefined);
+  assert.equal(a.cache.has('centralLeo.v1'),false);
+  a.sair();
+});
+
+test('link direto de CRM e comandos mostram indicadores da mesma base privada',async t=>{
+  const ui=await import('../publico/placas/crm-ui.mjs');
+  const e=aplicar(inicial(),{tipo:'salvar',dados:{
+    ref:'AT-01',entrada:'2025-01-01',origem:'WhatsApp',canal:'WhatsApp',
+    referenciaCanal:'WA-01',evento:'EV-01',fase:'Atendimento humano',responsavel:'Comercial',
+    proximo:'Revisar divergência',retorno:'2025-01-02'
+  }});
+  const a=abrirPainel(t,ctx=>{
+    ctx.ctx.location.search='?painel=placas&area=crm';
+    ctx.ctx.carregarInterfaceCRM=async()=>ui;
+    ctx.ctx.AbortSignal=AbortSignal;
+    ctx.ctx.fetch=async(url,config)=>{
+      assert.deepEqual(JSON.parse(config.body),{acao:'placasCrm'});
+      return Response.json(e);
+    };
+  });
+  await new Promise(r=>setImmediate(r));
+  const q=s=>a.painel.querySelector(s);
+  assert.match(q('[data-pd-crm]').shadowRoot.querySelector('.card').textContent,/AT-01/);
+  q('nav [data-valor="0"]').click();
+  await new Promise(r=>setImmediate(r));
+  assert.deepEqual([...q('[data-resumo-crm]').querySelectorAll('b')].map(el=>el.textContent),['1','1','1','0']);
+  a.sair();
+});
+
+test('o simulador abre o CRM com o tamanho selecionado sem criar pedido nem transferir preço',async t=>{
+  const ui=await import('../publico/placas/crm-ui.mjs');
+  const modulo=await import('../publico/placas/crm-comercial.mjs');
+  const a=abrirPainel(t,ctx=>{
+    ctx.ctx.location.search='?painel=placas&area=comercial';
+    ctx.ctx.carregarInterfaceCRM=async()=>ui;
+    ctx.ctx.carregarComercialCRM=async()=>modulo;
+    const abrir=ctx.ctx.PDApp.abrir;
+    ctx.ctx.PDApp.abrir=op=>abrir({...op,transacao:async c=>{assert.equal(c,undefined);return inicial()},comercial:async()=>({
+      edicao:'3mm-20261225',metas:{avulsa:35,kit:26},missao:'Teste',visao:'Teste',valores:'Teste',
+      canais:[],expansao:[],pilotos:['KIT09','KIT10','KIT06'].map(c=>[c,'Segmento','Texto'])
+    })});
+  });
+  const q=s=>a.painel.querySelector(s);
+  await new Promise(r=>setImmediate(r));
+  assert.match(q('main').textContent,/Simulador de margem/);
+  const sku=q('[name=sku]');
+  sku.querySelector('[value="KIT09-40"]').selected=true;
+  sku.onchange();
+  q('[data-cotar]').click();
+  await new Promise(r=>setImmediate(r));
+  const crm=q('[data-pd-crm]').shadowRoot;
+  assert.equal(crm.querySelector('dialog select.sku').value,'KIT09-40');
+  assert.match(crm.querySelector('#pecas').textContent,/2 placas/);
+  assert.equal(crm.querySelector('input[name=receita]'),null);
+  assert.equal(a.run('emp.placasDemonstrativas'),undefined);
+  a.sair();
 });
