@@ -117,7 +117,7 @@
     const host=document.createElement('div');
     host.id='pd-painel';
     const root=host.attachShadow({mode:'open'});
-    root.innerHTML=`${op.css?'<style>'+op.css+'</style>':'<link rel="stylesheet" href="'+op.base+'estilo.css?v=6a34dcaa246b">'}
+    root.innerHTML=`${op.css?'<style>'+op.css+'</style>':'<link rel="stylesheet" href="'+op.base+'estilo.css?v=a7390a952aea">'}
       <dialog class="painel" aria-label="Placas Demonstrativas">
         <header class="barra" id="areas">
           <div class="pd-logo"><img src="${h(img('logo.svg'))}" alt="Placas Demonstrativas">${atalho('menu','','fechar','','pd-alterna')}</div>
@@ -261,7 +261,7 @@
       elemento.setAttribute('data-pd-crm','');
       elemento.setAttribute('aria-label','CRM e pedidos');
       main.replaceChildren(elemento);
-      import('./crm-ui.mjs?v=4bcdc9fac9f5').then(m=>{
+      import('./crm-ui.mjs?v=5ea6b13d15fe').then(m=>{
         if(!elemento.isConnected||!op.autorizado())return;
         if(typeof op.transacao!=='function')throw Error('Sessão indisponível.');
         return m.montar(elemento,{transacao:consultar,codigo,autorizado:op.autorizado,...extra});
@@ -631,21 +631,33 @@
         const wa=c.id==='wa',nome=canaisPla[c.id];
         const conta=wa?O.linha.replace(/^(\d{2})(\d{5})(\d{4})$/,'($1) $2-$3'):'@'+O.perfil;
         const pronto=c.habilitado&&!c.pendencias.length;
-        const [situacao,classe]=!pronto?['Configuração pendente','atencao']:c.pausado?['Pausado','espera']:
+        const saldoOK=inteiro(c.reservadas)&&inteiro(c.limite)&&c.limite>0&&c.limite<=1000;
+        const restante=saldoOK?Math.max(0,c.limite-c.reservadas):0;
+        const cheio=wa&&saldoOK&&!restante;
+        const bloqueado=wa&&(!saldoOK||cheio);
+        const numero=n=>n.toLocaleString('pt-BR');
+        const titulo=!saldoOK?'Saldo indisponível':cheio?'Limite atingido':restante===1?'Resta 1 tentativa':'Restam '+numero(restante)+' tentativas';
+        const saldo=wa?`<div data-pla-saldo class="pd-orcamento ${bloqueado?'parar':restante<=c.limite/10?'alerta':''}">
+          <div><strong>${titulo}</strong><span>${saldoOK?numero(c.reservadas)+' / '+numero(c.limite):'Verifique a conexão'}</span></div>
+          ${saldoOK?`<progress aria-label="Tentativas de resposta nos últimos 32 dias" value="${Math.min(c.limite,c.reservadas)}" max="${c.limite}"></progress>`:''}
+          <small>${bloqueado?'Atenda pelo celular. ':restante<=c.limite/10?'Próximo da pausa automática. ':''}O Plá conta todas as tentativas em 32 dias, inclusive falhas. Créditos do Make e uso de outros apps ficam fora desta contagem.</small>
+        </div>`:'';
+        const [situacao,classe]=cheio?['Limite atingido','atencao']:!pronto?['Configuração pendente','atencao']:c.pausado?['Pausado','espera']:
           !c.recebidas?['Aguardando mensagem','espera']:c.enviadas?['Respostas registradas','ok']:['Entrada registrada','espera'];
         const ultima=c.ultima?new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}).format(new Date(c.ultima)):'Sem registro';
         const detalhe=!pronto?`<div class="pd-pla-falta"><strong>${wa?'Autorize o número comercial na Meta.':'Autorize as mensagens do perfil profissional na Meta.'}</strong>
           ${c.pendencias.length?`<ul>${c.pendencias.map(p=>`<li>${h(p)}</li>`).join('')}</ul>`:''}</div>`:
-          c.pausado?'<small>Retome para permitir novas respostas automáticas.</small>':
-          !c.recebidas?'<small>Faça um teste a partir de outra conta para verificar a entrada.</small>':'';
+          c.pausado&&!bloqueado?'<small>Retome para permitir novas respostas automáticas.</small>':
+          !c.recebidas&&!bloqueado?'<small>Faça um teste a partir de outra conta para verificar a entrada.</small>':'';
         return `<article class="cartao" data-pla-canal="${c.id}">
           <div class="pd-pla-topo"><span class="rede cor${wa?0:1}">${ico(wa?'wa':8,20)}</span>
             <div><strong>${nome}</strong><small>${h(conta)}</small></div>
             <span class="pd-pla-chip ${classe}">${situacao}</span></div>
           <dl>${[['Recebidas',c.recebidas],['Enviadas',c.enviadas],['Pendentes',c.pendentes]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v.toLocaleString('pt-BR')}</dd></div>`).join('')}</dl>
-          ${detalhe}
-          <div class="pd-sub"><small>Última entrada · ${h(ultima)}</small>
-          ${pronto?`<button type="button" data-pla-alterar="${c.pausado?'retomar':'pausar'}" aria-label="${c.pausado?'Retomar':'Pausar'} o Plá no ${nome}">${c.pausado?'Retomar':'Pausar'}</button>`:''}</div></article>`;
+          ${saldo}${detalhe}
+          <small>Última entrada · ${h(ultima)}</small>
+          <div class="pd-sub"><button type="button" class="pd-cotacoes" data-acao="cotacoes" data-valor="${nome}" aria-label="Ver cotações de ${nome}">Ver cotações ${ico('abrir',15)}</button>
+          ${pronto&&(!c.pausado||!bloqueado)?`<button type="button" data-pla-alterar="${c.pausado?'retomar':'pausar'}" aria-label="${c.pausado?'Retomar':'Pausar'} o Plá no ${nome}">${c.pausado?'Retomar':'Pausar'}</button>`:''}</div></article>`;
       }
       async function consultar(acao='status',canal){
         if(!valido()||atualizar.disabled)return;
@@ -681,8 +693,18 @@
           if(!Array.isArray(turnos)||!turnos.length||typeof humano!=='boolean'||!Array.isArray(ficha?.linhas)
             ||ficha.linhas.some(l=>!todos.includes(l.sku)||!inteiro(l.qtd)||!l.qtd))throw Error('Simulação incompleta.');
           const itens=ficha.linhas.map(l=>l.qtd+' × '+l.sku).join(' · ');
+          const pecas=new Map();
+          for(const {sku,qtd} of ficha.linhas){
+            const [modelo,lado]=sku.split('-');
+            for(const codigo of produtos.find(p=>p.codigo===modelo).codigos||[modelo]){
+              const item=codigo+'-'+lado;
+              pecas.set(item,(pecas.get(item)||0)+qtd);
+            }
+          }
+          const total=[...pecas.values()].reduce((a,b)=>a+b,0);
           const dados=[['Canal',ficha.canal],['Segmento',ficha.segmento],['Fase',ficha.fase],
             ['Próximo passo',ficha.proximo],['Responsável',ficha.responsavel],['Itens',itens]];
+          if(total)dados.push([total===1?'1 placa':total+' placas',[...pecas].map(([sku,qtd])=>qtd+' × '+sku).join(' · ')]);
           resultado.innerHTML=`<div class="pd-pla-resultado"><div class="pd-pla-dialogo">
             ${turnos.map(t=>`<div><strong>Cliente</strong>${h(t.entrada)}</div><div><strong>Plá</strong>${h(t.resposta||'Sem resposta automática.')}</div>`).join('')}</div>
             <div><h3>Prévia da ficha</h3>${humano?'<span class="pd-pla-chip atencao">Revisão humana</span>':''}
@@ -749,12 +771,12 @@
           if(a==='fila')$('[data-acao="fila"][aria-pressed="true"]').focus({preventScroll:true});
           return;
         }
-        if(['aba','novo','entrada','retomar'].includes(a)){
+        if(['aba','novo','entrada','retomar','cotacoes'].includes(a)){
           ocultarBusca();entrada.value='';
           if(tela.classList.contains('menu-aberto'))alternar(false);
           if(modal.open)fechar();
           aba=a==='aba'?Number(v):2;
-          render(a==='novo'?(v||''):undefined,a==='entrada'?{canal:v}:a==='retomar'?{referencia:v}:{});
+          render(a==='novo'?(v||''):undefined,a==='entrada'?{canal:v}:a==='retomar'?{referencia:v}:a==='cotacoes'?{cotacoesCanal:v}:{});
           tela.scrollTop=0;
           if(!$('.faixa .pd-alterna').offsetWidth)
             $('.barra nav button[aria-pressed="true"]').scrollIntoView({block:'nearest',inline:'nearest'});

@@ -76,3 +76,17 @@ test('Espessuras conflitantes não autorizam uma OS e não prendem uma proposta 
   assert.equal(e.crm_oportunidades[0].fase,fases[8]);
   assert.equal(e.crm_oportunidades[0].os,'');
 });
+
+test('Atalho do Plá abre cotações por canal sem iniciar nova ficha e permite limpar',async()=>{
+  const {document}=parseHTML('<html><body><main></main></body></html>');
+  const el=document.querySelector('main'),e=origem();
+  e.crm_oportunidades.push({...e.crm_oportunidades[0],ref:'AT-02',fase:fases[2]},
+    {...e.crm_oportunidades[0],ref:'AT-03',fase:fases[2],canal:'WhatsApp'});
+  await montar(el,{autorizado:()=>true,cotacoesCanal:'Instagram Direct',transacao:async c=>{assert.equal(c,undefined);return e}});
+  const q=s=>el.shadowRoot.querySelector(s);
+  assert.equal(el.shadowRoot.querySelectorAll('.card').length,1);
+  assert.match(q('.card').textContent,/AT-02/);
+  assert.ok(!q('dialog').open);
+  q('[data-cmd=limpar]').click();await aguardar();
+  assert.equal(el.shadowRoot.querySelectorAll('.card').length,3);
+});

@@ -89,7 +89,9 @@ export async function montar(elemento,op){
     if(abrir)editar(abrir);
     aviso(msg);
   }
-  let indicador='',mostrarFiltros=false;
+  const direcionar=['Instagram Direct','WhatsApp'].includes(op.cotacoesCanal);
+  if(direcionar)filtro={canal:op.cotacoesCanal,fase:fases[2]};
+  let indicador='',mostrarFiltros=direcionar;
   const filtrosUsados=()=>Object.entries(filtro).filter(([k,v])=>k!=='busca'&&v).length;
   function render(){
     const visoes=['Funil','Tabela','Itens pagos'];

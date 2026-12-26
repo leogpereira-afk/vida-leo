@@ -484,3 +484,11 @@ nav{overflow-x:auto;gap:18px}
 .pd-va [data-modo=procura] .va-cab{font-size:13px}
 .pd-va .va-controle [data-origem]{display:contents}
 @media(max-width:740px){.va-abas button:last-child{grid-column:1/-1}}
+
+.pd-orcamento{display:grid;gap:7px;padding:12px;border-radius:10px;background:#eaf6f1;color:#145b57;font-size:13px}
+.pd-orcamento.alerta{background:#fff4ce;color:#774f00}
+.pd-orcamento.parar{background:#fff0e9;color:#903619}
+.pd-orcamento>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;font-variant-numeric:tabular-nums}
+.pd-orcamento progress{width:100%;height:9px;accent-color:currentColor}
+.pd-orcamento small{color:inherit;line-height:1.5}
+.pd-pla button.pd-cotacoes{color:#145b57;border-color:#cbe1db;background:#f3faf8}

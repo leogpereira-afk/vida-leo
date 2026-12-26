@@ -9,7 +9,7 @@ import {placasFixture} from './helpers/placas-fixture.mjs';
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const status=()=>({motor:'Classificação local',canais:[
-  {id:'wa',habilitado:true,pausado:false,recebidas:2,enviadas:1,pendentes:1,ultima:'2026-12-26T13:15:00.000Z',pendencias:[]},
+  {id:'wa',habilitado:true,pausado:false,reservadas:1,limite:1000,recebidas:2,enviadas:1,pendentes:1,ultima:'2026-12-26T13:15:00.000Z',pendencias:[]},
   {id:'ig',habilitado:false,pausado:true,recebidas:0,enviadas:0,pendentes:0,ultima:null,pendencias:['Autorizar o Instagram']}
 ]});
 const simulado={turnos:[{entrada:'KIT09',resposta:'Revisar <script>teste</script>'}],
@@ -112,4 +112,33 @@ test('Status tardio não substitui a tela de canais nem grava na Central',async 
   assert.ok(q('#canais'));
   assert.equal(q('#pla-status'),null);
   assert.equal(chamadas.length,1);
+});
+
+test('Saldo conservador, alerta antecipado e bloqueio de retomada só no WhatsApp',async t=>{
+  const s=status(),wa=s.canais[0];
+  Object.assign(wa,{reservadas:900,limite:1000,pausado:true});
+  const {q,clicar,chamadas}=tela(t,()=>s,'?area=pla');
+  await tick();
+  assert.equal(q('progress').getAttribute('value'),'900');
+  assert.match(q('[data-pla-saldo]').textContent,/Restam 100 tentativas/);
+  assert.ok(q('[data-pla-alterar]'));
+  assert.ok(q('[data-pla-canal=ig] [data-acao=cotacoes]'));
+  assert.equal(q('[data-pla-canal=ig] progress'),null);
+  wa.reservadas=1000;
+  await clicar('[data-pla-atualizar]');
+  assert.match(q('[data-pla-saldo]').textContent,/Limite atingido/);
+  assert.equal(q('[data-pla-alterar]'),null);
+  delete wa.reservadas;  await clicar('[data-pla-atualizar]');  assert.equal(q('[data-pla-alterar]'),null);  wa.reservadas=-1;
+  await clicar('[data-pla-atualizar]');
+  assert.match(q('[data-pla-saldo]').textContent,/indisponível/);
+  assert.equal(q('[data-pla-alterar]'),null);
+  assert.ok(chamadas.every(x=>x.corpo.acao==='status'));
+});
+
+test('Simulação converte unidades comerciais nas placas da produção',async t=>{
+  const {q,clicar}=tela(t,c=>c.acao==='status'?status():simulado,'?area=pla');
+  await tick();await clicar('[data-pla-exemplo=kit]');
+  assert.match(q('#pla-resultado').textContent,/4 placas/);
+  assert.match(q('#pla-resultado').textContent,/2 × PDP12-40/);
+  assert.match(q('#pla-resultado').textContent,/2 × PDP04-40/);
 });
