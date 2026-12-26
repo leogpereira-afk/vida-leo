@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
 import {criar} from '../supabase/functions/leo-placas-pla/servico.mjs';
-import {responder} from '../supabase/functions/leo-placas-pla/meta.mjs';
+import {config,responder} from '../supabase/functions/leo-placas-pla/meta.mjs';
 
 const segredo=crypto.randomUUID();
 const b64=obj=>Buffer.from(JSON.stringify(obj)).toString('base64url');
@@ -123,5 +123,59 @@ test('O Direct só pode retomar com o perfil da marca e o ID correspondente',asy
   assert.deepEqual(chamadas,[]);
   conta.user_id=cfg.PLA_IG_ID;
   assert.equal((await retomar()).status,200);
+  conta={data:[conta,conta]};
+  assert.equal((await retomar()).status,409);
+  conta.data.pop();
+  assert.equal((await retomar()).status,200);
+  assert.deepEqual(chamadas,Array(2).fill({acao:'retomar',dados:{canal:'ig'}}));
+});
+
+test('Login unificado confere o ID profissional e o usuário antes de retomar e usa a mesma conta para responder',async t=>{
+  const cfg={PLA_IG_LOGIN:'unificado',PLA_IG_SEM_CUSTO:'sim',PLA_IG_ID:'17841000001000100'};
+  for(const campo of ['IDENTIDADE','IG_TOKEN','IG_VERIFY','IG_SECRET'])cfg['PLA_'+campo]=crypto.randomUUID();
+  const {chamadas,post}=montar(cfg);
+  const perfil={id:cfg.PLA_IG_ID,username:'placasdemonstrativas.shop'};
+  const base='https://graph.facebook.com/v27.0/'+perfil.id;
+  let retorno;
+  const consultas=[];
+  t.mock.method(globalThis,'fetch',async(url,op)=>{
+    consultas.push(url);
+    assert.equal(op.headers.Authorization,'Bearer '+cfg.PLA_IG_TOKEN);
+    assert.equal(op.redirect,'error');
+    return Response.json(retorno);
+  });
+  const retomar=()=>post({acao:'retomar',canal:'ig'});
+  for(const dados of [{...perfil,id:'17841000001000109'},{...perfil,username:'outra.conta'},
+    {user_id:perfil.id,username:perfil.username},{data:[perfil]},null]){
+    retorno=dados;
+    assert.equal((await retomar()).status,409);
+  }
+  assert.deepEqual(chamadas,[]);
+  retorno=perfil;
+  assert.equal((await retomar()).status,200);
   assert.deepEqual(chamadas,[{acao:'retomar',dados:{canal:'ig'}}]);
+  assert.deepEqual(consultas,Array(6).fill(base+'?fields=id,username'));
+  const destino='17849999991234567';
+  const ok=await responder(config(k=>cfg[k],'ig'),destino,'Olá!',async(url,op)=>{
+    assert.equal(url,base+'/messages');
+    assert.equal(op.method,'POST');
+    assert.equal(op.headers.Authorization,'Bearer '+cfg.PLA_IG_TOKEN);
+    assert.equal(op.redirect,'error');
+    assert.deepEqual(JSON.parse(op.body),{recipient:{id:destino},message:{text:'Olá!'}});
+    return Response.json({message_id:'teste'});
+  });
+  assert.equal(ok,true);
+});
+
+test('Login do Direct desconhecido bloqueia ativação e envio sem tentar outra API',async t=>{
+  const cfg={PLA_IG_LOGIN:'desconhecido',PLA_IG_SEM_CUSTO:'sim',PLA_IG_ID:'17841000001000100'};
+  for(const campo of ['IDENTIDADE','IG_TOKEN','IG_VERIFY','IG_SECRET'])cfg['PLA_'+campo]=crypto.randomUUID();
+  const rede=t.mock.method(globalThis,'fetch',async()=>Response.json({message_id:'teste'}));
+  const {post,chamadas}=montar(cfg);
+  assert.equal((await post({acao:'retomar',canal:'ig'})).status,409);
+  const canal=config(k=>cfg[k],'ig');
+  assert.equal(canal.habilitado,false);
+  assert.equal(await responder(canal,'17849999991234567','Olá!'),false);
+  assert.equal(rede.mock.callCount(),0);
+  assert.deepEqual(chamadas,[]);
 });

@@ -140,6 +140,21 @@ for(const canal of ['wa','ig']){
   });
 }
 
+test('Entrega de teste assinada sem destino da marca não dispara atendimento nem reentrega',async()=>{
+  for(const canal of ['ig','wa']){
+    const t=preparar({variaveis:{PLA_IG_TOKEN:'',PLA_WA_TOKEN:''}});
+    const outro=mensagem(canal);
+    outro.entry[0].id='0';
+    const amostra=await t.post(canal,outro);
+    assert.equal(amostra.status,200);
+    assert.deepEqual(await amostra.json(),{ok:true,ignorado:true});
+    assert.equal((await t.post(canal,outro,{alterar:true})).status,403);
+    assert.equal((await t.post(canal,mensagem(canal))).status,409);
+    assert.deepEqual(t.chamadas,[]);
+    assert.deepEqual(t.envios,[]);
+  }
+});
+
 test('Contas divergentes e ecos de saída não criam leads nem disparam respostas',async()=>{
   for(const [canal,mudar] of [
     ['wa',e=>e.id='88888888888888'],
@@ -194,6 +209,37 @@ test('Uma pendência de coexistência, custo ou acesso impede respostas ao clien
     assert.equal(t.envios.length,0,ausente);
     assert.ok(t.registros().every(d=>!d.responder),ausente);
   }
+});
+
+test('Direct · login inválido impede validação e processamento, sem interferir no WhatsApp',async()=>{
+  const t=preparar({variaveis:{PLA_IG_LOGIN:'unificado '}});
+  const verificacao=await t.handle(new Request(base+'ig?'+new URLSearchParams({
+    'hub.mode':'subscribe','hub.verify_token':env.PLA_IG_VERIFY,'hub.challenge':'123'
+  })));
+  assert.equal(verificacao.status,403);
+  assert.equal((await t.post('ig',mensagem('ig'))).status,409);
+  assert.deepEqual(t.chamadas,[]);
+  assert.deepEqual(t.envios,[]);
+  assert.equal((await t.post('wa',mensagem('wa'))).status,200);
+  assert.equal(t.envios.length,1);
+  assert.equal(t.envios[0].canal,'wa');
+});
+
+test('Direct · login unificado preserva o vínculo e a deduplicação das mensagens da marca',async()=>{
+  const m=mensagem('ig'),outro=structuredClone(m);
+  outro.entry[0].id='17841000001000109';
+  const padrao=preparar(),unificado=preparar({variaveis:{PLA_IG_LOGIN:'unificado'}});
+  assert.equal((await unificado.post('ig',outro)).status,200);
+  assert.deepEqual(unificado.chamadas,[]);
+  for(const t of [padrao,unificado]){
+    for(let i=0;i<2;i++)assert.equal((await t.post('ig',m)).status,200);
+    assert.equal(t.registros().length,1);
+    assert.equal(t.envios.length,1);
+  }
+  const [original]=padrao.registros(),[novo]=unificado.registros();
+  assert.equal(novo.conversa,original.conversa);
+  assert.equal(novo.evento,original.evento);
+  assert.doesNotMatch(JSON.stringify(unificado.chamadas),privado);
 });
 
 for(const [de,para,comando] of [['ig','wa','Quero continuar no WhatsApp'],['wa','ig','Continuar pelo Direct']]){

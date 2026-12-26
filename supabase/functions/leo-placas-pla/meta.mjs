@@ -3,10 +3,20 @@ const enc=new TextEncoder();
 const numeros=s=>typeof s==='string'&&/^\d{5,32}$/.test(s);
 const lista=v=>Array.isArray(v)?v:[];
 const longo=v=>typeof v==='string'&&v.trim().length>=24;
+// O token do login unificado pertence à integração empresarial. Não testar
+// a credencial em outro host se o modo configurado falhar.
+const loginValido=login=>login==='instagram'||login==='unificado';
+export function contaGraph({id,conta,login='instagram'}){
+  if(!numeros(conta)||!(id==='wa'||id==='ig'&&loginValido(login)))return null;
+  const host=id==='wa'||login==='unificado'?'graph.facebook.com':'graph.instagram.com';
+  return 'https://'+host+'/v27.0/'+conta;
+}
 export function config(env,id){
   const ler=nome=>env('PLA_'+id.toUpperCase()+'_'+nome)||'';
   const segredo=ler('SECRET'),verificacao=ler('VERIFY'),conta=ler('ID'),token=ler('TOKEN'),identidade=env('PLA_IDENTIDADE');
   const wa=id==='wa', negocio=ler('WABA'),pendencias=[];
+  const login=wa?'':ler('LOGIN')||'instagram';
+  if(!wa&&!loginValido(login))pendencias.push('Conferir o tipo de login do Instagram.');
   if(!numeros(conta)||wa&&!numeros(negocio))pendencias.push(wa?'Vincular a conta comercial e a linha dedicada.':'Vincular o perfil profissional ao aplicativo do Plá.');
   if(wa&&ler('COEXISTENCIA')!=='sim')pendencias.push('Confirmar a coexistência para manter o aplicativo no celular.');
   if(!longo(segredo)||!longo(verificacao)||!longo(identidade)||new Set([segredo,verificacao,identidade]).size<3)
@@ -15,7 +25,7 @@ export function config(env,id){
   // No WhatsApp só sinalizar após verificar a conta da linha e as condições do provedor.
   if(ler('SEM_CUSTO')!=='sim')pendencias.push(wa?'Confirmar operação sem cobrança, sem forma de pagamento nem crédito na conta de mensagens.':
     'Conferir se o atendimento pode operar sem cobranças adicionais.');
-  return {id,conta,negocio,segredo,verificacao,token,identidade,pendencias,habilitado:!pendencias.length};
+  return {id,conta,login,negocio,segredo,verificacao,token,identidade,pendencias,habilitado:!pendencias.length};
 }
 const chave=(s,usos)=>crypto.subtle.importKey('raw',enc.encode(s),{name:'HMAC',hash:'SHA-256'},false,usos);
 export async function assinado(cfg,bytes,cabecalho){
@@ -24,6 +34,7 @@ export async function assinado(cfg,bytes,cabecalho){
   return crypto.subtle.verify('HMAC',await chave(cfg.segredo,['verify']),sig,bytes);
 }
 export function verificar(cfg,params){
+  if(cfg.id==='ig'&&!loginValido(cfg.login))return null;
   const desafio=params.get('hub.challenge');
   if(params.get('hub.mode')!=='subscribe'||!longo(cfg.verificacao)||cfg.verificacao===cfg.segredo||
     cfg.verificacao===cfg.identidade||cfg.verificacao===cfg.token||params.get('hub.verify_token')!==cfg.verificacao||
@@ -73,10 +84,11 @@ export function entradas(cfg,pacote){
 export async function responder(cfg,destino,texto,requisitar=fetch){
   if(!cfg.habilitado||!numeros(destino)||!texto?.trim()||texto.length>950)return false;
   const wa=cfg.id==='wa';
-  const url='https://graph.'+(wa?'facebook':'instagram')+'.com/v27.0/'+cfg.conta+'/messages';
+  const base=contaGraph(cfg);
+  if(!base)return false;
   const body=wa?{messaging_product:'whatsapp',recipient_type:'individual',to:destino,type:'text',text:{preview_url:false,body:texto}}:
     {recipient:{id:destino},message:{text:texto}};
-  const r=await requisitar(url,{method:'POST',credentials:'omit',redirect:'error',
+  const r=await requisitar(base+'/messages',{method:'POST',credentials:'omit',redirect:'error',
     headers:{Authorization:'Bearer '+cfg.token,'Content-Type':'application/json'},
     body:JSON.stringify(body),signal:AbortSignal.timeout(6500)});
   if(!r.ok)return false;

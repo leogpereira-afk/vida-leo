@@ -2,7 +2,7 @@ import {inicial,aplicar,fases} from '../../../publico/placas/crm-dominio.mjs';
 import {atender} from './dialogo.mjs';
 import {classificar} from './classificar.mjs';
 import {autorizar} from './dono.mjs';
-import {config,entradas,verificar,assinado,pseudonimo,responder} from './meta.mjs';
+import {config,contaGraph,entradas,verificar,assinado,pseudonimo,responder} from './meta.mjs';
 
 const nomes={wa:'WhatsApp',ig:'Instagram Direct'};
 const exemplos={
@@ -31,16 +31,21 @@ function simular(canal,exemplo,dia){
     responsavel:o.responsavel,linhas:o.linhas}};
 }
 async function conferir(cfg){
-  const wa=cfg.id==='wa';
-  const url=wa?'https://graph.facebook.com/v27.0/'+cfg.conta+'?fields=id,display_phone_number,is_on_biz_app,platform_type':
-    'https://graph.instagram.com/v27.0/me?fields=user_id,username';
+  const wa=cfg.id==='wa',unificado=cfg.login==='unificado',base=contaGraph(cfg);
+  if(!base)return false;
+  const url=wa?base+'?fields=id,display_phone_number,is_on_biz_app,platform_type':
+    unificado?base+'?fields=id,username':'https://graph.instagram.com/v27.0/me?fields=user_id,username';
   const r=await fetch(url,{headers:{Authorization:'Bearer '+cfg.token},redirect:'error',
     credentials:'omit',signal:AbortSignal.timeout(5000)});
   if(!r.ok)return false;
   const v=await r.json();
-  return wa?v.id===cfg.conta&&v.is_on_biz_app===true&&v.platform_type==='CLOUD_API'&&
-    String(v.display_phone_number).replace(/\D/g,'')==='5538998647971':
-    String(v.user_id)===cfg.conta&&v.username==='placasdemonstrativas.shop';
+  if(wa)return v?.id===cfg.conta&&v.is_on_biz_app===true&&v.platform_type==='CLOUD_API'&&
+    String(v.display_phone_number).replace(/\D/g,'')==='5538998647971';
+  // O /me do Instagram Login devolve user_id. No unificado, /me apontaria
+  // para o usuário do sistema e a identificação do perfil vem de /{conta}.
+  const perfil=!unificado&&Array.isArray(v?.data)?(v.data.length===1?v.data[0]:null):v;
+  return perfil?.username==='placasdemonstrativas.shop'&&
+    (unificado?perfil.id===cfg.conta:String(perfil.user_id)===cfg.conta);
 }
 async function administrar(req,env,rpc,agora){
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cabecalhos});
@@ -156,10 +161,14 @@ export function criar({env,rpc,enviar,agora=Date.now}){
       const bytes=new Uint8Array(await req.arrayBuffer());
       if(bytes.length>limite)return erro(413);
       if(!await assinado(cfg,bytes,req.headers.get('x-hub-signature-256')))return erro(403);
-      if(!cfg.habilitado)return erro(409);
       let dados;
       try{dados=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{return erro(400);}
-      for(const msg of entradas(cfg,dados))await processar(cfg,msg);
+      // A Meta também entrega eventos de demonstração e ecos. Só confirme o
+      // recebimento desses envelopes assinados. Nunca geram ficha ou resposta.
+      const mensagens=entradas(cfg,dados);
+      if(!mensagens.length)return json({ok:true,ignorado:true});
+      if(!cfg.habilitado)return erro(409);
+      for(const msg of mensagens)await processar(cfg,msg);
       return json({ok:true});
     }catch{return erro(503);}
   };
