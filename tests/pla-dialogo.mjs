@@ -289,3 +289,16 @@ test('Sugestão não troca peças por kits, não reaproveita dados em outro mode
   c('Quero kit de piso 40x40 cm');
   assert.equal(c('sim').pendencia.espera,'quantidade');
 });
+
+test('Pedidos de privacidade levam à equipe, sem cotar, copiar a mensagem ou prometer exclusão',()=>{
+  for(const texto of ['Privacidade', 'LGPD', 'Quero excluir meus dados, CPF 111.222.333-44',
+                      'Quero acesso aos meus dados', 'Como apagar meu cadastro?', 'Quero corrigir meus dados do KIT09-40']){
+    const r=conversa()(texto);
+    assert.equal(r.humano,true);
+    assert.equal(r.o.responsavel,'Atendimento');
+    assert.deepEqual(r.o.linhas,[]);
+    assert.match(r.resposta,/privacidade/i);
+    assert.doesNotMatch(r.resposta,/dados excluídos|111.222/);
+    assert.doesNotMatch(JSON.stringify(r.novo),/111.222/);
+  }
+});

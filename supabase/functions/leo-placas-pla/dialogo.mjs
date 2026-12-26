@@ -150,6 +150,8 @@ export function atender(estado,{canal,referenciaCanal,evento,ref,hoje,texto,inte
   if(typeof texto!=='string'||!texto.trim()||texto.length>1500)return equipe('A equipe precisa verificar sua mensagem por aqui.');
   const ia=intencao&&typeof intencao==='object'?intencao:{};
   const t=norm(texto).replace(/\bKIT\s+(\d{2})\b/g,'KIT$1');
+  if(/\b(?:PRIVACIDADE|LGPD|MEUS DADOS|DADOS PESSOAIS)\b|\b(?:APAG|EXCLU|REMOV|ELIMIN|CORRIG|ACESS|REVOG)\w*\b.{0,45}\b(?:DADOS|CADASTRO|CONSENTIMENTO|HISTORICO)\b/.test(t))
+    return equipe('A equipe vai analisar seu pedido de privacidade nesta conversa. Não envie senhas, documentos ou dados bancários.');
   if(ia.tipo==='pagamento'||/PAGUEI|PAGAMENTO|PAGO\b|PIX\b|PAGAR|CARTAO|BOLETO|FINANCEIRO|COMPROVANTE|COBRANCA|PRODUCAO|RODAR AGORA|LIBERAR A OS/.test(t))
     return equipe('O financeiro precisa conferir a transação diretamente na origem.','Financeiro');
   if(ia.tipo==='reclamacao'||/TRINC|QUEBR|AVARIA|DEVOL|CANCEL|REEMBOLSO|DEFEITO|ESTORNO|RECLAMA|DESIST|RECLAME|NAO QUERO|TROCA\b|INSATISF/.test(t))
