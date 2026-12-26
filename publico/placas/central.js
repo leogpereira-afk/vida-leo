@@ -49,10 +49,30 @@
         throw Error('Resposta do CRM inválida. Atualize e confira os dados na origem.');
       return dados;
     }
+    async function pla(acao,dados={}){
+      if(!autorizado())throw Error('Sessão expirada.');
+      const campos={status:[],pausar:['canal'],retomar:['canal'],simular:['canal','exemplo']};
+      if(!Object.hasOwn(campos,acao)||!dados||typeof dados!=='object'||Array.isArray(dados)
+        ||Object.keys(dados).length!==campos[acao].length||!campos[acao].every(k=>Object.hasOwn(dados,k))
+        ||(acao!=='status'&&!['wa','ig'].includes(dados.canal))
+        ||(acao==='simular'&&!['pisos','kit','financeiro','espessura'].includes(dados.exemplo)))
+        throw Error('Escolha um canal ou exemplo válido.');
+      const corpo={acao};
+      for(const k of campos[acao])corpo[k]=dados[k];
+      const resposta=await fetch(new URL('./leo-placas-pla/admin',API_SYNC),{
+        method:'POST',credentials:'omit',redirect:'error',cache:'no-store',
+        headers:{Authorization:'Bearer '+sessao,'Content-Type':'application/json'},
+        body:JSON.stringify(corpo),signal:AbortSignal.timeout(30000)
+      });
+      if(!resposta.ok||!autorizado())throw Error('Não foi possível consultar o Plá.');
+      const retorno=await resposta.json();
+      if(!autorizado())throw Error('Sessão expirada.');
+      return retorno;
+    }
     return PDArquivos.obter(sessao).then(conteudo=>{
       if(!autorizado())throw Error('A sessão ou a ficha mudou. Reabra Placas Demonstrativas.');
       return PDApp.abrir({
-        conteudo, inicial:structuredClone(anterior), autorizado, transacao,
+        conteudo, inicial:structuredClone(anterior), autorizado, transacao, pla,
         comercial:async()=>{
           if(!autorizado())throw Error('Sessão expirada.');
           const res=await fetch(new URL('./leo-placas-plano-3mm',API_SYNC),{
@@ -66,6 +86,7 @@
           const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
           return new Response(stream).json();
         },
+        abrirPla:new URLSearchParams(location.search).get('area')==='pla',
         abrirCRM:new URLSearchParams(location.search).get('area')==='crm',
         abrirComercial:new URLSearchParams(location.search).get('area')==='comercial',
         base:'./placas/',

@@ -49,13 +49,8 @@ if [ "${1:-}" = "--changed" ]; then
   ALTERADOS=$(git -c core.quotePath=false diff --no-renames --name-only "$BASE" "$CABECA" -- supabase/functions/ \
       publico/placas/crm-dominio.mjs publico/placas/crm-catalogo.mjs) || exit 2
   FUNCOES=()
-  while IFS= read -r caminho; do
-    [ -n "$caminho" ] || continue
-    case "$caminho" in
-      publico/placas/crm-dominio.mjs|publico/placas/crm-catalogo.mjs) fn=leo-sync ;;
-      supabase/functions/*/*) fn="${caminho#supabase/functions/}"; fn="${fn%%/*}" ;;
-      *) echo "Arquivo compartilhado de functions alterado: selecione as functions explicitamente." >&2; exit 2 ;;
-    esac
+  selecionar_funcao() {
+    local fn="$1"
     if [[ "$fn" = _* ]]; then
       echo "Dependencia compartilhada alterada: revise os imports e selecione as functions explicitamente. Nenhum deploy automatico." >&2
       exit 2
@@ -63,9 +58,20 @@ if [ "${1:-}" = "--changed" ]; then
     [[ "$fn" =~ ^[a-z][a-z0-9_-]*$ ]] || { echo "Nome de function invalido; nenhum deploy realizado." >&2; exit 2; }
     if [ ! -f "$RAIZ/$fn/index.ts" ]; then
       echo "$fn: removida do repositorio; nao sera removida nem republicada no servidor automaticamente."
-      continue
+      return 0
     fi
     case " ${FUNCOES[*]:-} " in *" $fn "*) ;; *) FUNCOES+=("$fn") ;; esac
+  }
+  while IFS= read -r caminho; do
+    [ -n "$caminho" ] || continue
+    case "$caminho" in
+      publico/placas/crm-dominio.mjs|publico/placas/crm-catalogo.mjs)
+        selecionar_funcao leo-sync
+        if [ -f "$RAIZ/leo-placas-pla/index.ts" ]; then selecionar_funcao leo-placas-pla; fi
+        ;;
+      supabase/functions/*/*) fn="${caminho#supabase/functions/}"; selecionar_funcao "${fn%%/*}" ;;
+      *) echo "Arquivo compartilhado de functions alterado: selecione as functions explicitamente." >&2; exit 2 ;;
+    esac
   done <<< "$ALTERADOS"
   if [ ${#FUNCOES[@]} -eq 0 ]; then
     echo "Nenhuma function alterada neste push. Nenhum deploy realizado."
@@ -74,6 +80,7 @@ if [ "${1:-}" = "--changed" ]; then
 elif [ ${#FUNCOES[@]} -eq 0 ]; then
   # Execucao manual conserva a opcao explicita de publicar o conjunto.
   FUNCOES=(equipe-auth leo-sync)
+  if [ -f "$RAIZ/leo-placas-pla/index.ts" ]; then FUNCOES+=(leo-placas-pla); fi
 fi
 
 for fn in "${FUNCOES[@]}"; do
@@ -86,28 +93,36 @@ fi
 
 cd "$RAIZ"
 falhou=0
+temporario=""
 for fn in "${FUNCOES[@]}"; do
   [ -f "$fn/index.ts" ] || { echo "$fn: nao existe em supabase/functions"; falhou=1; continue; }
 
   # _shared/cripto.ts sobe junto de quem importa (login e conferencia de cracha).
   # O nome do arquivo tem de ser o CAMINHO RELATIVO que o import usa
   # ("../_shared/cripto.ts"), senao o bundle nao resolve e a function sobe morta.
-  entrada="$fn/index.ts"
+  pacote="$fn"
   args=()
-  if [ "$fn" = leo-sync ] && grep -Fq '../../../publico/placas/crm-dominio.mjs' "$entrada"; then
-    # A API recebe apenas arquivos internos ao pacote. Mantém as mesmas regras
-    # da tela sem duplicar o código no repositório nem enviar a pasta pública.
-    entradaCrm=$(mktemp)
-    trap 'rm -f "$entradaCrm"' EXIT
-    entrada="$entradaCrm"
-    sed 's|\.\./\.\./\.\./publico/placas/crm-dominio\.mjs|./crm-dominio.mjs|g' "$fn/index.ts" > "$entrada"
+  if [ "$fn" = leo-placas-pla ] || { [ "$fn" = leo-sync ] && grep -Fq '../../../publico/placas/crm-dominio.mjs' "$fn/index.ts"; }; then
+    # Os módulos do Plá também importam as regras do CRM entre si. Reescreva
+    # os caminhos apenas no pacote, sem tocar no código da Central ou do Plá.
+    if [ -z "$temporario" ]; then
+      temporario=$(mktemp -d)
+      trap 'rm -rf -- "$temporario"' EXIT
+    fi
+    pacote="$temporario/$fn"
+    mkdir -p "$pacote"
+    while IFS= read -r arquivo; do
+      dep="${arquivo#"$fn/"}"
+      mkdir -p "$(dirname "$pacote/$dep")"
+      sed -E 's#\.\./\.\./\.\./publico/placas/(crm-(dominio|catalogo)\.mjs)#./\1#g' "$arquivo" > "$pacote/$dep"
+    done < <(find "$fn" -type f \( -name '*.ts' -o -name '*.mjs' -o -name '*.js' \) | sort)
     for dep in crm-dominio.mjs crm-catalogo.mjs; do
       arquivo="../../publico/placas/$dep"
-      [ -s "$arquivo" ] || { echo "Falta a dependência $dep de leo-sync." >&2; exit 2; }
-      args+=(-F "file=@$arquivo;filename=$dep;type=application/javascript")
+      [ -s "$arquivo" ] || { echo "Falta a dependência $dep de $fn." >&2; exit 2; }
+      cp "$arquivo" "$pacote/$dep"
     done
   fi
-  args+=(-F "file=@$entrada;filename=index.ts;type=application/typescript")
+  args+=(-F "file=@$pacote/index.ts;filename=index.ts;type=application/typescript")
   # Procura o IMPORT, nao a mencao. Com `grep -q "_shared/cripto.ts"` bastava a
   # palavra aparecer num comentario para o script anexar um arquivo que aquele
   # repositorio nem tem -- e o curl morria com "Failed to open/read local data",
@@ -126,9 +141,11 @@ for fn in "${FUNCOES[@]}"; do
   # Inclui os módulos TypeScript e JavaScript da function, também dependências
   # transitivas. Inspecionar apenas imports do index deixava módulos de fora.
   while IFS= read -r arquivo; do
-    dep="${arquivo#"$fn/"}"
-    args+=(-F "file=@$arquivo;filename=$dep;type=application/typescript")
-  done < <(find "$fn" -type f \( -name '*.ts' -o -name '*.mjs' -o -name '*.js' \) ! -path "$fn/index.ts" | sort)
+    dep="${arquivo#"$pacote/"}"
+    tipo=application/typescript
+    case "$dep" in crm-dominio.mjs|crm-catalogo.mjs) tipo=application/javascript ;; esac
+    args+=(-F "file=@$arquivo;filename=$dep;type=$tipo")
+  done < <(find "$pacote" -type f \( -name '*.ts' -o -name '*.mjs' -o -name '*.js' \) ! -path "$pacote/index.ts" | sort)
 
   # POST /functions/deploy com uma parte `metadata` em JSON. O caminho antigo
   # (PATCH /functions/<slug> com os campos na query string) responde

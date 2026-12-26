@@ -1,0 +1,161 @@
+import {inicial,aplicar,fases} from '../../../publico/placas/crm-dominio.mjs';
+import {atender} from './dialogo.mjs';
+import {classificar} from './classificar.mjs';
+import {autorizar} from './dono.mjs';
+import {config,entradas,verificar,assinado,pseudonimo,responder} from './meta.mjs';
+
+const nomes={wa:'WhatsApp',ig:'Instagram Direct'};
+const exemplos={
+  kit:['KIT09','40 cm','2 kits','Sim'],
+  pisos:['Piso para o balcão','Sim','30 cm','2 placas','Sim'],
+  financeiro:['Já paguei no Pix'],espessura:['Quero placas de acrílico de 2 mm']
+};
+const cabecalhos={'Cache-Control':'no-store','Access-Control-Allow-Origin':'https://leogpereira-afk.github.io',
+ 'Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Allow-Methods':'OPTIONS, POST'};
+const json=(valor,status=200)=>Response.json(valor,{status,headers:cabecalhos});
+const erro=status=>json({erro:'Solicitação indisponível.'},status);
+const id=()=>crypto.randomUUID().toUpperCase();
+const hoje=ms=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date(ms));
+const janela=(instante,ms)=>Number.isSafeInteger(instante)&&instante<=ms+30000&&ms-instante<86400000;
+function simular(canal,exemplo,dia){
+  const ref=id(),referenciaCanal=id(),turnos=[];
+  let estado=inicial(),pendencia,humano;
+  for(const texto of exemplos[exemplo]){
+    const r=atender(estado,{ref,referenciaCanal,canal:nomes[canal],evento:id(),hoje:dia,
+      texto,intencao:classificar(texto),pendencia});
+    estado=r.novo;pendencia=r.pendencia;humano=r.humano;
+    turnos.push({entrada:texto,resposta:r.resposta});
+  }
+  const o=estado.crm_oportunidades[0];
+  return {turnos,humano,ficha:{canal:o.canal,segmento:o.segmento,fase:o.fase,proximo:o.proximo,
+    responsavel:o.responsavel,linhas:o.linhas}};
+}
+async function conferir(cfg){
+  const wa=cfg.id==='wa';
+  const url=wa?'https://graph.facebook.com/v27.0/'+cfg.conta+'?fields=id,display_phone_number':
+    'https://graph.instagram.com/v27.0/me?fields=user_id,username';
+  const r=await fetch(url,{headers:{Authorization:'Bearer '+cfg.token},redirect:'error',
+    credentials:'omit',signal:AbortSignal.timeout(5000)});
+  if(!r.ok)return false;
+  const v=await r.json();
+  return wa?v.id===cfg.conta&&String(v.display_phone_number).replace(/\D/g,'')==='5538998647971':
+    String(v.user_id)===cfg.conta&&v.username==='placasdemonstrativas.shop';
+}
+async function administrar(req,env,rpc,agora){
+  if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cabecalhos});
+  if(req.method!=='POST')return erro(405);
+  if(!await autorizar(req.headers.get('authorization'),env('EQUIPE_JWT_SECRET'),env('LEO_USUARIO')||'leonardo'))return erro(401);
+  const b=await req.json().catch(()=>null);
+  const campos={status:1,pausar:2,retomar:2,simular:3};
+  if(!b||typeof b.acao!=='string'||!Object.hasOwn(campos,b.acao)||Object.keys(b).length!==campos[b.acao])return erro(400);
+  const {acao,canal,exemplo}=b;
+  if(acao!=='status'&&(typeof canal!=='string'||!Object.hasOwn(nomes,canal)))return erro(400);
+  if(acao==='simular'){
+    if(typeof exemplo!=='string'||!Object.hasOwn(exemplos,exemplo))return erro(400);
+    return json(simular(canal,exemplo,hoje(agora())));
+  }
+  if(acao==='retomar'){
+    const cfg=config(env,canal);
+    if(!cfg.habilitado||!await conferir(cfg))return erro(409);
+  }
+  const s=await rpc(acao,canal?{canal}:{});
+  const canais=s.canais.map(c=>{
+    const {habilitado,pendencias}=config(env,c.id);
+    return {...c,habilitado,pendencias};
+  });
+  return json({motor:'IA local para reconhecer a intenção e respostas guiadas pelo catálogo',canais});
+}
+
+// O código de passagem entre os perfis é um segredo de uso único. O banco
+// recebe só seu derivado. Nome, telefone e conteúdo nunca são chaves de união.
+const chaveTroca=(cfg,codigo)=>pseudonimo({...cfg,id:'ponte',conta:'pla'},'troca',codigo);
+const vazio=()=>({codigo:'',lado:0,quantidade:0,espera:''});
+function desejaMigrar(canal,texto){
+  const para=canal==='ig'?'(?:whatsapp|whats|zap)':'(?:instagram|direct|insta)';
+  return new RegExp('^(?:(?:quero|posso|vamos) )?(?:continuar|seguir|migrar|falar|ir|passar) (?:pelo|para o|pro|no) '+para+'[?.! ]*$','i').test(texto.trim());
+}
+export function criar({env,rpc,enviar,agora=Date.now}){
+  async function processar(cfg,m){
+    if(!janela(m.instante,agora()))return;
+    const canal=cfg.id;
+    const conversa=await pseudonimo(cfg,'conversa',m.origem),evento=await pseudonimo(cfg,'evento',m.id);
+    const ids={canal,conversa,evento};
+    const passagem=m.texto.trim().toUpperCase().match(/^PLA-([0-9A-F]{32})$/);
+    if(passagem)ids.troca=await chaveTroca(cfg,passagem[1]);
+    for(let i=0;i<3;i++){
+      const info=await rpc('ler',ids);
+      const {estado,pendencia}=info;
+      if(info.pausado!==false||info.duplicado||info.ultimo>m.instante||estado.eventos.some(x=>x.id===evento))return;
+      const anterior=estado.eventos.find(e=>e.referenciaCanal===conversa&&e.canal===nomes[canal])?.ref;
+      if(passagem&&(!info.vinculo||anterior&&info.vinculo!==anterior))return;
+      const ref=anterior||info.vinculo||id();
+      const o=estado.crm_oportunidades.find(o=>o.ref===ref);
+      const base={canal:nomes[canal],referenciaCanal:conversa,evento,ref};
+      const destino=canal==='wa'?'ig':'wa';
+      const migrar=desejaMigrar(canal,m.texto)&&(!o||(!o.pago&&!o.os&&!o.aceita&&!o.pedido&&!o.bloqueio&&
+        !o.pendentes.length&&fases.slice(0,2).includes(o.fase)));
+      let r,oferta;
+      if(o&&(passagem||o.canal!==base.canal||o.referenciaCanal!==conversa)){
+        const novo=aplicar(estado,{tipo:'canal',...base,versao:o.versao,confirmarVinculo:true});
+        const original=info.pendenciaOrigem;
+        const livre=!o.pago&&!o.os&&!o.aceita&&!o.pedido&&!o.bloqueio&&!o.pendentes.length&&
+          fases.slice(0,2).includes(o.fase)&&(!o.linhas.length||original?.espera==='confirmacao');
+        const repetir={quantidade:'Qual é a quantidade?',lado:'Você prefere 30 × 30 ou 40 × 40 cm?',
+          confirmacao:'Confirma os itens que acabamos de conferir?',sugestao:'Quer cotar o modelo sugerido?'};
+        const pergunta=livre?repetir[original?.espera]||'Qual modelo você quer cotar?':'A equipe vai acompanhar a mesma ficha.';
+        r={novo,resposta:passagem?'Seu atendimento continua por aqui. '+pergunta:'',
+          humano:!livre,pendencia:livre&&original?original:{...vazio(),espera:livre?'modelo':'equipe'}};
+      }else{
+        const texto=migrar?'Oi':m.texto;
+        r=migrar&&o?{novo:aplicar(estado,{tipo:'canal',...base,versao:o.versao}),humano:false}:
+          atender(estado,{...base,hoje:hoje(agora()),texto,intencao:classificar(texto),pendencia});
+        if(migrar&&!r.humano){
+          const ativo=config(env,destino).habilitado&&(await rpc('status',{})).canais.some(c=>c.id===destino&&!c.pausado);
+          r.pendencia=pendencia??vazio();
+          if(ativo){
+            const codigo=id().replaceAll('-','');
+            oferta=await chaveTroca(cfg,codigo);
+            const chave='PLA-'+codigo;
+            r.resposta=destino==='wa'?'Para continuar no WhatsApp, envie a mensagem deste link em até 15 minutos. https://wa.me/5538998647971?text='+chave:
+              'Envie este código no Direct de @placasdemonstrativas.shop em até 15 minutos. Use só no perfil da marca.\n'+chave;
+          }else r.resposta='O Plá está indisponível por lá. Podemos continuar por aqui?';
+        }
+      }
+      const pode=Boolean(r.resposta)&&janela(m.instante,agora());
+      const gravado=await rpc('registrar',{...ids,...(oferta?{oferta}:{}),ref,instante:m.instante,
+        revisao:estado.revisao,novo:r.novo,pendencia:r.pendencia,humano:r.humano,responder:pode});
+      if(!gravado.ok)continue;
+      if(!gravado.enviar||!pode)return;
+      let sucesso=false;
+      try{
+        if(janela(m.instante,agora()))sucesso=await (enviar?enviar(canal,m.origem,r.resposta):responder(cfg,m.origem,r.resposta));
+      }catch{/* Entrega incerta. Evitar o reenvio de uma resposta que pode ter chegado. */}
+      await rpc('finalizar',{evento,sucesso:sucesso===true});
+      return;
+    }
+    throw Error('Revisão concorrente');
+  }
+  return async req=>{
+    try{
+      const url=new URL(req.url),rota=url.pathname.replace(/\/$/,'').split('/').pop();
+      if(rota==='admin')return await administrar(req,env,rpc,agora);
+      if(!Object.hasOwn(nomes,rota))return erro(404);
+      const cfg=config(env,rota);
+      if(req.method==='GET'){
+        const valor=verificar(cfg,url.searchParams);
+        return valor?new Response(valor,{headers:{'Cache-Control':'no-store'}}):erro(403);
+      }
+      if(req.method!=='POST')return erro(405);
+      const limite=2*1024*1024;
+      if(Number(req.headers.get('content-length'))>limite)return erro(413);
+      const bytes=new Uint8Array(await req.arrayBuffer());
+      if(bytes.length>limite)return erro(413);
+      if(!await assinado(cfg,bytes,req.headers.get('x-hub-signature-256')))return erro(403);
+      if(!cfg.habilitado)return erro(409);
+      let dados;
+      try{dados=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}catch{return erro(400);}
+      for(const msg of entradas(cfg,dados))await processar(cfg,msg);
+      return json({ok:true});
+    }catch{return erro(503);}
+  };
+}

@@ -112,11 +112,11 @@
     };
     const img=p=>C.imagens?.[p] || op.base+p;
     const local=!!op.local;
-    let aba=op.abrirCRM?2:op.abrirComercial?10:0, busca='', grupo='', timer, relogio;
+    let aba=op.abrirCRM?2:op.abrirComercial?10:op.abrirPla?3:0, busca='', grupo='', timer, relogio;
     const host=document.createElement('div');
     host.id='pd-painel';
     const root=host.attachShadow({mode:'open'});
-    root.innerHTML=`${op.css?'<style>'+op.css+'</style>':'<link rel="stylesheet" href="'+op.base+'estilo.css?v=88bfbb40f70c">'}
+    root.innerHTML=`${op.css?'<style>'+op.css+'</style>':'<link rel="stylesheet" href="'+op.base+'estilo.css?v=c2489dd59247">'}
       <dialog class="painel" aria-label="Placas Demonstrativas">
         <header class="barra" id="areas">
           <div class="pd-logo"><img src="${h(img('logo.svg'))}" alt="Placas Demonstrativas">${atalho('menu','','fechar','','pd-alterna')}</div>
@@ -324,6 +324,7 @@
           </section>
           <section class="pd-quadro"><div class="pd-sub"><h3>Iniciar atendimento</h3>${btn('novo','Outros canais','texto')}</div>
             <div class="pd-entradas">${canaisEntrada.map(([nome,id],i)=>`<button type="button" data-acao="entrada" data-valor="${nome}"><span class="rede cor${i}">${ico(id,20)}</span>${nome}${ico('abrir',16)}</button>`).join('')}</div>
+            <div class="pd-pla-atalho">${atalho('aba',3,3,'Acompanhar o Plá')}</div>
           </section>
         </div>
         <section class="pd-pilotos">
@@ -560,29 +561,119 @@
       baixar('Referencia-3mm-'+nome+'.csv','\uFEFF'+csv,'text/csv;charset=utf-8');
     }
     function atendimento(){
-      main.innerHTML=tit('Atendimento com IA','Comece com atendimento humano e zero respostas cobradas. A IA está em estudo. Nenhum serviço de IA contratado por este painel.')+`
-        <article class="cartao bloco"><h3>Plá · Simulação por regras</h3>
-        ${campo('pergunta','Mensagem de teste','','text','maxlength="240" placeholder="Ex.: MDF ou KIT01 30 x 30 cm"')}<p id="resposta" aria-live="polite"></p>
+      const canaisPla={wa:'WhatsApp',ig:'Instagram Direct'};
+      const exemplos={pisos:'Pisos',kit:'Kit de placas',financeiro:'Cliente disse “paguei”',espessura:'Espessura diferente'};
+      main.innerHTML=tit('Plá · Atendimento IA','Acompanhe as conversas recebidas, as respostas e o encaminhamento ao CRM.',btn('aba','Abrir CRM','',2))+`
+        <div class="pd-pla">
+          <div class="pd-sub"><h3>Canais de atendimento</h3><button type="button" data-pla-atualizar>${ico('atualizar',15)} Atualizar</button></div>
+          <div id="pla-status" aria-live="polite"></div>
+          <section class="cartao pd-pla-teste">
+            <div class="pd-sub"><div><h3>Simular conversa</h3><small>Exemplos fictícios. Nenhuma mensagem é enviada e a ficha de teste não é salva.</small></div>
+              ${selecao('plaCanal','Canal de teste','<option value="wa" selected>WhatsApp</option><option value="ig">Instagram Direct</option>')}</div>
+            <div class="acoes">${Object.entries(exemplos).map(([id,rotulo])=>`<button type="button" data-pla-exemplo="${id}" aria-pressed="false">${rotulo}</button>`).join('')}</div>
+            <div id="pla-resultado" aria-live="polite"></div>
+          </section>
+          <small>Preço e frete sob consulta. A equipe confere o pagamento na origem e autoriza cada OS.</small>
+        </div>
+        <details class="cartao pd-pla-apoio"><summary>Treinamento, instruções e custos do Nuvem Chat</summary>
+        <div class="pd-pla-treino">
+        <article class="cartao bloco"><h3>Respostas de treinamento no navegador</h3>
+        ${campo('pergunta','Mensagem fictícia, sem dados de clientes','','text','maxlength="240" placeholder="Ex.: MDF ou KIT01 30 x 30 cm"')}<p id="resposta" aria-live="polite"></p>
         <div class="acoes">${O.temas.map(([pal,k])=>btn('produto',pal,'',k)).join('')}</div></article>
         <div class="dupla"><div><article class="cartao bloco">
         <div class="rotulo">01 / CONFIGURAÇÃO</div><h3>Assistente de vendas</h3>
-        <p>Revise os blocos de Preferências, Biblioteca e Atendimento humano. Use apenas o simulador enquanto a operação não aprovar a ativação e os custos.</p>
+        <p>Use as orientações para treinar a equipe e conferir a linguagem do Plá.</p>
         <blockquote>Olá! Sou o assistente virtual da Placas Demonstrativas. Qual produto você quer mostrar aos clientes da sua loja?</blockquote>
         <div class="acoes">${btn('texto','Ler orientações','primario','atendimento')}${btn('baixar','Baixar instruções','','atendimento')}</div></article>
         <article class="cartao bloco"><div class="rotulo">02 / VALIDAÇÃO</div><h3>15 conversas para testar</h3>
-        <p>Abra Chat › Configurações › Testar. A IA deve identificar modelo, medida e quantidade. A equipe assume preço, prazo, frete, personalização, pagamento e pós-venda. Se a transferência não funcionar, mantenha atendimento manual.</p>
+        <p>Confira se o Plá identifica modelo, medida e quantidade. A equipe assume preço, prazo, frete, personalização, pagamento e pós-venda. Se a transferência não funcionar, mantenha atendimento manual.</p>
         <div class="acoes">${btn('texto','Ver casos','','testes')}${btn('baixar','Baixar roteiro','','testes')}</div></article>
-        <article class="cartao bloco"><div class="rotulo">03 / APÓS APROVAÇÃO</div><h3>Automação do WhatsApp</h3>
-        <p>Teste o recebimento no WhatsApp Business e valide o portfólio da Meta. Depois da aprovação do piloto, confira o catálogo visível e conecte o WhatsApp em Canais. Só anuncie resposta automática no Instagram após validar a opção na conta.</p>
+        <article class="cartao bloco"><div class="rotulo">03 / REFERÊNCIA</div><h3>Nuvem Chat e WhatsApp</h3>
+        <p>O Nuvem Chat é uma opção separada da loja. Confira se já existe outro robô ativo no número para evitar respostas em duplicidade.</p>
         ${link('https://atendimento.nuvemshop.com.br/pt_BR/configure-seu-assistente/como-conectar-meu-assistente-virtual-do-nuvem-chat-ao-whatsapp','Ver instruções oficiais')}</article></div>
-        <aside><article class="cartao bloco"><h3>Simulador de custo mensal</h3>
+        <aside><article class="cartao bloco"><h3>Simulador mensal do Nuvem Chat</h3>
         <p>Plano atual · Começo, R$ 0/mês. Compare o custo de respostas pagas. Esta simulação não ativa mensagens, altera o plano nem contrata serviços.</p>
         ${selecao('plano','Plano para simular',opts(M.planos,'Começo'))}
         ${campo('mensagens','Respostas cobradas no mês',0,'number','min="0" max="1000000" required')}
         <div class="nota" id="custo" role="status"></div>
         <div id="comparativo" aria-live="polite"></div>
         <p>Estimativa de 17/12/2026. Confira as tarifas antes de ativar. Linha, Meta, domínio, aplicativos e taxas de venda ficam à parte.</p>
-        ${link('https://www.nuvemshop.com.br/planos-e-precos','Planos da Nuvemshop')}<br>${link('https://atendimento.nuvemshop.com.br/pt_BR/ativar-nuvem-chat/qual-o-custo-do-nuvem-chat','Tarifas do Nuvem Chat')}</article></aside></div>`;
+        ${link('https://www.nuvemshop.com.br/planos-e-precos','Planos da Nuvemshop')}<br>${link('https://atendimento.nuvemshop.com.br/pt_BR/ativar-nuvem-chat/qual-o-custo-do-nuvem-chat','Tarifas do Nuvem Chat')}</article></aside></div></div></details>`;
+      const status=$('#pla-status'),resultado=$('#pla-resultado'),atualizar=$('[data-pla-atualizar]');
+      const valido=()=>aba===3&&status.isConnected&&op.autorizado();
+      const controles=$$('[data-pla-exemplo]'),canalTeste=$('[name=plaCanal]');
+      const inteiro=n=>Number.isSafeInteger(n)&&n>=0;
+      function cartao(c){
+        if(!c||!Object.hasOwn(canaisPla,c.id)||typeof c.habilitado!=='boolean'||typeof c.pausado!=='boolean'
+          ||![c.recebidas,c.enviadas,c.pendentes].every(inteiro)||!Array.isArray(c.pendencias)
+          ||!c.pendencias.every(p=>typeof p==='string')||(c.ultima!==null&&
+          (typeof c.ultima!=='string'||!Number.isFinite(Date.parse(c.ultima)))))throw Error('Canal inválido.');
+        const wa=c.id==='wa',nome=canaisPla[c.id];
+        const conta=wa?O.linha.replace(/^(\d{2})(\d{5})(\d{4})$/,'($1) $2-$3'):'@'+O.perfil;
+        const pronto=c.habilitado&&!c.pendencias.length;
+        const [situacao,classe]=!pronto?['Configuração pendente','atencao']:c.pausado?['Pausado','espera']:
+          !c.recebidas?['Aguardando mensagem','espera']:c.enviadas?['Respostas registradas','ok']:['Entrada registrada','espera'];
+        const ultima=c.ultima?new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}).format(new Date(c.ultima)):'Sem registro';
+        const detalhe=!pronto?`<div class="pd-pla-falta"><strong>${wa?'Autorize o número comercial na Meta.':'Autorize as mensagens do perfil profissional na Meta.'}</strong>
+          ${c.pendencias.length?`<ul>${c.pendencias.map(p=>`<li>${h(p)}</li>`).join('')}</ul>`:''}</div>`:
+          c.pausado?'<small>Retome para permitir novas respostas automáticas.</small>':
+          !c.recebidas?'<small>Faça um teste a partir de outra conta para verificar a entrada.</small>':'';
+        return `<article class="cartao" data-pla-canal="${c.id}">
+          <div class="pd-pla-topo"><span class="rede cor${wa?0:1}">${ico(wa?'wa':8,20)}</span>
+            <div><strong>${nome}</strong><small>${h(conta)}</small></div>
+            <span class="pd-pla-chip ${classe}">${situacao}</span></div>
+          <dl>${[['Recebidas',c.recebidas],['Enviadas',c.enviadas],['Pendentes',c.pendentes]].map(([k,v])=>`<div><dt>${k}</dt><dd>${v.toLocaleString('pt-BR')}</dd></div>`).join('')}</dl>
+          ${detalhe}
+          <div class="pd-sub"><small>Última entrada · ${h(ultima)}</small>
+          ${pronto?`<button type="button" data-pla-alterar="${c.pausado?'retomar':'pausar'}" aria-label="${c.pausado?'Retomar':'Pausar'} o Plá no ${nome}">${c.pausado?'Retomar':'Pausar'}</button>`:''}</div></article>`;
+      }
+      async function consultar(acao='status',canal){
+        if(!valido()||atualizar.disabled)return;
+        atualizar.disabled=true;
+        status.innerHTML='<p role="status">Consultando os canais…</p>';
+        try{
+          const dados=await op.pla(acao,canal?{canal}:{});
+          if(!valido())return;
+          if(typeof dados?.motor!=='string'||!Array.isArray(dados.canais)||dados.canais.length!==2)throw Error('Status inválido.');
+          const cards=['wa','ig'].map(id=>cartao(dados.canais.find(c=>c.id===id))).join('');
+          status.innerHTML=`<div class="pd-pla-cards">${cards}</div><small>${h(dados.motor)} · Horários de Brasília</small>`;
+        }catch{
+          if(valido())status.innerHTML='<p role="alert">Sem confirmação dos canais. Confira o acesso à Central e clique em Atualizar antes de tentar de novo.</p>';
+        }finally{if(valido())atualizar.disabled=false}
+      }
+      atualizar.onclick=()=>consultar();
+      status.onclick=e=>{
+        const b=e.target.closest('[data-pla-alterar]');
+        if(b)consultar(b.dataset.plaAlterar,b.closest('[data-pla-canal]').dataset.plaCanal);
+      };
+      canalTeste.onchange=()=>{
+        resultado.replaceChildren();
+        for(const b of controles)b.setAttribute('aria-pressed','false');
+      };
+      for(const botao of controles)botao.onclick=async()=>{
+        if(!valido()||canalTeste.disabled)return;
+        for(const b of controles){b.disabled=true;b.setAttribute('aria-pressed',String(b===botao))}
+        canalTeste.disabled=true;
+        resultado.innerHTML='<p>Montando a conversa de teste…</p>';
+        try{
+          const {turnos,ficha,humano}=await op.pla('simular',{canal:canalTeste.value,exemplo:botao.dataset.plaExemplo});
+          if(!valido())return;
+          if(!Array.isArray(turnos)||!turnos.length||typeof humano!=='boolean'||!Array.isArray(ficha?.linhas)
+            ||ficha.linhas.some(l=>!todos.includes(l.sku)||!inteiro(l.qtd)||!l.qtd))throw Error('Simulação incompleta.');
+          const itens=ficha.linhas.map(l=>l.qtd+' × '+l.sku).join(' · ');
+          const dados=[['Canal',ficha.canal],['Segmento',ficha.segmento],['Fase',ficha.fase],
+            ['Próximo passo',ficha.proximo],['Responsável',ficha.responsavel],['Itens',itens]];
+          resultado.innerHTML=`<div class="pd-pla-resultado"><div class="pd-pla-dialogo">
+            ${turnos.map(t=>`<div><strong>Cliente</strong>${h(t.entrada)}</div><div><strong>Plá</strong>${h(t.resposta||'Sem resposta automática.')}</div>`).join('')}</div>
+            <div><h3>Prévia da ficha</h3>${humano?'<span class="pd-pla-chip atencao">Revisão humana</span>':''}
+            <dl>${dados.map(([k,v])=>`<div><dt>${k}</dt><dd>${h(v||'A definir')}</dd></div>`).join('')}</dl></div></div>`;
+        }catch{
+          if(valido())resultado.innerHTML='<p role="alert">Não foi possível simular esta conversa. Confira a conexão e tente novamente.</p>';
+        }finally{
+          if(valido()){for(const b of controles)b.disabled=false;canalTeste.disabled=false}
+        }
+      };
+      consultar();
       $('[name=pergunta]').oninput=e=>$('#resposta').textContent=O.orientar(e.target.value,produtos);
       function simular(){
         const plano=$('[name=plano]').value, qtd=$('[name=mensagens]');
@@ -599,14 +690,14 @@
     }
     function canais(){
       const c=d.canais;
-      main.innerHTML=tit('Canais de venda','Salve os destinos já confirmados. Os atalhos abrem a página oficial de cada canal.')+`
+      main.innerHTML=tit('Canais de venda','Salve os destinos já confirmados. Os atalhos abrem a página oficial de cada canal.',btn('aba','Acompanhar o Plá','primario',3))+`
         <div class="dupla"><div>
         <article class="cartao bloco"><div class="rotulo">LOJA PUBLICADA</div><h3>Nuvemshop · Começo · R$ 0/mês</h3>
         <p>${produtos.length} produtos sob consulta. Use a aba CRM e pedidos para acompanhar as vendas de 3 mm. Revise com a Impresilk os dados fiscais, o recebimento, a nota e o frete antes de vender.</p>
         <div class="acoes">${link(loja(),'Abrir loja')}${link(admin,'Painel da loja')}${btn('csv','Cadastro manual')}</div></article>
-        <article class="cartao bloco"><h3>WhatsApp Business · DDD ${h((d.canais.telefone||O.linha).slice(0,2))}</h3><p>Botão publicado no site. A automação de mensagens depende da integração da conta empresarial.</p>
+        <article class="cartao bloco"><h3>WhatsApp Business · DDD ${h((d.canais.telefone||O.linha).slice(0,2))}</h3><p>Botão publicado no site. Confira o recebimento e as respostas do Plá em Atendimento IA.</p>
         <div class="acoes">${c.telefone?link(whats(),'Abrir WhatsApp'):''}${link('https://flexempresas.claro.com.br/','Claro Empresas')}${link('https://vivo.com.br/para-empresas/produtos-e-servicos/servicos-essenciais/movel/planos-lite','Vivo Empresas')}</div></article>
-        <article class="cartao bloco"><h3>Instagram</h3><p>Oito segmentos publicados com o Plá. Comece atendendo as mensagens do Direct manualmente.</p>
+        <article class="cartao bloco"><h3>Instagram</h3><p>Oito segmentos publicados com o Plá. Acompanhe a configuração das mensagens privadas em Atendimento IA.</p>
         <div class="acoes">${btn('aba','Ver carrosséis','primario',8)}${btn('texto','Bio e calendário','','instagram')}${link(rede(),'Abrir perfil')}</div></article>
         </div><aside><form id="canais" class="cartao bloco"><h3>Atalhos da operação</h3>
         <p>Este registro não cria contas nem conecta a IA.</p>
