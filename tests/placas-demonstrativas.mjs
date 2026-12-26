@@ -829,3 +829,22 @@ test('o simulador abre o CRM com o tamanho selecionado sem criar pedido nem tran
   assert.equal(a.run('emp.placasDemonstrativas'),undefined);
   a.sair();
 });
+
+test('Projeto especial inclui Placas entre Universe Imports e Portal dos Bosques, com entrada pela Impresilk',()=>{
+  const a=app();
+  a.run("atual='inicio';filtro.empresaId='b';menu()");
+  const nav=a.document.querySelector('#nav');
+  const pd=nav.querySelector('[data-pd-comando]');
+  assert.equal(nav.querySelectorAll('[data-pd-comando]').length,1);
+  assert.equal(pd.previousElementSibling.querySelector('.tx').textContent,'Universe Imports');
+  assert.equal(pd.nextElementSibling.querySelector('.tx').textContent,'Portal dos Bosques');
+  const blocos=[...nav.children];
+  const grupo=blocos.slice(0,blocos.indexOf(pd)).filter(el=>el.classList.contains('sep')).at(-1);
+  assert.equal(grupo.textContent,'Projeto especial');
+  pd.click();
+  assert.equal(a.run('filtro.empresaId'),'a');
+  assert.equal(a.operacao().autorizado(),true);
+  assert.equal(a.operacao().abrirCRM,false);
+  assert.equal(a.operacao().abrirComercial,false);
+  assert.equal(a.run('emp.placasDemonstrativas'),undefined);
+});

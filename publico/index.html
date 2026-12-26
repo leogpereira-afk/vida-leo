@@ -2551,9 +2551,12 @@ function menu(){
       b.onclick=()=>window.open(m.url,'_blank','noopener');}
     else {b.onclick=()=>irTela(m.id);if(selecionado)b.setAttribute('aria-current','page')}
     nav.appendChild(b);
-    if(m.id==='empresas' && typeof E!=='undefined' && E?.empresasPJ?.some(e=>globalThis.PDCentral?.alvo(e))){
-      const pd=el('<button type="button" data-pd-comando><span class="ic" aria-hidden="true">◩</span><span class="tx">Placas Demonstrativas</span></button>');
+    if(m.id==='minaslab'){
+      nav.appendChild(atalhoUniverseImports('menu'));
+      const pd=el('<button type="button" data-pd-comando><span class="ic" aria-hidden="true">🪧</span><span class="tx">Placas Demonstrativas</span></button>');
+      pd.title='Placas Demonstrativas · Comando, catálogo, CRM e pedidos';
       pd.onclick=()=>{
+        if(!globalThis.PDCentral)return alert('Atualize a Central para carregar Placas Demonstrativas.');
         const emp=empresaLista('').find(globalThis.PDCentral.alvo);
         if(!emp)return alert('Confira a ficha da Impresilk em Empresas.');
         alternarMenu(false);
@@ -2563,7 +2566,6 @@ function menu(){
       };
       nav.appendChild(pd);
     }
-    if(m.id==='minaslab')nav.appendChild(atalhoUniverseImports('menu'));
   });
 }
 function indiceDaTela(pagina){
