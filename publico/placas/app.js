@@ -16,7 +16,7 @@
   const tit = (a,b,c='')=>`<div class="cab"><div><h2>${a}</h2><p>${b}</p></div>${c}</div>`;
   const campo = (nome,rotulo,valor='',tipo='text',attrs='')=>`<label>${h(rotulo)}<input type="${tipo}" name="${nome}" value="${h(valor)}" ${attrs}></label>`;
   const selecao = (nome,rotulo,opcoes)=>`<label>${rotulo}<select name="${nome}">${opcoes}</select></label>`;
-  const abas = ['Comando','Catálogo','CRM e pedidos','Atendimento IA','Canais','Marca','Kits','Histórico','Instagram','Mercado','Comercial'];
+  const abas = ['Comando','Catálogo','CRM e pedidos','Atendimento IA','Canais','Marca','Kits','Histórico','Instagram','Mercado','Comercial','Vendas e previsão'];
   const icones={
     0:'M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z',
     1:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
@@ -29,6 +29,7 @@
     8:'M8 3h8a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5V8a5 5 0 0 1 5-5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0M17.4 6.7h.01',
     9:'M3 19h18M3 14l6-6 4 4 7-7M14 5h6v6',
     10:'M4 4h16v16H4zM4 10h16M9 10v10m5-10v10M4 15h16',
+    11:'M3 3v18h18M8 16v-4m5 4V5m5 11V9',
     busca:'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5',
     mais:'M5 12h14M12 5v14',abrir:'M5 12h14m-6-6 6 6-6 6',ir:'M6 18 18 6M7 6h11v11',
     voltar:'M19 12H5l6-6M5 12l6 6',menu:'M3 6h18M3 12h18M3 18h18',fechar:'m6 6 12 12M6 18 18 6',
@@ -43,7 +44,7 @@
   };
   const ico=(id,n=18)=>`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icones[id]}"/></svg>`;
   const atalho=(acao,valor,icone,texto,classe='')=>`<button type="button" data-acao="${acao}" data-valor="${h(valor)}" class="${classe}">${ico(icone)}${h(texto)}</button>`;
-  const gruposMenu=[['Operação',[0,2,3,7]],['Vendas',[1,6,10,9]],['Presença digital',[4,8,5]]];
+  const gruposMenu=[['Operação',[0,2,3,7]],['Vendas',[11,1,6,10,9]],['Presença digital',[4,8,5]]];
   const canaisEntrada=[['WhatsApp','wa'],['Instagram Direct',8],['Nuvemshop','loja'],['Mercado Livre','sacola']];
   const dataSP=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());
   const dataBR=v=>v.split('-').reverse().join('/');
@@ -112,11 +113,11 @@
     };
     const img=p=>C.imagens?.[p] || op.base+p;
     const local=!!op.local;
-    let aba=op.abrirCRM?2:op.abrirComercial?10:op.abrirPla?3:0, busca='', grupo='', timer, relogio;
+    let aba=op.abrirCRM?2:op.abrirComercial?10:op.abrirPla?3:op.abrirVendas?11:0, busca='', grupo='', timer, relogio;
     const host=document.createElement('div');
     host.id='pd-painel';
     const root=host.attachShadow({mode:'open'});
-    root.innerHTML=`${op.css?'<style>'+op.css+'</style>':'<link rel="stylesheet" href="'+op.base+'estilo.css?v=c2489dd59247">'}
+    root.innerHTML=`${op.css?'<style>'+op.css+'</style>':'<link rel="stylesheet" href="'+op.base+'estilo.css?v=6a34dcaa246b">'}
       <dialog class="painel" aria-label="Placas Demonstrativas">
         <header class="barra" id="areas">
           <div class="pd-logo"><img src="${h(img('logo.svg'))}" alt="Placas Demonstrativas">${atalho('menu','','fechar','','pd-alterna')}</div>
@@ -253,14 +254,14 @@
     function render(codigo,extra={}){
       $$('.barra nav button,.pd-mobile button').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.valor)===aba)));
       $('#pd-atual').textContent=abas[aba];
-      [inicio,catalogo,()=>crm(codigo,extra),atendimento,canais,identidade,combinacoes,historico,instagram,mercado,comercial][aba]();
+      [inicio,catalogo,()=>crm(codigo,extra),atendimento,canais,identidade,combinacoes,historico,instagram,mercado,comercial,vendas][aba]();
     }
     function crm(codigo,extra){
       const elemento=document.createElement('section');
       elemento.setAttribute('data-pd-crm','');
       elemento.setAttribute('aria-label','CRM e pedidos');
       main.replaceChildren(elemento);
-      import('./crm-ui.mjs?v=c39d6775fd98').then(m=>{
+      import('./crm-ui.mjs?v=4bcdc9fac9f5').then(m=>{
         if(!elemento.isConnected||!op.autorizado())return;
         if(typeof op.transacao!=='function')throw Error('Sessão indisponível.');
         return m.montar(elemento,{transacao:consultar,codigo,autorizado:op.autorizado,...extra});
@@ -285,6 +286,25 @@
     const rede=()=>'https://www.instagram.com/'+(d.canais.instagram||O.perfil)+'/';
     const drive='https://drive.google.com/drive/folders/1sKh8ajBVAG0wxV3vppnlynPqAKnBrgI6';
     let documentoComercial;
+    async function vendas(){
+      const el=document.createElement('section');
+      el.className='pd-va';
+      el.setAttribute('aria-label','Vendas e previsão');
+      el.innerHTML='<p role="status">Consultando vendas validadas no CRM…</p>';
+      main.replaceChildren(el);
+      const vigente=()=>op.autorizado()&&el.isConnected&&aba===11;
+      try{
+        const [{montarVendas},estado,plano]=await Promise.all([
+          import('./vendas-painel.mjs?v=ea2ead8bdbba'),consultar(),
+          (documentoComercial??=op.comercial()).catch(()=>{documentoComercial=undefined;return null})
+        ]);
+        if(!vigente())return;
+        const imagens=Object.fromEntries(produtos.map(p=>[p.codigo,img(p.imagem)]));
+        montarVendas(el,{estado,metas:plano?.metas,hoje:dataSP(),imagens,baixar,vigente});
+      }catch{
+        if(vigente())el.innerHTML='<p role="alert">Não foi possível ler as vendas. Confira a conexão e a sessão.</p>'+btn('aba','Tentar novamente','',11);
+      }
+    }
     async function comercial(){
       main.innerHTML='<div role="status" class="cartao bloco">Carregando o plano comercial…</div>';
       const aviso=main.firstElementChild;
@@ -315,7 +335,7 @@
       const data=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',weekday:'long',day:'numeric',month:'long'}).format(new Date());
       return `<section class="pd-comando">
         <div class="pd-titulo"><div><h2>Painel de comando</h2><span>${data}</span></div>
-          <div class="pd-sinc"><small id="hora-pd"></small><button type="button" class="pd-giro" data-acao="sincronizar" title="Atualizar atendimentos" aria-label="Atualizar atendimentos">${ico('atualizar',16)}</button></div>
+          <div class="pd-sinc">${atalho('aba',11,11,'Vendas e previsão')}<small id="hora-pd"></small><button type="button" class="pd-giro" data-acao="sincronizar" title="Atualizar atendimentos" aria-label="Atualizar atendimentos">${ico('atualizar',16)}</button></div>
         </div>
         <div data-resumo-crm role="status">Consultando o CRM…</div>
         <div class="pd-centro">

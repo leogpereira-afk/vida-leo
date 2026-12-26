@@ -355,7 +355,8 @@ test('a marca aprovada prevalece sobre a preferência antiga sem modificar os da
   const a=abrirPainel(t,a=>a.run("emp.placasDemonstrativas={...PDModelo.inicial(),marca:'opcao2',tarefas:{catalogo:true}}"));
   const arquivos=capturarArquivos(a),antes=a.run('JSON.stringify(emp.placasDemonstrativas)');
   const q=s=>a.painel.querySelector(s);
-  assert.equal(a.painel.querySelectorAll('nav button').length,11);
+  assert.equal(a.painel.querySelectorAll('nav button').length,12);
+  assert.equal(q('nav [data-valor="11"]').textContent,'Vendas e previsão');
   assert.equal(q('h1').textContent,'Da amostra ao ambiente.');
   assert.equal(q('header img').getAttribute('alt'),'Placas Demonstrativas');
   assert.equal(q('.pd-capa').getAttribute('src'),a.ctx.PDConteudo.capa);

@@ -1,4 +1,4 @@
-import {aplicar,mudaVersao,exportarLinhas,canais,segmentos,palavras,fases,aplicacoes,equipes,passos,perdas,reais,observacoes} from './crm-dominio.mjs';
+import {aplicar,mudaVersao,exportarLinhas,canais,segmentos,palavras,fases,aplicacoes,equipes,passos,perdas,reais,observacoes} from './crm-dominio.mjs?v=954db7c91523';
 import {catalogo_skus,resumoPla,separar,obterSKU} from './crm-catalogo.mjs';
 import {lerArquivo,gerarArquivo} from './crm-arquivos.mjs';
 import {estilo} from './crm-estilo.mjs?v=09a08609f633';

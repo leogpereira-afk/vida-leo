@@ -398,3 +398,89 @@ nav{overflow-x:auto;gap:18px}
  .pd-pla-resultado dl>div{grid-template-columns:85px minmax(0,1fr)}
  .pd-pla-treino{padding:0 7px 7px}.pd-pla-treino .bloco{padding:12px}
 }
+
+/* Vendas e previsão */
+.pd-va{display:grid;gap:17px;min-width:0;grid-template-columns:minmax(0,1fr);font-variant-numeric:tabular-nums}
+.pd-va [hidden]{display:none!important}
+.pd-va h2,.pd-va h3,.pd-va h4{margin:0;letter-spacing:-.025em}
+.pd-va h2{font-size:clamp(22px,3vw,30px)}
+.pd-va h3{font-size:17px}
+.pd-va h4{font-size:18px}
+.pd-va p{margin:7px 0 14px;font-size:14px;line-height:1.5}
+.pd-va small,.va-num small,.va-papel th small{display:block;color:var(--muted);font-size:12px;line-height:1.45;font-weight:450}
+.va-cab,.va-abas,.va-cab .acoes,.va-progresso{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.va-cab .acoes{align-items:flex-end;justify-content:flex-start;gap:10px}
+.va-abas{justify-content:flex-start;gap:6px;padding:5px;background:#e4e8ec;border-radius:12px;width:fit-content}
+.va-abas button{border:none;background:transparent;padding:8px 14px;min-height:36px;color:#455368}
+.va-abas button[aria-pressed=true]{background:white;color:#161e2c;box-shadow:0 1px 3px #14253b1f;border-radius:8px}
+.va-controle,.va-controle [data-selecao]{display:flex;flex-wrap:wrap;gap:10px}
+.va-controle [data-selecao]{display:contents}
+.va-controle label,.va-cab label{min-width:100px;max-width:230px;flex:1 1 116px;font-size:12px;font-weight:600;color:#4a5664;display:grid;gap:5px}
+.va-controle label:has([data-filtro=canal]),.va-controle label:has([data-filtro=segmento]){flex-basis:148px}
+.pd-va .va-controle select,.pd-va .va-cab select{margin:0;background:white;padding:8px;border:1px solid #d6dbe2;border-radius:9px;min-height:39px;width:100%;min-width:0;font-size:13px}
+.pd-va [data-modo=resultado],.pd-va [data-va-total]{display:grid;grid-template-columns:minmax(0,1fr);gap:15px}
+.va-faixa,.va-pecas,.va-kits,.va-dupla{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.va-num,.va-papel,.va-kits article,.va-projecao,.va-aviso{min-width:0;overflow-wrap:anywhere;border:1px solid #e0e4e9;border-radius:14px;background:#fff;padding:18px}
+.va-num{padding:14px;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.va-num strong{font-size:clamp(17px,1.6vw,24px);letter-spacing:-.04em;line-height:1.25}
+.va-num small:first-child{font-weight:650;color:#35445a}
+.va-dupla{grid-template-columns:minmax(0,1.48fr) minmax(0,1fr)}
+.va-projecao{background:#192536;border-color:#192536;color:white;display:flex;flex-direction:column;gap:11px;align-items:start}
+.pd-va .va-projecao h3{font-size:22px;color:white}
+.pd-va .va-projecao p,.pd-va .va-projecao small{color:#d2dcea;margin:0}
+.pd-va .va-projecao>small:first-child{color:var(--ouro);font-size:11px;letter-spacing:1px;font-weight:700}
+.va-projecao button{background:var(--ouro);color:#171e25;border:0;padding:10px 14px;min-height:36px;margin-top:auto}
+.va-progresso{width:100%;font-size:12px;margin-bottom:6px}
+.va-progresso div{flex:1 1 120px;min-width:0}
+.va-progresso b{float:right}
+.va-progresso progress{display:block;margin-top:4px;width:100%;height:10px;accent-color:var(--ouro)}
+.va-progresso progress::-webkit-progress-bar{background:#455568;border-radius:9px}
+.va-progresso progress::-webkit-progress-value{background:var(--ouro);border-radius:9px}
+.va-vazio{padding:24px 0 6px;max-width:48ch}
+.va-lider{font-size:22px;display:block;margin-top:16px}
+.va-rolar{overflow:auto;margin:12px 0 8px;min-width:0}
+.va-barras{display:flex;justify-content:space-around;gap:6px;min-height:110px;align-items:flex-end;border-bottom:1px solid var(--borda);padding-bottom:5px;min-width:fit-content}
+.va-barras>div{flex:1;text-align:center;min-width:42px;display:grid;justify-items:center;gap:4px;font-size:13px}
+.va-barras i,.va-porcao i{display:block;background:var(--ouro);border-radius:5px 5px 0 0;width:70%}
+.va-porcao{margin-top:5px;width:100%;height:4px;background:#f1f2f5;border-radius:4px}
+.va-porcao i{height:4px;border-radius:4px;background:#16866b}
+.va-papel table{min-width:885px;border-spacing:0;border-collapse:collapse;width:100%;font-size:13px}
+.va-papel td,.va-papel th{padding:12px 9px;border-bottom:1px solid #e8eaed;color:#1c2633;text-align:right;white-space:nowrap}
+.va-papel th:first-child{text-align:left;white-space:normal;min-width:175px}
+.va-papel thead th{background:#f5f7f9;color:#455269;font-size:12px}
+.va-papel tbody tr:hover{background:#fffae8}
+.va-papel td.va-perda{color:#a72332}
+.va-pecas,.va-kits{grid-template-columns:repeat(3,minmax(0,1fr))}
+.va-pecas>div{padding:8px;background:var(--fundo);border-radius:8px;font-size:13px}
+.va-kits article{padding:0;overflow:hidden;display:flex;flex-direction:column}
+.va-kits article>div{padding:15px;flex:1;display:flex;flex-direction:column;align-items:flex-start}
+.va-kits img{width:100%;height:170px;object-fit:contain;background:#f5f6f8}
+.va-kits article h3{margin-top:4px}
+.va-kits article strong{margin-top:auto}
+.va-kits+ p{margin-top:18px}
+.va-aviso{background:#fff6d8;border-color:#f3dfa1}
+.pd-va details.va-papel summary{padding:0}
+@media(max-width:1150px){
+ .va-faixa{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .va-controle label,.va-controle label:has([data-filtro]){flex:1 1 28%;max-width:none}
+}
+@media(max-width:740px){
+ .pd-titulo{flex-wrap:wrap}
+ .va-num,.va-papel,.va-projecao{padding:13px}
+ .va-dupla,.va-kits,.va-pecas{grid-template-columns:100%}
+ .va-faixa,.va-abas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:100%}
+ .va-faixa>div:last-child{grid-column:1/-1}
+ .va-controle label,.va-controle label:has([data-filtro]){flex:1 1 44%}
+ .va-abas button{padding:6px;font-size:12px}
+ .va-kits img{height:155px}
+ .va-cab .acoes{width:100%}
+ .va-cab .acoes label{flex:1 1 45%;min-width:95px}
+ .pd-va .va-papel td,.pd-va .va-papel th{font-size:12px}
+}
+
+
+.pd-va [data-modo=procura]{display:grid;grid-template-columns:minmax(0,1fr);gap:15px}
+.pd-va [data-modo=procura] .va-porcao{margin-bottom:10px}
+.pd-va [data-modo=procura] .va-cab{font-size:13px}
+.pd-va .va-controle [data-origem]{display:contents}
+@media(max-width:740px){.va-abas button:last-child{grid-column:1/-1}}

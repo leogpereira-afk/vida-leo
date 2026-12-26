@@ -86,6 +86,7 @@
           const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
           return new Response(stream).json();
         },
+        abrirVendas:new URLSearchParams(location.search).get('area')==='vendas',
         abrirPla:new URLSearchParams(location.search).get('area')==='pla',
         abrirCRM:new URLSearchParams(location.search).get('area')==='crm',
         abrirComercial:new URLSearchParams(location.search).get('area')==='comercial',

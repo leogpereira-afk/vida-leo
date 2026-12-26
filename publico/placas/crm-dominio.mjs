@@ -1,7 +1,7 @@
 // Regras compartilhadas entre o navegador e leo-sync. Nenhum efeito externo.
 import {catalogo_skus, separar, obterSKU} from './crm-catalogo.mjs';
 
-export const canais = ['Instagram Direct','WhatsApp','Landing Page','Nuvemshop','Mercado Livre','Indicação','Site','Loja física','Feira','E-mail','Outro'];
+export const canais = ['Instagram Direct','WhatsApp','Landing Page','Nuvemshop','Mercado Livre','Shopee','Amazon Brasil','Magalu','TikTok Shop','Indicação','Site','Loja física','Feira','E-mail','Outro'];
 export const segmentos = [...new Set(catalogo_skus.map(p=>p.segmento))];
 export const palavras = ['PISO','MDF','PEDRA','TINTA','CORTINA','ENXOVAL','FACHADA','DECK'];
 export const fases = ['Consulta recebida','Em definição','Cotação solicitada','Proposta em análise','Conferência financeira','Produção','Expedição e pós-venda','Fechado','Atendimento humano','Perdido','Cancelado'];
