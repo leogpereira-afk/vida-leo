@@ -217,5 +217,5 @@ const EsportesCalendario = (() => {
     }
     return sec;
   }
-  return {render, validarBackup};
+  return {render, validarBackup, porData, editarPlano};
 })();

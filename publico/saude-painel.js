@@ -301,14 +301,24 @@ function saudeConsultarEmergencia(){
 }
 function saudeEmergencia(){abrirModal('Ficha de emergência','Informações declaradas e contatos, com acesso privado.',c=>{c.append(acao('Consultar ficha / PDF',saudeConsultarEmergencia),acao('Editar dados da ficha',saudeEditarEmergencia,'ghost'));c.append(el('<p class="sui-meta">Última revisão: '+esc(E.sos?.atualizadoEm?new Date(E.sos.atualizadoEm).toLocaleString('pt-BR'):'não informada')+'. Confira os dados antes de utilizar.</p>'))})}
 function saudePainel(m){
+  m._atletaDispose?.();
+  if(typeof SaudeAtleta!=='undefined'&&!SAUDE_AREAS.some(([k])=>k==='atleta')){
+    SAUDE_AREAS.unshift(['atleta','Painel do atleta']);
+    if(SaudeUI.area==='resumo')SaudeUI.area='atleta';
+  }
   _saudePagina=m;
   if(typeof history!=='undefined'){
     const valida=area=>SAUDE_AREAS.some(x=>x[0]===area);
     if(valida(history.state?.saudeArea))SaudeUI.area=history.state.saudeArea;
-    else {if(!valida(SaudeUI.area))SaudeUI.area='resumo';if(typeof history.replaceState==='function')history.replaceState({...history.state,saudeArea:SaudeUI.area},'')}
+    else {
+      // Uma nova entrada pelo menu começa no painel. Voltar e avançar preservam a área clínica.
+      if(typeof SaudeAtleta!=='undefined'&&!m.dataset.saudeWorkbench)SaudeUI.area='atleta';
+      else if(!valida(SaudeUI.area))SaudeUI.area='resumo';
+      if(typeof history.replaceState==='function')history.replaceState({...history.state,saudeArea:SaudeUI.area},'')}
     abaSaude=SaudeUI.area;
   }
   m.replaceChildren();m.dataset.saudeWorkbench='1';m.dataset.saudeArea=SaudeUI.area;m.classList.add('saude-workbench');m.dataset.densidade=E.saudePreferencias?.densidade||SaudeUI.densidade;
+  if(SaudeUI.area==='atleta'){SaudeAtleta.abrir(m);return}
   const header=el('<header class="sui-header"><div><small>CENTRAL DO LÉO · CUIDADO PESSOAL</small><h1>Saúde, com clareza.</h1><p>Seu histórico organizado. O próximo cuidado à mão.</p></div><div class="sui-actions"></div></header>'),status=saudeStatusGravacao();header.lastElementChild.append(acao('Ficha de emergência',saudeEmergencia,'ghost'),acao('+ Registrar',saudeAdicionar));m.append(header);
   const nav=el('<nav class="sui-nav" aria-label="Áreas de saúde"></nav>');SAUDE_AREAS.forEach(([id,n])=>{const b=acao(n,()=>{if(id==='tratamentos'&&typeof tratamentoAbrirVisaoGeral==='function')tratamentoAbrirVisaoGeral();else saudeIr(id)},'ghost');b.setAttribute('aria-pressed',String(id===SaudeUI.area));b.setAttribute('aria-controls','sui-area');nav.append(b)});m.append(nav);
   const mobile=el('<label class="sui-area-mobile">Área da Saúde<select aria-label="Área da Saúde" aria-controls="sui-area"></select></label>'),mobileSelect=mobile.querySelector('select');SAUDE_AREAS.forEach(([id,n])=>{const o=document.createElement('option');o.value=id;o.textContent=n;o.selected=id===SaudeUI.area;mobileSelect.append(o)});mobileSelect.onchange=()=>{const id=mobileSelect.value;if(!SAUDE_AREAS.some(a=>a[0]===id))return;if(id==='tratamentos'&&typeof tratamentoAbrirVisaoGeral==='function')tratamentoAbrirVisaoGeral();else saudeIr(id)};m.append(mobile);

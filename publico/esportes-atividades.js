@@ -265,6 +265,14 @@ const EsportesAtividades = (() => {
     paineisAbertos.set(painel, atualizar);
     document.addEventListener('visibilitychange', conferirImportacoes);
     if (proximaLeitura == null && !lendo) proximaLeitura = setTimeout(conferirImportacoes, 0);
+    return ()=>{
+      paineisAbertos.delete(painel);
+      if(!paineisAbertos.size){
+        clearTimeout(proximaLeitura);
+        proximaLeitura=null;
+        document.removeEventListener('visibilitychange',conferirImportacoes);
+      }
+    };
   }
   function carregar(forcar, pronto, falhou, somenteCache = false) {
     if (somenteCache) {
@@ -588,5 +596,5 @@ const EsportesAtividades = (() => {
     }
     return true;
   }
-  return { painel, inicio, juntar, resumo, intervalo, atividades, abrirRegistro, validarBackup, permiteTodoHistorico };
+  return { painel, inicio, juntar, resumo, intervalo, atividades, abrirRegistro, validarBackup, permiteTodoHistorico, acompanharImportacoes, situacao };
 })();

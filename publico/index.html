@@ -733,6 +733,7 @@ tr:hover .lixo{opacity:1}
 <link rel="stylesheet" href="./rendimentos-graficos-painel.css?v=62a2cb81be0c">
 <link rel="stylesheet" href="./rendimentos-ganhos.css?v=a3659747b881">
 <link rel="stylesheet" href="./rendimentos-conciliacao.css?v=f4e69953719b">
+<link rel="stylesheet" href="./saude-atleta.css?v=d8707b7a44e6">
 <link rel="stylesheet" href="./rendimentos-irpf.css?v=72e17beb7d35">
 </head>
 <body>
@@ -842,11 +843,11 @@ tr:hover .lixo{opacity:1}
 <script src="./saude-esportes-3d.js?v=620cb3e8c174"></script>
 <script src="./saude-esportes.js?v=54a6fb395c1b"></script>
 <script src="./esportes-rotina.js?v=1f8550c638dd"></script>
-<script src="./esportes-calendario.js?v=e3777cf7a36e"></script>
+<script src="./esportes-calendario.js?v=558efdc47547"></script>
 <script src="./esportes-sessao-detalhes.js?v=d5556bd998cb"></script>
 <script src="./esportes-sessao-historico.js?v=8e6d1476b533"></script>
 <script src="./esportes-percurso.js?v=bade22e6dd2e"></script>
-<script src="./esportes-atividades.js?v=976cbc6b007f"></script>
+<script src="./esportes-atividades.js?v=11bf80fbb997"></script>
 <script src="./esportes-manuais.js?v=6d94c4b2d1c7"></script>
 <script src="./esportes-imagens.js?v=3e2265616d14"></script>
 <script src="./esportes-icones.js?v=7f20f565d8f7"></script>
@@ -862,7 +863,10 @@ tr:hover .lixo{opacity:1}
 <script src="./esportes-catalogo.js?v=d4111eadcd33"></script>
 <script src="./esportes-guia.js?v=a06fbf916506"></script>
 <script src="./esportes.js?v=6efb520c0662"></script>
-<script src="./saude-painel.js?v=7b9f30859dc4"></script>
+<script src="./saude-atleta-dados.js?v=bd0a555054ed"></script>
+<script src="./saude-atleta-graficos.js?v=fb72eb10229d"></script>
+<script src="./saude-atleta.js?v=0f10b2f8296b"></script>
+<script src="./saude-painel.js?v=705fd62f19e7"></script>
 <script src="./saude-tratamentos.js?v=f0e444fbd1c6"></script>
 <script src="./saude-medicamentos.js?v=35d5e39e116a"></script>
 <script src="donboy-email.js?v=6a1ba6d316f6"></script>
@@ -2750,6 +2754,7 @@ function tela(opcoes={}){
   const m=document.getElementById('main'),pagina=el('<div class="pagina"></div>');
   for(const p of m.querySelectorAll('[data-fm-pagina]'))p._fmDispose?.();
   m.firstElementChild?._liderancaDispose?.();
+  m.firstElementChild?._atletaDispose?.();
   m.replaceChildren(pagina);
   if(opcoes.baseRemota===true)pagina.dataset.baseRemota='true';
   if(typeof LeonardoDesign!=='undefined')LeonardoDesign.aplicar(atual,pagina);
@@ -6214,7 +6219,7 @@ function ultimoRegistroSaude(lista,campos){
   return lista.filter(x=>dataISOValida(x.data)&&x.data<=hoje()&&campos.every(k=>Number.isFinite(+x[k])&&+x[k]>0)).slice().sort((a,b)=>b.data.localeCompare(a.data))[0]||null;
 }
 function organizarSaude(pagina,alvo){
-  if(pagina.dataset.saudeWorkbench){if(alvo&&typeof saudeIr==='function'){SaudeUI.area=abaDoBlocoSaude(alvo);saudePainel(pagina)}return}
+  if(pagina.dataset.saudeWorkbench){if(alvo&&typeof saudeIr==='function'){SaudeUI.area=abaDoBlocoSaude(alvo);history.replaceState({...history.state,saudeArea:SaudeUI.area},'');saudePainel(pagina)}return}
   pagina.classList.add('saude-layout');
   Object.entries({'sa-peso':'peso','sa-vit':'vitais','sa-trat':'tratamentos','sa-vac':'vacinas','sa-quei':'queixas','sa-cons':'consultas','sa-fisio':'fisio','sa-fam':'histFamiliar'}).forEach(([id,tipo])=>{const bt=pagina.querySelector('[data-bid="'+id+'"] .mais');if(bt)bt.onclick=()=>novoCuidadoRotina(tipo)});
   const opcoes=[['resumo','Resumo'],['exames','Exames'],['medidas','Medidas'],['queixas','Queixas e consultas'],['tratamentos','💊 Tratamentos'],['cuidados','Cuidados']];
