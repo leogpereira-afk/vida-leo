@@ -11,8 +11,12 @@ function saudeData(d){return dataISOValida(d)?fmtDataAno(d):'Data a confirmar'}
 function saudeValor(v){return typeof v==='number'&&Number.isFinite(v)?v.toLocaleString('pt-BR',{maximumFractionDigits:10}):String(v??'')}
 function saudeIr(area,gravar=true){
   if(!SAUDE_AREAS.some(x=>x[0]===area))return;SaudeUI.area=area;abaSaude=area;
-  if(gravar&&typeof history!=='undefined')history.pushState({...history.state,saudeArea:area},'','#saude');
+  if(gravar&&typeof history!=='undefined')history.pushState({...history.state,saudeArea:area},'',typeof SaudeClinica==='undefined'?'#saude':SaudeClinica.endereco(area));
   if(_saudePagina?.isConnected)saudePainel(_saudePagina);else tela();
+  if(gravar&&typeof SaudeClinica!=='undefined'&&typeof window!=='undefined'){
+    window.scrollTo(0,0);
+    _saudePagina?.querySelector('.sc-topo + .sui-header h1')?.focus({preventScroll:true});
+  }
 }
 function saudeGravar(fn){
   const antes=structuredClone(E);
@@ -213,7 +217,8 @@ function saudeVisoes(tipo,linhas,evolucao){
   const box=el('<div class="sui-visoes"><nav class="sui-visoes-nav"></nav><div class="sui-visoes-linhas"></div><div class="sui-visoes-evolucao"></div></div>');
   box.querySelector('nav').setAttribute('aria-label','Visualização de '+tipo);box.querySelector('.sui-visoes-linhas').append(linhas);box.querySelector('.sui-visoes-evolucao').append(evolucao);
   SaudeUI.visoes=SaudeUI.visoes||{};const mudar=modo=>{SaudeUI.visoes[tipo]=modo;box.querySelector('.sui-visoes-linhas').hidden=modo==='evolucao';box.querySelector('.sui-visoes-evolucao').hidden=modo==='linhas';box.querySelectorAll('[data-saude-visao]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.saudeVisao===modo)))};
-  for(const [id,nome]of [['linhas','📋 Linhas'],['evolucao','📈 Evolução'],['juntos','◫ Juntos']]){const b=acao(nome,()=>mudar(id),'ghost mini');b.dataset.saudeVisao=id;box.querySelector('nav').append(b)}mudar(SaudeUI.visoes[tipo]||'linhas');return box;
+  for(const [id,nome]of [['linhas','📋 Linhas'],['evolucao','📈 Evolução'],['juntos','◫ Juntos']]){const b=acao(nome,()=>mudar(id),'ghost mini');b.dataset.saudeVisao=id;box.querySelector('nav').append(b)}const painel=typeof SaudeClinica!=='undefined'&&evolucao.querySelector('.sc-painel-serie');
+  mudar(SaudeUI.visoes[tipo]||(painel?'juntos':'linhas'));return box;
 }
 function saudeMedidas(){
   const b=el('<div></div>'),i=SaudePainelModelo.indicadores(E,hoje());b.append(saudeCabecalho('📏 Medidas e sinais vitais','Evolução e histórico em linhas, com a data e a fonte de cada medição.',[acao('➕ Medição',()=>saudeEditarRegistro('peso')),acao('💓 Sinais vitais',()=>saudeEditarRegistro('vitais'),'ghost')]));
@@ -312,21 +317,25 @@ function saudePainel(m){
     if(valida(history.state?.saudeArea))SaudeUI.area=history.state.saudeArea;
     else {
       // Uma nova entrada pelo menu começa no painel. Voltar e avançar preservam a área clínica.
-      if(typeof SaudeAtleta!=='undefined'&&!m.dataset.saudeWorkbench)SaudeUI.area='atleta';
+      const rota=typeof SaudeClinica!=='undefined'&&typeof location!=='undefined'&&SaudeClinica.rota(location.hash);
+      if(rota&&valida(rota))SaudeUI.area=rota;
+      else if(typeof SaudeAtleta!=='undefined'&&!m.dataset.saudeWorkbench)SaudeUI.area='atleta';
       else if(!valida(SaudeUI.area))SaudeUI.area='resumo';
       if(typeof history.replaceState==='function')history.replaceState({...history.state,saudeArea:SaudeUI.area},'')}
     abaSaude=SaudeUI.area;
   }
   m.replaceChildren();m.dataset.saudeWorkbench='1';m.dataset.saudeArea=SaudeUI.area;m.classList.add('saude-workbench');m.dataset.densidade=E.saudePreferencias?.densidade||SaudeUI.densidade;
+  m.classList.remove('sc-pagina');
   if(SaudeUI.area==='atleta'){SaudeAtleta.abrir(m);return}
   const header=el('<header class="sui-header"><div><small>CENTRAL DO LÉO · CUIDADO PESSOAL</small><h1>Saúde, com clareza.</h1><p>Seu histórico organizado. O próximo cuidado à mão.</p></div><div class="sui-actions"></div></header>'),status=saudeStatusGravacao();header.lastElementChild.append(acao('Ficha de emergência',saudeEmergencia,'ghost'),acao('+ Registrar',saudeAdicionar));m.append(header);
   const nav=el('<nav class="sui-nav" aria-label="Áreas de saúde"></nav>');SAUDE_AREAS.forEach(([id,n])=>{const b=acao(n,()=>{if(id==='tratamentos'&&typeof tratamentoAbrirVisaoGeral==='function')tratamentoAbrirVisaoGeral();else saudeIr(id)},'ghost');b.setAttribute('aria-pressed',String(id===SaudeUI.area));b.setAttribute('aria-controls','sui-area');nav.append(b)});m.append(nav);
   const mobile=el('<label class="sui-area-mobile">Área da Saúde<select aria-label="Área da Saúde" aria-controls="sui-area"></select></label>'),mobileSelect=mobile.querySelector('select');SAUDE_AREAS.forEach(([id,n])=>{const o=document.createElement('option');o.value=id;o.textContent=n;o.selected=id===SaudeUI.area;mobileSelect.append(o)});mobileSelect.onchange=()=>{const id=mobileSelect.value;if(!SAUDE_AREAS.some(a=>a[0]===id))return;if(id==='tratamentos'&&typeof tratamentoAbrirVisaoGeral==='function')tratamentoAbrirVisaoGeral();else saudeIr(id)};m.append(mobile);
   const tools=el('<div class="sui-periodo"><label>Desde<input type="date" name="saude-de" aria-label="Desde"></label><label>Até<input type="date" name="saude-ate" aria-label="Até"></label><button type="button" class="btn ghost mini" data-limpar>Todo o histórico</button><span class="cresce"></span><label>Densidade<select aria-label="Densidade"><option value="compacta">Compacta</option><option value="confortavel">Confortável</option></select></label></div>');tools.querySelector('[name=saude-de]').value=SaudeUI.de;tools.querySelector('[name=saude-ate]').value=SaudeUI.ate;const sel=tools.querySelector('select');[...sel.options].forEach(o=>o.selected=o.value===m.dataset.densidade);
-  const mudarPeriodo=()=>{const de=tools.querySelector('[name=saude-de]').value,ate=tools.querySelector('[name=saude-ate]').value;if(de&&ate&&de>ate){tools.querySelector('[name=saude-ate]').setCustomValidity('A data final deve ser posterior à inicial.');tools.querySelector('[name=saude-ate]').reportValidity?.();return}tools.querySelector('[name=saude-ate]').setCustomValidity('');SaudeUI.de=de;SaudeUI.ate=ate;saudePainel(m)};tools.querySelectorAll('input').forEach(i=>i.onchange=mudarPeriodo);tools.querySelector('[data-limpar]').onclick=()=>{SaudeUI.de='';SaudeUI.ate='';saudePainel(m)};sel.onchange=()=>{try{saudeGravar(()=>E.saudePreferencias={...(E.saudePreferencias||{}),densidade:sel.value});SaudeUI.densidade=sel.value;saudePainel(m)}catch(e){alert(e.message)}};const filtros=el('<details class="sui-periodo-detalhes"><summary></summary></details>');filtros.querySelector('summary').textContent=(SaudeUI.de||SaudeUI.ate?saudeData(SaudeUI.de)+' a '+saudeData(SaudeUI.ate):'Todo o histórico')+' · filtros e visualização';filtros.append(tools);
+  const mudarPeriodo=()=>{const de=tools.querySelector('[name=saude-de]').value,ate=tools.querySelector('[name=saude-ate]').value;if(de&&ate&&de>ate){tools.querySelector('[name=saude-ate]').setCustomValidity('A data final deve ser posterior à inicial.');tools.querySelector('[name=saude-ate]').reportValidity?.();return}tools.querySelector('[name=saude-ate]').setCustomValidity('');SaudeUI.de=de;SaudeUI.ate=ate;saudePainel(m)};tools.querySelectorAll('input').forEach(i=>i.onchange=mudarPeriodo);tools.querySelector('[data-limpar]').onclick=()=>{SaudeUI.de='';SaudeUI.ate='';saudePainel(m)};sel.onchange=()=>{try{saudeGravar(()=>E.saudePreferencias={...(E.saudePreferencias||{}),densidade:sel.value});SaudeUI.densidade=sel.value;saudePainel(m)}catch(e){alert(e.message)}};const filtros=el('<details class="sui-periodo-detalhes"><summary></summary></details>');filtros.querySelector('summary').textContent=(SaudeUI.de&&SaudeUI.ate?saudeData(SaudeUI.de)+' a '+saudeData(SaudeUI.ate):SaudeUI.de?'Desde '+saudeData(SaudeUI.de):SaudeUI.ate?'Até '+saudeData(SaudeUI.ate):'Todo o histórico')+' · filtros e visualização';filtros.append(tools);
   const contexto=el('<div class="sui-contexto"></div>');contexto.append(filtros,status);if(SaudeUI.area!=='esportes')m.append(contexto);
   const corpo=el('<section id="sui-area" class="sui-corpo"></section>');m.append(corpo);
   if(SaudeUI.area==='esportes')corpo.append(typeof saudeEsportes==='function'?saudeEsportes():saudeNoVazio('Esportes','Recarregue a página para abrir a biblioteca.'));else if(SaudeUI.area==='exames')corpo.append(saudeExames());else if(SaudeUI.area==='medidas')corpo.append(saudeMedidas());else if(SaudeUI.area==='queixas')corpo.append(saudeConsultas());else if(SaudeUI.area==='tratamentos')corpo.append(quadroTratamentos());else if(SaudeUI.area==='medicamentos')corpo.append(saudeMedicamentos());else if(SaudeUI.area==='cuidados')corpo.append(saudeCuidados());else if(SaudeUI.area==='documentos')corpo.append(typeof quadroDocumentosSaude==='function'?quadroDocumentosSaude():saudeNoVazio('Biblioteca de Saúde','Carregue a versão completa para consultar os documentos.'));else corpo.append(saudeHoje());
   const footer=el('<footer class="sui-footer"><span>Dados pessoais · fontes e documentos preservados</span><div class="sui-actions"></div></footer>');footer.lastElementChild.append(acao('Conferir dados',saudeQualidade,'ghost mini'),acao('Relatórios / PDF',()=>saudePrepararConsulta(),'ghost mini'));if(SaudeUI.area!=='esportes')m.append(footer);
+  if(typeof SaudeClinica!=='undefined')SaudeClinica.cabecalho(m,header,nav,mobile,corpo);
 }
 if(typeof window!=='undefined')window.addEventListener('popstate',e=>{if(typeof atual!=='undefined'&&atual==='saude'&&e.state?.saudeArea)saudeIr(e.state.saudeArea,false)});

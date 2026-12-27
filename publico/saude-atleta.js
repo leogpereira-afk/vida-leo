@@ -5,6 +5,8 @@ var SaudeAtleta = (() => {
   const cores=['#a1e6cc','#ffb765','#ff6943'],estados=['Descansado','Recuperando','Fatigado'];
   const pessoas=['Treinador','Nutricionista','Fisioterapeuta'];
   const caminhos={
+    exame:'M8 3h8M10 3v6l-6 9q-1 3 2 3h12q3 0 2-3l-6-9V3M7 14h10',
+    plano:'M9 5H5v16h14V5h-4M9 3h6v4H9zM8 12h8M8 16h5',
     coracao:'M20 5a5 5 0 0 0-8 1 5 5 0 0 0-8-1C-1 10 6 17 12 21 18 17 25 10 20 5ZM5 11h4l2-3 2 6 2-3h4',
     grade:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
     rede:'M12 2 4 7v10l8 5 8-5V7ZM4 7l16 10M20 7 4 17M12 2v20M4 7h16M4 17h16',
@@ -323,7 +325,11 @@ var SaudeAtleta = (() => {
         ${botao('clinica','Saúde clínica','coracao','atl-clinica')}${botao('sair','Sair do painel','sair','atl-sair')}${botao('ajustes','Configurar painel','ajustes','atl-ic')}</div></div>
         <nav class="atl-nav" aria-label="Seções do painel">${nav.map(([id,n,k])=>`<button data-ir="${id}" aria-label="${n}" title="${n}">${k?ic(k,20):'L.'}</button>`).join('')}</nav>
         <div class="atl-conteudo">
-          <section id="atl-agora">${cabecalho()}${energia()}<div class="atl-col12 atl-hoje-grid"><div class="atl-pilha">${metricasHTML()}</div>${corpoHTML()}</div>${medidasHTML()}${medicos()}</section>
+          <section id="atl-agora">${cabecalho()}
+            <nav class="sc-atalhos-atleta" aria-label="Atalhos de Saúde">
+              ${botao('exames','Exames','exame')}${botao('tratamentos','Tratamentos','plano')}${botao('medidas','Medidas','grafico')}${botao('medicamentos','Medicamentos','mais')}${botao('consultas','Consultas','agenda')}${botao('documentos','Documentos','grade')}
+            </nav>
+            ${energia()}<div class="atl-col12 atl-hoje-grid"><div class="atl-pilha">${metricasHTML()}</div>${corpoHTML()}</div>${medidasHTML()}${medicos()}</section>
           <section id="atl-geral">${visao()}</section>
           <section id="atl-rede"></section>
           <section id="atl-performance">${desempenho()}</section>
@@ -680,7 +686,8 @@ var SaudeAtleta = (() => {
       verSemana:()=>dialogo('Últimos sete dias',dia(semana.dias[0])+' — '+dia(agora),listaTreinos(semana.itens),(c,fechar)=>{
         c.onclick=e=>{const b=e.target.closest('[data-treino]');if(b){fechar();abrirTreino(b.dataset.treino)}};
       }),
-      medidas:()=>saudeIr('medidas'),
+      medidas:()=>saudeIr('medidas'),exames:()=>saudeIr('exames'),tratamentos:()=>tratamentoAbrirVisaoGeral(),
+      medicamentos:()=>saudeIr('medicamentos'),consultas:()=>saudeIr('queixas'),documentos:()=>saudeIr('documentos'),
       completar:()=>{const a=todos.find(t=>t.sport==='musculacao'&&t.data<=agora);registrar(a||{modalidade:'musculacao',data:agora,nome:'Musculação'})},
       hoje:()=>{op.dia=agora;$('#atl-calendario').innerHTML=calendario()},
       rec:()=>{op.rec=!op.rec;montarRede()}

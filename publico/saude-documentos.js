@@ -169,6 +169,7 @@
   const pintar=()=>{
    extras.querySelector('summary').textContent='Vínculo, tipo e período'+([filtroRef.value,tipo.value,de.value,ate.value].some(Boolean)?' · filtros ativos':'');
    lista.replaceChildren();const vistos=arquivos.filter(a=>{const m=meta(a.id),data=dia(m.dataDocumento||a.em||a.origem.data);return(!filtroRef.value||a.ref===filtroRef.value)&&(!tipo.value||tipoArquivo(a)===tipo.value)&&(!de.value||!!data&&data>=de.value)&&(!ate.value||!!data&&data<=ate.value)&&(!busca.value||normal([a.nome,a.origem.titulo,a.origem.tipo,m.titulo,m.textoOriginal,m.dataDocumento,a.origem.data,dataBR(m.dataDocumento||a.em||a.origem.data)].join(' ')).includes(normal(busca.value)))});
+   if(typeof SaudeClinica!=='undefined')SaudeClinica.documentos(box,vistos);
    for(const a of vistos){const m=meta(a.id);
     const card=el('<article class="sdoc-card"><h4>'+esc(m.titulo||a.nome)+'</h4><p>'+esc(a.origem.titulo)+' · '+esc(dataBR(m.dataDocumento||a.em||a.origem.data))+'</p><p class="sdoc-nota">Arquivo: '+(a.nuvem?'na nuvem':a.pendente?'neste aparelho · envio pendente':'situação a conferir')+' · Revisão: '+(objeto(E.saudeDocumentos?.[a.id])?resumoConferencia(m):'Não iniciada')+'</p><div class="sdoc-acoes"></div></article>');
     const buttons=card.querySelector('.sdoc-acoes');buttons.append(acao('Ler original',()=>abrir(a)),acao('Conferir documento',()=>revisar(a,a.ref)));lista.appendChild(card);

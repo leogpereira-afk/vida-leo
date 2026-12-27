@@ -49,13 +49,21 @@ var SaudeEvolucaoModelo=(()=>{
 var _saudeEvolucaoEstado={};
 function saudeDashboardEvolucao(tipo,registros,{de='',ate=''}={}){
   const estado=_saudeEvolucaoEstado[tipo]||(_saudeEvolucaoEstado[tipo]={modo:'cronologico',metrica:'',contexto:''}),box=el('<section class="sui-evolucao" data-saude-evolucao="'+esc(tipo)+'"><header class="sui-evolucao-head"><div><h3>📈 Evolução '+(tipo==='exames'?'dos exames':tipo==='vitais'?'dos sinais vitais':'das medidas')+'</h3><p>Valores registrados, com a data e o contexto de cada coleta.</p></div></header><div class="sui-evolucao-controles"></div><div class="sui-evolucao-conteudo"></div></section>');
-  const controles=box.querySelector('.sui-evolucao-controles'),conteudo=box.querySelector('.sui-evolucao-conteudo'),cores=['#276a5a','#6943a0','#1e6c9d','#a64d1b','#9c3e72','#59671d'];
+  const controles=box.querySelector('.sui-evolucao-controles'),conteudo=box.querySelector('.sui-evolucao-conteudo'),cores=typeof SaudeClinica==='undefined'?['#276a5a','#6943a0','#1e6c9d','#a64d1b','#9c3e72','#59671d']:['#98e3d4','#cfafff','#97d8ff','#ffab79','#f3a5cd','#e2e99f'];
   const corAno=ano=>cores[Number(ano)%cores.length];
   const numero=v=>Number(v).toLocaleString('pt-BR',{maximumFractionDigits:10}),valor=p=>p.original==null||p.original===''?'Não informado':String(p.original),fmt=SaudeEvolucaoModelo.dataTexto;
   const selecionar=(nome,opcoes,atual,mudar)=>{const l=el('<label>'+esc(nome)+'<select aria-label="'+esc(nome)+'">'+opcoes.map(([v,t])=>'<option value="'+esc(v)+'"'+(v===atual?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>');l.querySelector('select').onchange=e=>mudar(e.target.value);controles.append(l)};
   function pintar(){
-    const d=SaudeEvolucaoModelo.preparar(tipo,registros,{...estado,de,ate});estado.metrica=d.metrica?.chave||'';estado.contexto=d.grupo?.chave||'';controles.innerHTML='';conteudo.innerHTML='';
-    if(!d.metrica){conteudo.append(el('<p class="sui-evolucao-vazio">'+(registros.length?'Nenhum indicador com valor informado neste cadastro.':'Adicione registros para visualizar a evolução.')+'</p>'));return}
+    const noPeriodo=typeof SaudeClinica==='undefined'?registros:registros.filter(r=>!SaudePainelModelo.data(r.data)||(!de||r.data>=de)&&(!ate||r.data<=ate));
+    const d=SaudeEvolucaoModelo.preparar(tipo,noPeriodo,{...estado,de,ate});estado.metrica=d.metrica?.chave||'';estado.contexto=d.grupo?.chave||'';controles.innerHTML='';conteudo.innerHTML='';
+    if(typeof SaudeClinica!=='undefined'&&d.metrica){
+      SaudeClinica.indicadores(box,tipo,d,registros,{de,ate},chave=>{
+        estado.metrica=chave;estado.contexto='';pintar();
+        box.querySelector('.sc-chip[aria-pressed=true]')?.focus({preventScroll:true});
+        box.querySelector('.sc-grafico')?.scrollIntoView({block:'nearest'});
+      });
+    }
+    if(!d.metrica){conteudo.append(el('<p class="sui-evolucao-vazio">'+(registros.length&&!noPeriodo.length?'Nenhum registro neste período.':registros.length?'Nenhum indicador com valor informado neste cadastro.':'Adicione registros para visualizar a evolução.')+'</p>'));return}
     selecionar(tipo==='exames'?'Marcador da evolução':'Indicador da evolução',d.metricas.map(m=>[m.chave,m.rotulo]),estado.metrica,v=>{estado.metrica=v;estado.contexto='';pintar()});
     selecionar('Visualização da evolução',[['cronologico','Datas das coletas'],['mensal','Mês a mês · comparar anos'],['anual','Ano a ano']],estado.modo,v=>{estado.modo=v;pintar()});
     if(d.grupos.length)selecionar('Contexto da evolução',d.grupos.map(g=>[g.chave,g.rotulo+' · '+g.pontos.length+' registro(s)']),estado.contexto,v=>{estado.contexto=v;pintar()});

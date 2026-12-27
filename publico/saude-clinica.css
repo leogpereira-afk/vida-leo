@@ -1,0 +1,397 @@
+/* Mesma paleta e mesma paisagem do painel do atleta. A rolagem e os modais
+   continuam a cargo da Central para conservar a navegação das fichas. */
+#main .atl .sc-atalhos-atleta{
+  display:flex;gap:7px;flex-wrap:wrap;min-width:0;margin-top:-4px
+}
+#main .atl .sc-atalhos-atleta .atl-btn{
+  flex:none;background:rgba(25,18,28,.66);color:#fff8f6;min-height:37px;border-radius:20px!important;
+  border:1px solid #fff2e830;padding:8px 14px;backdrop-filter:blur(16px)
+}
+#main .atl .sc-atalhos-atleta .atl-btn:hover{background:#51363b}
+#main .atl .sc-atalhos-atleta svg{color:#ffba97}
+@media screen{
+  body:has(#main .sc-pagina){background:#211721}
+  body:has(#main .sc-pagina) .side{display:none!important}
+  body #main:has(>.sc-pagina){
+    position:relative;margin:0!important;padding:0!important;max-width:none!important;
+    width:100%;min-width:0;isolation:isolate;flex:1 1 100%
+  }
+  #main:has(>.sc-pagina)::before{
+    content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+    background:linear-gradient(180deg,#130f1b16,#150f1c55),url("./saude-atleta-dunas.svg?v=5dfa9e144f7b") center/cover no-repeat
+  }
+  #main .pagina.sc-pagina{
+    --bg:#211c26;--card:#241f29;--linha:#fff6f02e;--tinta:#fff8f6;--suave:#ded2d3;
+    --marca:#ffb692;--marca-cl:#4e3333;--marca-solida:#ff996d;--sucesso:#9ee6d0;--sucesso-cl:#1f403c;
+    --verde:#a0ecd3;--verde-cl:#22423b;--areia:#ffca8a;--areia-cl:#473220;
+    --vermelho:#ffafa6;--vermelho-cl:#4c262e;--azul:#b3e8ff;--azul-cl:#23394b;--roxo:#d4b8fd;
+    --sui-verde:#a9e5d7;--sui-borda:var(--linha);--sui-fundo:#332b37;--sui-suave:var(--suave);
+    --sc-vidro:linear-gradient(120deg,#ffffff09,transparent 64%),rgba(21,16,24,.81);
+    --sc-serif:Georgia,'Times New Roman',serif;--sc-topo:59px;--sc-gap:13px;--sc-raio:18px;
+    --sc-destaque:#ff996d;--sc-centro:1600px;
+    color:var(--tinta);color-scheme:dark;font:400 15px/1.45 Inter,'Helvetica Neue',Arial,sans-serif;
+    min-width:0;max-width:var(--sc-centro)!important;width:100%;min-height:100vh;
+    margin:0 auto!important;padding:var(--sc-topo) 26px 60px 108px!important;
+    display:block!important;animation:none!important;transform:none!important;
+    background:none;border:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+    scrollbar-color:#96869280 transparent
+  }
+  #main .sc-pagina [hidden]{display:none!important}
+  #main .sc-pagina :is(button,input,select,summary,a,[tabindex]):focus-visible{
+    outline:3px solid #ffd1ad!important;outline-offset:3px
+  }
+  #main .sc-pagina :is(.sui-lista,.sui-evolucao,.sc-grafico,.trat-grafico,.sui-evolucao-dados,.sui-linhas){scroll-margin-block:86px 110px}
+  #main .sc-pagina button{cursor:pointer;color:inherit;font-family:inherit}
+  #main .sc-pagina button:disabled{opacity:.53;cursor:default}
+  #main .sc-pagina :is(.sc-topo,.sc-topo>div,.sc-topo button,.sc-selo,.sc-cab-num,.sc-cab-num i,.sc-semana-titulo>span){
+    display:flex;align-items:center;gap:9px
+  }
+  #main .sc-pagina .sc-topo{
+    position:fixed;top:0;inset-inline:0;z-index:48;height:var(--sc-topo);
+    background:rgba(18,17,23,.94);backdrop-filter:blur(22px);border-bottom:1px solid #ffffff1c;
+    justify-content:space-between;padding:0 2.3vw;gap:6px;white-space:nowrap
+  }
+  #main .sc-pagina .sc-topo button{padding:0;border:0;background:none;min-width:0;min-height:0;margin:0}
+  #main .sc-pagina .sc-marca{gap:16px}
+  #main .sc-pagina .sc-marca button{font:800 32px/.95 Inter,Arial,sans-serif;letter-spacing:-.075em;gap:1px}
+  #main .sc-pagina .sc-marca button span{color:var(--sc-destaque)}
+  #main .sc-pagina .sc-marca>span{font:400 21px/1.08 var(--sc-serif)!important;letter-spacing:-.025em;border-left:1px solid var(--linha);padding-left:16px}
+  #main .sc-pagina .sc-atalhos button{border:1px solid var(--linha);border-radius:10px;padding:6px 12px;min-height:36px;font-size:13px}
+  #main .sc-pagina .sc-atalhos button:hover{background:#ffffff17}
+  #main .sc-pagina .sc-atalhos svg{width:18px;height:18px}
+  #main .sc-pagina>.sui-nav{
+    position:fixed;display:flex;flex-flow:column nowrap;align-items:center;
+    z-index:47;top:calc(var(--sc-topo) + 16px);bottom:18px;width:80px;
+    left:max(13px,calc((100% - var(--sc-centro))/2 + 10px));
+    padding:8px 5px;gap:4px;margin:0;border:1px solid var(--linha);border-radius:34px;
+    overflow:auto;scrollbar-width:thin;background:#17131cdb;backdrop-filter:blur(22px)
+  }
+  #main .sc-pagina>.sui-nav :is(.btn,.sui-area-mobile){
+    min-width:0;min-height:56px;width:100%;flex:none;border:0;box-shadow:none;
+    background:none;color:#ebdee0;border-radius:22px!important;padding:4px 0;
+    font:500 10.5px/1.15 Inter,Arial,sans-serif;letter-spacing:-.012em;white-space:normal;
+    flex-direction:column;justify-content:center;align-items:center;gap:5px;text-align:center;margin:0
+  }
+  #main .sc-pagina>.sui-nav .btn{display:flex}
+  #main .sc-pagina>.sui-nav .sui-area-mobile{display:none}
+  #main .sc-pagina>.sui-nav .btn:hover{background:#ffffff18}
+  #main .sc-pagina>.sui-nav .btn[aria-pressed=true],#main .sc-pagina>.sui-nav .sc-selecionada{
+    color:#2a1516;background:var(--sc-destaque);box-shadow:0 0 19px #ff884729
+  }
+  #main .sc-pagina>.sui-header::before,#main .sc-pagina>.sui-header::after{display:none!important}
+  #main .sc-pagina>.sui-header{
+    display:flex;align-items:center;justify-content:space-between;flex-direction:row;flex-wrap:wrap;gap:12px;
+    padding:20px 0 14px;border:none;background:none;box-shadow:none;margin:0;min-height:102px
+  }
+  #main .sc-pagina>.sui-header>div:first-child{display:flex;align-items:center;gap:16px;flex:1 1 360px;min-width:0}
+  #main .sc-pagina .sc-selo{
+    height:58px;width:58px;border:2px solid #fff5eeec;border-radius:50%;flex:none;
+    background:linear-gradient(140deg,#ffb17e85,#3c253ebe);box-shadow:0 3px 18px #180d2160;justify-content:center
+  }
+  #main .sc-pagina .sc-selo svg{height:28px;width:28px}
+  #main .sc-pagina>.sui-header small{color:var(--tinta);font:600 11px/1.4 Inter,Arial,sans-serif;text-transform:uppercase;letter-spacing:.1em}
+  #main .sc-pagina>.sui-header h1{
+    color:var(--tinta);font:400 clamp(30px,2.7vw,43px)/1.1 var(--sc-serif)!important;
+    text-shadow:0 2px 14px #11081755;letter-spacing:-.04em;margin:3px 0 0;overflow-wrap:anywhere
+  }
+  #main .sc-pagina :is(.btn,.sc-chip,.sc-link){
+    color:var(--tinta);background:#201823b3;border:1px solid var(--linha);border-radius:10px;
+    font-size:13px;font-weight:500;line-height:1.35;min-height:36px;box-shadow:none;padding:7px 12px
+  }
+  #main .sc-pagina :is(.btn,.sc-chip,.sc-link):hover:not(:disabled){background:#4b3741;color:#ffdcc9}
+  #main .sc-pagina :is(.btn:not(.ghost):not(.sui-kpi),.btn[aria-pressed=true],.sc-chip[aria-pressed=true]){
+    border-color:transparent;background:var(--sc-destaque);color:#29181c;font-weight:600
+  }
+  #main .sc-pagina :is(.btn:not(.ghost):not(.sui-kpi),.btn[aria-pressed=true]):hover:not(:disabled){background:#ffba98;color:#29181c}
+  #main .sc-pagina :is(.btn.peligro,.btn.perigo,.btn.danger){color:#ffb7b1;background:#4c262e}
+  #main .sc-pagina :is(input:not([type=radio],[type=checkbox],[type=file],[type=range]),textarea,select){
+    background:#201a24;color:var(--tinta);border:1px solid #ffffff35;border-radius:9px;max-width:100%;min-width:0
+  }
+  #main .sc-pagina input::placeholder{color:#c4b5bc}
+  #main .sc-pagina :is(input,select){accent-color:var(--sc-destaque)}
+  #main .sc-pagina :is(.sui-header,.sui-footer) .sui-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+  #main .sc-pagina>.sui-contexto{
+    margin:0 0 var(--sc-gap);padding:6px 13px;min-height:48px;border-radius:14px;border:1px solid var(--linha);
+    background:#1c1521c7;backdrop-filter:blur(18px);gap:4px 10px
+  }
+  #main .sc-pagina>.sui-contexto :is(summary,.sui-sync){font-size:12px;color:var(--suave)}
+  #main .sc-pagina .sui-sync[data-nivel=atencao] span{color:var(--areia)}
+  #main .sc-pagina .sui-sync .btn{background:transparent;font-size:11px}
+  #main .sc-pagina .sui-periodo{flex-wrap:wrap}
+  #main .sc-pagina :is(.sui-section-head,.trat-toolbar,.sui-meds-topo){gap:9px;flex-wrap:wrap}
+  #main .sc-pagina .sc-acoes-secao{margin:10px 0 12px;justify-content:space-between;align-items:center}
+  #main .sc-pagina .sc-acoes-secao h2,#main .sc-pagina .tratamentos-hub>.trat-toolbar h2,
+  #main .sc-pagina .sui-meds-titulo h2,#main .sc-pagina .sdoc>h3:first-child{display:none}
+  #main .sc-pagina :is(.sc-acoes-secao p,.sdoc>p.sdoc-nota,.sui-hoje>.sui-section-head p){font-size:13px;color:#fff5f0;margin:0;text-shadow:0 1px 6px #150a14}
+  #main .sc-pagina :is(.sui-section-head h2,.sui-hoje h2,.trat-plano-hero h2,.sui-meds-detalhe h2,.sc-valor h3){
+    font:400 clamp(22px,1.8vw,30px)/1.16 var(--sc-serif)!important;color:var(--tinta);letter-spacing:-.03em;margin:0 0 5px
+  }
+  #main .sc-pagina :is(.sui-card,.sui-kpi,.sui-prioridade,.sui-lista,.sui-rapidos,.sui-pendencias,.sui-detalhes,
+    .sui-vazio,.sc-valor,.sc-contexto,.sc-escolher,.sc-grafico,.sc-numero,.sc-semana,.trat-card,.trat-kpi,.trat-plano-hero,
+    .trat-detalhe,.trat-avulso-head,.sui-meds-indicador,.sui-meds-quadro,.sui-meds-detalhe,.sdoc-card,.sui-vitais-evolucao){
+    min-width:0;max-width:100%;background:var(--sc-vidro);border:1px solid var(--linha);
+    border-radius:var(--sc-raio)!important;box-shadow:inset 0 1px 0 #ffffff08,0 3px 12px #1008101c;
+    padding:clamp(14px,1.35vw,23px);color:var(--tinta)
+  }
+  #main .sc-pagina :is(.sc-valor,.sc-contexto,.sc-escolher,.sc-grafico,.sc-numero,.sc-semana,.sui-kpi,.trat-plano-hero,.trat-kpi,.sui-lista){
+    backdrop-filter:blur(18px) saturate(.96);-webkit-backdrop-filter:blur(18px) saturate(.96)
+  }
+  #main .sc-pagina :is(.sui-lista,.sui-detalhes,.sui-vitais-evolucao){margin:0 0 var(--sc-gap)}
+  #main .sc-pagina .sui-lista .sui-vazio{background:transparent;box-shadow:none;border-style:dashed}
+  #main .sc-pagina :is(.sui-card,.sui-prioridade,.sui-vazio,.sui-pendencias,.trat-card,.trat-plano-hero) p{color:var(--suave)}
+  #main .sc-pagina :is(.sui-kpis,.sc-numeros,.trat-kpis,.sui-meds-resumo){gap:var(--sc-gap)}
+  #main .sc-pagina :is(.sui-kpi,.sc-numero,.trat-kpi,.sui-meds-indicador){--tom:#ace7f4;position:relative;text-align:left}
+  #main .sc-pagina :is(.sui-kpi,.sc-numero,.trat-kpi,.sui-meds-indicador):nth-child(2){--tom:#e0e9ac}
+  #main .sc-pagina :is(.sui-kpi,.sc-numero,.trat-kpi,.sui-meds-indicador):nth-child(3){--tom:#d9bcff}
+  #main .sc-pagina :is(.sui-kpi,.trat-kpi):nth-child(4){--tom:#ffbc98}
+  #main .sc-pagina :is(.sui-kpi strong,.sc-numero strong,.trat-kpi b,.sui-meds-indicador strong,.sc-dupla strong){
+    display:block;font:400 clamp(24px,2.1vw,36px)/1.12 Inter,Arial,sans-serif;
+    letter-spacing:-.045em;color:var(--tinta);white-space:normal;margin:7px 0
+  }
+  #main .sc-pagina :is(.sui-kpi small,.trat-kpi small,.sui-meds-indicador-nome,.sc-cab-num){font-size:13px;color:var(--tom,#bae8ec)}
+  #main .sc-pagina :is(.sui-kpi span,.sc-numero small,.trat-kpi span,.sc-dupla small){font-size:12px;color:var(--suave)}
+  #main .sc-pagina .sui-rapidos{padding:10px 14px}
+  #main .sc-pagina .sui-pendencias{border-color:#efba7f85}
+  #main .sc-pagina :is(.sui-tag,.sui-linha-detalhes[open],.sui-linha-detalhes dl){background:var(--sui-fundo);color:var(--tinta)}
+  #main .sc-pagina :is(.sui-abrir-registro,.sui-linha-detalhes summary){color:var(--sui-verde)}
+  #main .sc-pagina :is(.sui-tabela-scroll,.sui-evolucao-tabela,.trat-medicoes,.evolucao-matriz){background:#18141daa;overflow:auto;max-width:100%;min-width:0;border-radius:12px}
+  #main .sc-pagina :is(.sui-tabela,.sui-evolucao-tabela,.trat-medicoes,.evolucao-matriz,.trat-programacao,.trat-usos-tabela) :is(th,td,caption){
+    color:var(--tinta);background:transparent;border-color:var(--linha)
+  }
+  #main .sc-pagina :is(table th,.sui-tabela thead th,.evolucao-matriz th){background:#342936;color:#f2ddd1}
+  #main .sc-pagina tbody tr:hover td{background:#ffffff09}
+  #main .sc-pagina .sui-tabela td{font-size:13px}
+  #main .sc-pagina .sui-tabela td .btn{font-size:12px}
+  #main .sc-pagina .sui-footer{color:#ede4e5;flex-wrap:wrap}
+
+  /* Exames e medidas */
+  #main .sc-pagina .sui-visoes{display:flex;flex-direction:column;min-width:0}
+  #main .sc-pagina .sui-visoes-nav{order:-2;margin:0 0 12px;gap:4px;flex-wrap:wrap}
+  #main .sc-pagina .sui-visoes-evolucao{order:-1;margin:0}
+  #main .sc-pagina .sui-evolucao:has(.sc-painel-serie){background:none;padding:0;border:0;box-shadow:none;margin-bottom:var(--sc-gap)}
+  #main .sc-pagina .sc-painel-serie{
+    display:grid;gap:var(--sc-gap);grid-template-columns:minmax(230px,28fr) minmax(0,72fr);min-width:0
+  }
+  #main .sc-pagina .sc-leituras{display:flex;flex-direction:column;min-width:0;gap:var(--sc-gap)}
+  #main .sc-pagina .sc-escolher{flex:1;--tom:#d7baf8;--sc-raio:18px}
+  #main .sc-pagina .sc-escolher>div:last-child{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;max-height:158px;overflow:auto;scrollbar-width:thin;padding:4px}
+  #main .sc-pagina .sc-chip{padding:6px 10px;font-size:12px;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  #main .sc-pagina .sc-chip span{min-width:0}
+  #main .sc-pagina .sc-cab-num i{
+    width:32px;height:32px;flex:none;border:1.5px solid currentColor;justify-content:center;
+    color:var(--tom,#abe5ee);border-radius:50%;background:#ffffff09
+  }
+  #main .sc-pagina .sc-valor h3{margin-top:15px}
+  #main .sc-pagina .sc-valor strong{font-weight:400;display:block;line-height:1.16;font-size:clamp(25px,2.55vw,40px);letter-spacing:-.04em}
+  #main .sc-pagina .sc-valor strong small{font-size:.54em;letter-spacing:0;color:#c1eef6}
+  #main .sc-pagina .sc-valor p{font-size:12px;color:var(--suave);margin:5px 0 0}
+  #main .sc-pagina .sc-valor .sc-ref{border-top:1px solid var(--linha);margin-top:10px;padding-top:9px;text-wrap:pretty}
+  #main .sc-pagina .sc-link{margin-top:12px;color:#ffbe9c}
+  #main .sc-pagina .sc-contexto{--tom:#e0e9ac}
+  #main .sc-pagina .sc-dupla{display:grid;grid-template-columns:1fr 1fr;margin-top:9px}
+  #main .sc-pagina .sc-dupla>div+div{padding-left:13px;border-left:1px solid var(--linha)}
+  #main .sc-pagina .sc-grafico{display:flex;flex-direction:column;gap:10px}
+  #main .sc-pagina .sui-evolucao-head{margin:0}
+  #main .sc-pagina :is(.sui-evolucao-head h3,.trat-dashboard .trat-toolbar h3,.trat-dashboard .trat-card>h3){
+    font:400 clamp(21px,1.75vw,28px)/1.16 var(--sc-serif)!important;color:var(--tinta);letter-spacing:-.02em
+  }
+  #main .sc-pagina .sui-evolucao-controles{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+  #main .sc-pagina .sui-evolucao-controles label:nth-child(3){grid-column:1/-1}
+  #main .sc-pagina .sui-evolucao-controles label{font-size:12px}
+  #main .sc-pagina .sui-evolucao-controles select{height:40px;font-size:13px}
+  #main .sc-pagina .sui-evolucao-conteudo{min-width:0;flex:1;display:flex;flex-direction:column;gap:5px}
+  #main .sc-pagina .sui-evolucao-nota{font-size:12px}
+  #main .sc-pagina .sui-evolucao-resumo{margin-top:4px}
+  #main .sc-pagina .sui-evolucao-resumo b{font-size:16px;font-weight:500}
+  #main .sc-pagina .sui-evolucao-grafico{flex:1;display:grid;align-items:center;overflow:auto;padding:8px 0;min-width:0}
+  #main .sc-pagina .sui-evolucao-grafico svg{min-width:620px;min-height:170px;max-height:310px}
+  #main .sc-pagina .sui-evolucao-eixo{font-size:13px;fill:var(--suave)}
+  #main .sc-pagina .sui-evolucao-grade{stroke:#ffffff24;stroke-dasharray:4 4}
+  #main .sc-pagina .sui-evolucao-ponto{filter:drop-shadow(0 0 5px #ffffff55)}
+  #main .sc-pagina .sui-evolucao-linha{stroke-width:2.5}
+  #main .sc-pagina .sui-evolucao-dados>summary{color:#ffccac;line-height:1.5;min-height:32px;padding:7px 0}
+  #main .sc-pagina .sc-numeros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:var(--sc-gap)}
+  #main .sc-pagina button.sc-numero:hover,#main .sc-pagina button.sui-kpi:hover{border-color:#ffc4a9}
+  #main .sc-pagina .sdoc-card h4{font-size:17px}
+  #main .sc-pagina .sdoc :is(.sdoc-filtros-extras,.sdoc-anexar,.sdoc-status,.sdoc-filtros-extras[open]>.sdoc-filtros){background:#241a26bd;border-color:var(--linha);color:var(--tinta);border-radius:12px;padding:9px 14px;margin:8px 0}
+  #main .sc-pagina .sdoc :is(label,.sdoc-nota){color:var(--suave)}
+  #main .sc-pagina .sdoc .sdoc-lista{gap:var(--sc-gap)}
+  /* Tratamentos, usos e medicamentos */
+  #main .sc-pagina :is(.trat-escolha,.trat-plano,.trat-dashboard,.trat-corpo,.trat-kpis,.trat-dashboard-linha,.trat-status-grid,.trat-grafico,.trat-grupos,.trat-subtabs,.trat-secoes-barra,.trat-planos){min-width:0;max-width:100%}
+  #main .sc-pagina .tratamentos-hub>.trat-toolbar{margin-bottom:12px}
+  #main .sc-pagina :is(.trat-grupos,.trat-subtabs){display:flex;flex-wrap:wrap;gap:6px}
+  #main .sc-pagina .trat-plano-hero{display:flex;align-items:center;gap:16px;margin:10px 0;flex-wrap:wrap}
+  #main .sc-pagina .trat-plano-hero>div:first-of-type{flex:1 1 230px;min-width:0}
+  #main .sc-pagina .trat-plano-hero .trat-plano-icone{border-radius:50%;background:#ffb79821;border:1px solid #ffb99466}
+  #main .sc-pagina .trat-plano-hero small{color:#ffb996;letter-spacing:.08em}
+  #main .sc-pagina .trat-plano-hero h2{margin:5px 0}
+  #main .sc-pagina :is(.trat-grupos,.trat-subtabs,.trat-avulsos-lista) .btn[aria-pressed=true]{background:var(--sc-destaque);color:#301917}
+  #main .sc-pagina .trat-secoes-barra{margin:8px 0 13px}
+  #main .sc-pagina .trat-dashboard{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sc-gap)}
+  #main .sc-pagina :is(.trat-kpis,.trat-status-grid){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sc-gap)}
+  #main .sc-pagina .trat-kpi{display:block;min-width:0;transition:border-color .2s}
+  #main .sc-pagina .trat-kpi small{display:block;padding-right:19px;line-height:1.3}
+  #main .sc-pagina .trat-kpi:has([aria-pressed=true]){border-color:var(--tom)}
+  #main .sc-pagina .trat-kpi:hover{border-color:#ffbe9d}
+  #main .sc-pagina .sc-ver-metrica{
+    position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:flex-end;margin:0;padding:14px 12px;
+    width:100%;height:100%;background:none;color:var(--tom);border:none;box-shadow:none;border-radius:inherit!important
+  }
+  #main .sc-pagina .sc-ver-metrica span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  #main .sc-pagina .sc-semana{display:grid;grid-template-columns:minmax(160px,22%) minmax(0,1fr);align-items:center;gap:10px 18px}
+  #main .sc-pagina .sc-semana-titulo>span{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.065em}
+  #main .sc-pagina .sc-semana-titulo strong{display:block;color:var(--tinta);font-weight:400;font-size:28px;letter-spacing:-.04em}
+  #main .sc-pagina .sc-dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+  #main .sc-pagina .sc-dia{
+    padding:8px 0;display:grid;gap:4px;justify-items:center;align-items:center;min-width:0;
+    color:var(--suave);background:#ffffff0c;border:1px solid var(--linha);border-radius:9px!important;font-size:12px;line-height:1.15
+  }
+  #main .sc-pagina .sc-dia b{font-size:17px}
+  #main .sc-pagina .sc-dia[data-com-uso=true]{background:linear-gradient(155deg,#ffb17d,#ff8658);color:#31161b}
+  #main .sc-pagina .sc-dia:hover,#main .sc-pagina .sc-dia[aria-pressed=true]{box-shadow:0 0 0 2px #ffe3cc}
+  #main .sc-pagina .sc-dia-detalhe{display:flex;flex-wrap:wrap;gap:8px 18px;grid-column:1/-1;border-top:1px solid var(--linha);padding-top:10px;font-size:13px}
+  #main .sc-pagina .trat-dashboard-linha{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);align-items:start;gap:var(--sc-gap)}
+  #main .sc-pagina .trat-dashboard-linha:last-child{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #main .sc-pagina .trat-dashboard .trat-card{height:100%;color:var(--tinta)}
+  #main .sc-pagina .trat-dados dd{color:var(--tinta)}
+  #main .sc-pagina :is(.trat-dados dt,.trat-muted,.trat-metrica,.trat-contato,.trat-programacao td small,.trat-item small,.trat-resumo small){color:var(--suave)}
+  #main .sc-pagina .trat-grafico svg{display:block;max-width:100%;width:100%;height:auto;color:var(--tinta)}
+  #main .sc-pagina .trat-grafico :is(polyline,circle){filter:drop-shadow(0 0 5px #a1e5cf40)}
+  #main .sc-pagina :is(.trat-baseline,.trat-historico,.trat-avulsos,.trat-item,.trat-diario,.trat-uso-direto,.trat-programacao,.trat-como-tomar,.trat-resumo>div,.trat-filtros){
+    background:#211b26e8;color:var(--tinta);border-color:var(--linha)
+  }
+  #main .sc-pagina .trat-item[aria-pressed=true]{background:#44303a;border-color:#ffb396}
+  #main .sc-pagina :is(.trat-dose-tomada,.trat-como-tomar h4,.trat-uso-direto h4,.trat-item strong){color:var(--sui-verde)}
+  #main .sc-pagina :is([data-alerta-reposicao][data-nivel=atencao],.trat-aviso){color:#ffce98;background:#3f3027}
+  #main .sc-pagina :is([data-alerta-reposicao][data-nivel=critico],.trat-programacao [role=status]){color:#ffb1a6;background:#46252c}
+  #main .sc-pagina .sui-meds{
+    --med-pinho:#49333b;--med-claro:#25413f;--med-icone:#abe7d3;--med-folha:#ddedaf;
+    --med-folha-fundo:#383e2c;--med-neutro:#e6dce7;--med-neutro-fundo:#38303d;
+    --med-control:#b6a9b2;--med-tinta:#e6dce2;--med-acento:#ffc09c
+  }
+  #main .sc-pagina .sui-meds-indicador[aria-pressed=true]{background:linear-gradient(117deg,#654337,#2c202c);border-color:#ffb08a}
+  #main .sc-pagina .sui-meds-indicador[aria-pressed=true] .sui-meds-indicador-sinal{background:#ffffff14;color:var(--sc-destaque)}
+  #main .sc-pagina .sui-meds-categorias button[aria-pressed=true]{background:var(--sc-destaque);color:#29171a;border-color:transparent}
+  #main .sc-pagina :is(.sui-meds-compra,.sui-meds-ficha-dados>div,.sui-meds-movimento,.sui-meds-precos,.sui-meds-ultima-compra){background:#261f2b;color:var(--tinta);border-color:var(--linha)}
+}
+
+@media screen and (max-width:1050px){
+  #main .sc-pagina .trat-dashboard-linha{grid-template-columns:minmax(0,1fr)}
+  #main .sc-pagina .sc-painel-serie{grid-template-columns:minmax(0,1fr)}
+  #main .sc-pagina .sc-leituras{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #main .sc-pagina .sc-escolher{grid-column:1/-1}
+  #main .sc-pagina .sc-escolher>div:last-child{flex-wrap:nowrap;max-height:none;overflow-x:auto}
+  #main .sc-pagina .sc-escolher .sc-chip{flex:none}
+}
+@media screen and (max-width:900px){
+  #main .pagina.sc-pagina{--sc-topo:54px;--sc-gap:11px;padding:var(--sc-topo) 15px calc(110px + env(safe-area-inset-bottom,0px))!important}
+  #main .sc-pagina>.sui-nav{
+    top:auto;left:50%;transform:translateX(-50%);bottom:calc(9px + env(safe-area-inset-bottom,0px));
+    height:66px;flex-direction:row;justify-content:space-between;gap:2px;width:min(470px,96%);
+    background:#19151ef5;overflow:visible;border-radius:31px;padding:5px;box-shadow:0 4px 18px #170d1677
+  }
+  #main .sc-pagina>.sui-nav .btn[data-clinica]{width:0;flex:1 1 0;min-height:54px;border-radius:24px!important;font-size:11px}
+  #main .sc-pagina>.sui-nav .btn[data-clinica]:not([data-clinica=resumo],[data-clinica=exames],[data-clinica=tratamentos],[data-clinica=medicamentos]){display:none}
+  #main .sc-pagina>.sui-nav .sui-area-mobile{display:flex;position:relative;width:0;flex:1 1 0;min-height:54px;font-size:0}
+  #main .sc-pagina>.sui-nav .sui-area-mobile:focus-within{outline:2px solid #ffccae}
+  #main .sc-pagina .sui-area-mobile select{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px;cursor:pointer;z-index:2}
+  #main .sc-pagina .sc-mais{display:flex;flex-direction:column;gap:5px;align-items:center;font-size:11px;pointer-events:none}
+  #main .sc-pagina .sc-semana{grid-template-columns:minmax(0,1fr)}
+  #main .sc-pagina .sc-semana-titulo{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between}
+  #main .sc-pagina .sc-semana-titulo strong{font-size:22px}
+  #main .sc-pagina :is(.trat-kpis,.trat-status-grid){grid-template-columns:repeat(2,minmax(0,1fr))}
+  #main .sc-pagina>.sui-header{padding:14px 0 12px;min-height:85px}
+  #main .sc-pagina>.sui-header>div:first-child{flex-basis:290px;gap:12px}
+  #main .sc-pagina .sc-selo{width:46px;height:46px}
+  #main .sc-pagina .sc-selo svg{width:22px;height:22px}
+  #main .sc-pagina>.sui-header h1{font-size:29px!important}
+  #main .sc-pagina .sc-topo{padding:0 15px}
+  #main .sc-pagina :is(.sc-chip,.sc-link,.btn,.sui-evolucao-controles select,.sc-atalhos button){min-height:44px}
+  #main .sc-pagina :is(.sui-filtros,.sui-periodo,.sui-evolucao-controles,.sdoc,.trat-corpo,.sui-meds) :is(input,select,textarea){font-size:16px}
+}
+@media screen and (max-width:720px){
+  #main .atl .sc-atalhos-atleta{
+    flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;padding:3px 0 4px;scroll-snap-type:x proximity
+  }
+  #main .atl .sc-atalhos-atleta .atl-btn{min-height:42px;scroll-snap-align:start;padding-inline:11px;font-size:12px}
+  #main .sc-pagina .sc-topo :is(.sc-marca,.sc-atalhos){gap:7px}
+  #main .sc-pagina .sc-marca button{font-size:26px}
+  #main .sc-pagina .sc-marca>span{font-size:18px!important;padding-left:9px}
+  #main .sc-pagina .sc-atalhos button{padding:0;border-radius:50%!important;width:42px;min-height:42px;justify-content:center}
+  #main .sc-pagina .sc-atalhos button span{display:none}
+  #main .sc-pagina .sc-atalhos button svg{height:20px;width:20px}
+  #main .sc-pagina>.sui-header .sui-actions{width:100%;min-width:0}
+  #main .sc-pagina>.sui-header .sui-actions .btn{flex:1 1 auto;white-space:normal}
+  #main .sc-pagina .sui-contexto .sui-sync{width:100%;margin:0;gap:6px;font-size:11px}
+  #main .sc-pagina .sui-contexto .sui-sync .btn{max-width:125px}
+  #main .sc-pagina :is(.sui-contexto .sui-periodo-detalhes,.sui-filtros label,.sui-periodo label,.sui-section-head,.sui-actions){max-width:100%;min-width:0}
+  #main .sc-pagina .sui-periodo label{flex:1 1 140px}
+  #main .sc-pagina .sui-periodo input{width:100%}
+  #main .sc-pagina :is(.sui-visoes-nav,.sui-actions,.trat-actions,.trat-toolbar,.sui-filtros,.sdoc-filtros){flex-wrap:wrap;gap:6px}
+  #main .sc-pagina .sui-visoes-nav .btn{flex:1;white-space:nowrap;min-width:0;font-size:12px;padding-inline:5px}
+  #main .sc-pagina .sui-evolucao-controles{grid-template-columns:minmax(0,1fr)}
+  #main .sc-pagina .sui-evolucao-grafico{display:block}
+  #main .sc-pagina .sc-leituras{grid-template-columns:minmax(0,1fr)}
+  #main .sc-pagina .sc-valor{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px}
+  #main .sc-pagina .sc-valor :is(.sc-cab-num,h3,strong,p){grid-column:1/-1}
+  #main .sc-pagina .sc-valor .sc-link{grid-column:1/-1;width:100%}
+  #main .sc-pagina .sc-contexto{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  #main .sc-pagina .sc-contexto .sc-dupla{margin:0;flex:1 1 210px}
+  #main .sc-pagina .sc-dupla strong{margin:0}
+  #main .sc-pagina .sc-contexto .sc-cab-num{font-size:12px;flex:0 1 130px}
+  #main .sc-pagina .sc-dupla small{font-size:11px}
+  #main .sc-pagina .sc-numeros{gap:6px}
+  #main .sc-pagina .sc-numero{padding:11px 8px}
+  #main .sc-pagina .sc-numero .sc-cab-num{display:block;font-size:12px}
+  #main .sc-pagina .sc-numero .sc-cab-num i{margin-bottom:6px}
+  #main .sc-pagina .sc-numero small{font-size:11px}
+  #main .sc-pagina .sc-numero strong{font-size:27px}
+  #main .sc-pagina .sc-dias{gap:4px}
+  #main .sc-pagina .sc-dia{font-size:11px;min-height:54px;padding:6px 2px}
+  #main .sc-pagina .sc-dia span{max-width:28px}
+  #main .sc-pagina .sc-dia b{font-size:15px}
+  #main .sc-pagina .trat-dashboard-linha:last-child{grid-template-columns:minmax(0,1fr)}
+  #main .sc-pagina .trat-plano-hero{gap:10px}
+  #main .sc-pagina .trat-plano-hero .trat-actions{width:100%;margin:0}
+  #main .sc-pagina :is(.trat-grupos,.trat-avulsos-lista){flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin}
+  #main .sc-pagina :is(.trat-grupos,.trat-avulsos-lista) .btn{flex:none}
+  #main .sc-pagina .trat-kpi b{font-size:23px}
+  #main .sc-pagina .trat-kpi small{font-size:12px}
+  #main .sc-pagina .sui-meds-resumo{gap:6px}
+  #main .sc-pagina .sui-meds-indicador{padding:12px 7px}
+  #main .sc-pagina .sui-meds-indicador strong{font-size:26px}
+  #main .sc-pagina .sui-meds-indicador-nome{font-size:12px}
+  #main .sc-pagina .sui-meds-indicador-sinal{display:none}
+}
+@media screen and (max-width:650px){
+  #main .sc-pagina .trat-subtabs{display:none}
+  #main .sc-pagina .trat-secao-mobile{flex:1 1 100%;width:100%;font-size:12px}
+  #main .sc-pagina .sui-lista .sui-filtros label:first-child{min-width:0;flex:1 1 100%}
+  #main .sc-pagina .sui-lista .sui-filtros input{width:100%}
+}
+@media screen and (max-width:390px){
+  #main .pagina.sc-pagina{padding-inline:10px!important;--sc-gap:9px}
+  #main .sc-pagina>.sui-nav .btn[data-clinica],#main .sc-pagina .sc-mais{font-size:10px}
+  #main .sc-pagina .sc-contexto{display:block}
+  #main .sc-pagina .sc-contexto .sc-dupla{margin-top:9px}
+  #main .sc-pagina .sc-semana{padding:12px 9px}
+  #main .sc-pagina .sc-marca>span{font-size:16px!important}
+  #main .sc-pagina .sc-topo{padding:0 10px}
+  #main .sc-pagina .sc-atalhos button{width:39px;min-height:39px}
+}
+@media print{
+  .sc-topo,.sc-pagina>.sui-nav,.sc-atalhos-atleta,.sc-ver-metrica,.sc-mais,.sc-pagina .sc-selo{display:none!important}
+  .sc-pagina .sc-painel-serie,.sc-pagina .sc-semana,.sc-pagina .sc-numero{break-inside:avoid}
+}
+
+@media screen{
+  #main .sc-pagina>.sui-nav [data-clinica=tratamentos] span{font-size:10px;letter-spacing:-.035em}
+  #main .sc-pagina .sc-escolher>div:last-child{scrollbar-color:#a3909b66 transparent}
+  #main .sc-pagina :is(.sc-dia,.sc-chip,.sc-numero,.sc-ver-metrica) svg{pointer-events:none}
+  #main .sc-pagina .sui-visoes-nav .btn[aria-pressed=true]{background:var(--sc-destaque);color:#301819}
+  #main .sc-pagina .sui-visoes .sui-visoes-evolucao>.sui-evolucao:not(:has(.sc-painel-serie)){color:var(--tinta);background:var(--sc-vidro);padding:16px}
+}
+@media screen and (max-width:390px){
+  #main .sc-pagina>.sui-nav [data-clinica=tratamentos]{flex-grow:1.3}
+  #main .sc-pagina>.sui-nav [data-clinica=tratamentos] span{font-size:9.5px}
+}
