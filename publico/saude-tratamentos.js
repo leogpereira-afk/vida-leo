@@ -899,7 +899,18 @@ function quadroEvolucaoGrupo(g,comTabela=true){
     if(pontos.length<2)graf.append(el('<div class="trat-baseline"><span>◎</span><div><b>'+esc(pontos.length?Number(pontos[0][k]).toLocaleString('pt-BR')+' '+u:'Sem medição vinculada')+'</b><p>'+esc(pontos.length?'Ponto inicial em '+fmtDataAno(pontos[0].data)+'. A próxima medição permitirá comparar a evolução.':'Vincule uma medição existente ou registre os dados do exame.')+'</p></div></div>'));
     else{const valores=pontos.map(m=>+m[k]),min=Math.min(...valores),max=Math.max(...valores),range=max-min||1,xs=pontos.map(m=>Date.parse(m.data+'T12:00:00Z')),ini=Math.min(...xs),span=Math.max(...xs)-ini||1,coords=valores.map((v,i)=>[40+((xs[i]-ini)/span)*520,140-(v-min)/range*105]);graf.append(el('<svg viewBox="0 0 600 190" role="img" aria-label="'+esc(l+' por data. Valores na tabela abaixo.')+'"><title>'+esc(l+' · '+pontos.length+' medições')+'</title><path d="M40 155H570" stroke="var(--linha)"/><polyline points="'+coords.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="var(--sucesso)" stroke-width="3"/>'+coords.map((p,i)=>'<circle cx="'+p[0]+'" cy="'+p[1]+'" r="5" fill="var(--sucesso)"><title>'+esc(fmtDataAno(pontos[i].data)+' · '+valores[i]+' '+u)+'</title></circle>').join('')+'<text x="40" y="180" fill="currentColor" font-size="12">'+fmtDataAno(pontos[0].data)+'</text><text x="560" y="180" text-anchor="end" fill="currentColor" font-size="12">'+fmtDataAno(pontos.at(-1).data)+'</text></svg>'));const delta=+(valores.at(-1)-valores[0]).toFixed(2);graf.append(el('<p class="trat-muted">Variação registrada: '+(delta>0?'+':'')+delta.toLocaleString('pt-BR')+' '+esc(u)+' entre a primeira e a última medição.</p>'))}
     const tabela=el('<div class="trat-medicoes"><table><caption>'+esc(l)+' · histórico do tratamento</caption><thead><tr><th>Data</th><th>Valor</th><th>Fonte</th><th>Detalhes</th></tr></thead><tbody></tbody></table></div>');ms.slice().reverse().forEach(m=>{const tr=document.createElement('tr');tr.innerHTML='<td>'+fmtDataAno(m.data)+'</td><td>'+esc(SaudeTratamentos.numero(m[k])===null?'Não informado':Number(m[k]).toLocaleString('pt-BR')+' '+u)+'</td><td>'+esc(m.fonte||'Registro de saúde')+'</td><td></td>';tr.lastElementChild.append(acao('Editar medição',()=>editarMedidaTratamento(g,m),'ghost mini'));tabela.querySelector('tbody').append(tr)});if(comTabela)graf.append(tabela);
-  }select.querySelector('select').onchange=e=>{tratamentoMetrica=e.target.value;desenhar()};desenhar();
+  }
+  // O seletor e os cartões usam a mesma chave, sem depender de um evento simulado.
+  const indicador=select.querySelector('select');
+  box.selecionarMetrica=chave=>{
+    const opcao=[...indicador.options].find(o=>o.value===chave);
+    if(!opcao)return;
+    opcao.selected=true;
+    tratamentoMetrica=chave;
+    desenhar();
+  };
+  indicador.onchange=e=>box.selecionarMetrica(e.target.value);
+  desenhar();
   for(const e of (g.evolucao||[]).slice().sort((a,b)=>b.data.localeCompare(a.data)))box.append(el('<div class="trat-historico"><b>'+fmtDataAno(e.data)+'</b><p>'+esc(e.descricao)+'</p><p>'+esc(e.efeitos||'')+'</p><p>'+esc(e.proximo||'')+'</p></div>'));
   return box;
 }

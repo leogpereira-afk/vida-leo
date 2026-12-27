@@ -105,6 +105,12 @@ test('clínica · inspecionar um dia e mudar de indicador não registra um uso',
   m.querySelectorAll('.sc-ver-metrica')[1].onclick();
   assert.equal(a.run('tratamentoMetrica'),'gordura');
   assert.match(m.querySelector('.trat-grafico').textContent,/21 %/);
+  assert.equal(m.querySelectorAll('.sc-ver-metrica')[1].getAttribute('aria-pressed'),'true');
+  const seletor=m.querySelector('.trat-metrica select');
+  assert.equal(seletor.value,'gordura');
+  seletor.onchange({target:{value:'peso'}});
+  assert.equal(a.run('tratamentoMetrica'),'peso');
+  assert.match(m.querySelector('.trat-grafico').textContent,/72 kg/);
   assert.equal(a.run('JSON.stringify(E)'),antes);
 });
 test('clínica · as outras áreas preservam atalhos, seletor móvel, filtros e uma única sincronização',()=>{

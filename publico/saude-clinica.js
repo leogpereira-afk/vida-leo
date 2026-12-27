@@ -209,13 +209,14 @@ var SaudeClinica=(()=>{
     }
     box.prepend(faixa);
     const grafico=box.querySelector('.trat-grafico'),seletor=box.querySelector('.trat-metrica select');
-    if(!grafico||!seletor)return;
+    const painel=grafico?.closest('.trat-card');
+    if(!painel?.selecionarMetrica||!seletor)return;
     const metricas=[...box.querySelectorAll('.trat-kpi')];
-    const atualizar=()=>metricas.forEach((card,i)=>card.querySelector('button')?.setAttribute('aria-pressed',String(seletor.value===METRICAS_TRATAMENTO[i][0])));
+    const atualizar=()=>metricas.forEach((card,i)=>card.querySelector('button')?.setAttribute('aria-pressed',String(tratamentoMetrica===METRICAS_TRATAMENTO[i][0])));
     metricas.forEach((card,i)=>{
       const [chave,nome]=METRICAS_TRATAMENTO[i];
       const b=botao('Ver evolução de '+nome,()=>{
-        seletor.value=chave;seletor.onchange({target:seletor});atualizar();
+        painel.selecionarMetrica(chave);atualizar();
         grafico.scrollIntoView({block:'center'});
       },'sc-ver-metrica',icone('M7 17 17 7M8 7h9v9',16));
       card.append(b);
