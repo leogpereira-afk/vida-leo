@@ -2845,6 +2845,7 @@ function irTela(id,{gastosAviao=false}={}){
   document.getElementById('main').focus({preventScroll:true});
 }
 function navegarHistoricoCentral(){
+  if(document.querySelector('.side.menu-aberto'))alternarMenu(false);
   if(atual==='fortemais'&&!fmPodeNavegar()){history.pushState(null,'','#'+atual);return}
   const id=moduloDoEndereco();
   const impedimento=impedimentoSaidaHolding();
@@ -18681,6 +18682,11 @@ function telaLogin(resultado){
 /* "/" abre a busca, como em toda ferramenta que se usa o dia inteiro — menos
    quando você já está escrevendo em algum campo. */
 document.addEventListener('keydown',ev=>{
+  if(ev.key==='Escape'&&!ev.defaultPrevented&&document.querySelector('.side.menu-aberto')&&!document.querySelector('.fundo,dialog[open]')){
+    alternarMenu(false);
+    document.querySelector('.menu-mobile').focus({preventScroll:true});
+    return;
+  }
   if(ev.key!=='/'||ev.ctrlKey||ev.metaKey||ev.altKey)return;
   const a=document.activeElement;
   if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))return;
