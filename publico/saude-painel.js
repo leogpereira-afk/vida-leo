@@ -14,7 +14,8 @@ function saudeIr(area,gravar=true){
   if(gravar&&typeof history!=='undefined')history.pushState({...history.state,saudeArea:area},'',typeof SaudeClinica==='undefined'?'#saude':SaudeClinica.endereco(area));
   if(_saudePagina?.isConnected)saudePainel(_saudePagina);else tela();
   if(gravar&&typeof SaudeClinica!=='undefined'&&typeof window!=='undefined'){
-    window.scrollTo(0,0);
+    const painel=_saudePagina?.closest?.('#main');
+    if(painel)painel.scrollTop=0;else window.scrollTo(0,0);
     _saudePagina?.querySelector('.sc-topo + .sui-header h1')?.focus({preventScroll:true});
   }
 }

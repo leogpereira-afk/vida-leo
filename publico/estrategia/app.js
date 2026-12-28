@@ -53,13 +53,13 @@ const positions=new Map();
 function posKey(){return state.company+'/'+state.tab+'/'+state.period;}
 function urlKey(){return '#'+encodeURIComponent(state.company)+'/'+encodeURIComponent(state.tab)+'/'+encodeURIComponent(state.period);}
 function readRoute(){const [co,t,p]=location.hash.slice(1).split('/');if((co==='grupo'||Object.hasOwn(companies,co))&&Object.hasOwn(tabs,t)){state.company=co;state.tab=t;if(['hoje','semana','reuniao'].includes(p))state.period=p;}}
-function switchView(patch){const previous=posKey();positions.set(previous,window.scrollY);Object.assign(state,patch);closeMenu();close();save();if(location.hash!==urlKey())try{history.pushState({},'',urlKey());}catch{}render();if(posKey()!==previous)window.scrollTo(0,positions.get(posKey())||0);}
+function switchView(patch){const previous=posKey();positions.set(previous,$('#page')?.scrollTop || 0);Object.assign(state,patch);closeMenu();close();save();if(location.hash!==urlKey())try{history.pushState({},'',urlKey());}catch{}render();if(posKey()!==previous)$('#page')?.scrollTo?.(0,positions.get(posKey())||0);}
 function go(tab){if(Object.hasOwn(tabs,tab))switchView({tab});}
 function setCompany(company){if(company==='grupo'||Object.hasOwn(companies,company))switchView({company,tab:'resumo',taskFilter:'todas'});}
 function closeMenu(){document.body.classList.remove('menu-open');$('#scrim').hidden=true;$('#menu-toggle').setAttribute('aria-expanded','false');}
 function menu(){if(document.body.classList.contains('menu-open')){closeMenu();$('#menu-toggle').focus();}else{document.body.classList.add('menu-open');$('#scrim').hidden=false;$('#menu-toggle').setAttribute('aria-expanded','true');$('#rail button')?.focus();}}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('menu-open')){closeMenu();$('#menu-toggle').focus();}});
-window.addEventListener('popstate',()=>{positions.set(posKey(),window.scrollY);readRoute();close();closeMenu();render();window.scrollTo(0,positions.get(posKey())||0);});
+window.addEventListener('popstate',()=>{positions.set(posKey(),$('#page')?.scrollTop || 0);readRoute();close();closeMenu();render();$('#page')?.scrollTo?.(0,positions.get(posKey())||0);});
 const ctx={state,prazosDaSemana,esc,name,inScope,inPeriod,go,setCompany,render,save,modal,close,notify,today,uid,icon,companies};
 const agendaUI=pauta(ctx);
 const {agendaItems,agendaContains,agendaRemove,canAgenda}=agendaUI;
@@ -72,6 +72,7 @@ function sidebar(){
 }
 function periodSelector(){if(!demo)return '<label class="period-select">'+icon('calendar')+'<select id="period" aria-label="Período"><option value="hoje">Hoje</option><option value="semana">Esta semana</option><option value="reuniao">Desde a última reunião</option></select></label>';return '<label class="period-select">'+icon('calendar')+'<select id="period" aria-label="Período"><option value="hoje">Hoje · 6 dez.</option><option value="semana">Semana · 30 nov. a 6 dez.</option><option value="reuniao">Desde a última reunião</option></select></label>';}
 function render(){if(!ready || locked)return;sidebar();
+  globalThis.BarraApp?.gestao(state.tab,go,tabs);
   $('#mobile-company').innerHTML='<option value="grupo">Grupo inteiro</option>'+Object.entries(companies).map(([id,label])=>'<option value="'+id+'">'+label+'</option>').join('');
   $('#mobile-company').value=state.company;const group=state.company==='grupo';const overviewTab=state.tab==='resumo';const label=overviewTab?(group?'Visão do grupo':name(state.company)):tabText[state.tab];const bread=overviewTab?'Planejamento e Estratégia':(group?'Grupo inteiro':name(state.company));
   const action=({resumo:['new-task','Nova ação']})[state.tab];

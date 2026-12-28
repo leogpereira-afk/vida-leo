@@ -736,6 +736,7 @@ tr:hover .lixo{opacity:1}
 <link rel="stylesheet" href="./saude-atleta.css?v=d8707b7a44e6">
 <link rel="stylesheet" href="./saude-clinica.css?v=c4e2af19000c">
 <link rel="stylesheet" href="./rendimentos-irpf.css?v=72e17beb7d35">
+<link rel="stylesheet" href="./abas-app.css?v=db2600c2b056">
 </head>
 <body>
 <a class="pular" href="#main">Pular para o conteúdo</a>
@@ -767,6 +768,7 @@ tr:hover .lixo{opacity:1}
 </div>
 <div id="modais"></div>
 
+<script src="./abas-app.js?v=c5f66a54b14e"></script>
 <script src="./vendor/ical-2.2.1.min.js"></script>
 <script src="./google-datas.js?v=85c5d36986f3"></script>
 <script src="./holding-modelo.js?v=bac1b837dd41"></script>
@@ -868,7 +870,7 @@ tr:hover .lixo{opacity:1}
 <script src="./saude-atleta-graficos.js?v=fb72eb10229d"></script>
 <script src="./saude-clinica.js?v=b2725e265451"></script>
 <script src="./saude-atleta.js?v=5656b57e684f"></script>
-<script src="./saude-painel.js?v=4362dd31facc"></script>
+<script src="./saude-painel.js?v=05e01e623d96"></script>
 <script src="./saude-tratamentos.js?v=ca80868a2a61"></script>
 <script src="./saude-medicamentos.js?v=35d5e39e116a"></script>
 <script src="donboy-email.js?v=6a1ba6d316f6"></script>
@@ -2532,7 +2534,10 @@ function moduloDoEndereco(){
   return location.hash.slice(1)||'inicio';
 }
 let atual=MODS.some(m=>!m.url&&m.id===moduloDoEndereco())?moduloDoEndereco():'inicio';
-function alternarMenu(forcar){const aberto=typeof forcar==='boolean'?forcar:!document.querySelector('.side').classList.contains('menu-aberto');document.querySelector('.side').classList.toggle('menu-aberto',aberto);document.querySelector('.menu-mobile').setAttribute('aria-expanded',String(aberto))}
+function alternarMenu(forcar){const aberto=typeof forcar==='boolean'?forcar:!document.querySelector('.side').classList.contains('menu-aberto');document.querySelector('.side').classList.toggle('menu-aberto',aberto);document.querySelector('.menu-mobile').setAttribute('aria-expanded',String(aberto));
+  const botao=document.querySelector('#abas-app [data-destino="mais"]');
+  if(botao)botao.setAttribute('aria-expanded',String(window.matchMedia('(max-width:860px)').matches ? aberto : !document.querySelector('.app').classList.contains('abas-recolhidas')));
+}
 function atalhoUniverseImports(local){
   const b=local==='menu'
     ?el('<button type="button"><span class="ic" aria-hidden="true">📦</span><span class="tx">Universe Imports</span></button>')
@@ -2547,6 +2552,7 @@ function atalhoUniverseImports(local){
   return b;
 }
 function menu(){
+  globalThis.BarraApp?.central(atual,irTela,alternarMenu);
   const nav=document.getElementById('nav');nav.innerHTML='';
   // A lateral usa emojis; imagens 3D continuam nos cards e cabeçalhos das áreas.
   const emojis={donboy:'🤖',marketing:'📣','metodo-vof':'🎯',drive:'📁',strava:'🏃'};
@@ -2841,7 +2847,7 @@ function irTela(id,{gastosAviao=false}={}){
   if(destino){location.assign(destino);return}
   abrirHashCentral(id,id==='gastos'&&gastosAviao?{gastosAviao:true}:null);
   atual=id;indiceTelaCentral=indiceHistoricoCentral();atualizarVigiaSaidaHolding();
-  alternarMenu(false);menu();if(!tela())window.scrollTo(0,0);
+  alternarMenu(false);menu();if(!tela())document.getElementById('main')?.scrollTo?.(0,0);
   document.getElementById('main').focus({preventScroll:true});
 }
 function navegarHistoricoCentral(){
@@ -2854,7 +2860,7 @@ function navegarHistoricoCentral(){
     return;
   }
   if(id==='aviao')filtro.aviaoAba=history.state?.aviaoAba||new URLSearchParams(location.search).get('aba')||'visao';
-  if(MODS.some(m=>m.id===id&&!m.url)){atual=id;indiceTelaCentral=indiceHistoricoCentral();atualizarVigiaSaidaHolding();menu();tela()}
+  if(MODS.some(m=>m.id===id&&!m.url)){atual=id;indiceTelaCentral=indiceHistoricoCentral();atualizarVigiaSaidaHolding();menu();tela();document.getElementById('main')?.scrollTo?.(0,0)}
 }
 window.addEventListener('popstate',navegarHistoricoCentral);
 function avisarSaidaHolding(evento){
@@ -14674,7 +14680,7 @@ function driveIr(id,nome,{filho=false}={}){
   else if(id==='root')D.trilha=[{id:'root',nome:'Meu Drive'}];
   else if(filho)D.trilha.push({id,nome:nome||'Pasta'});
   else{D.trilha=[{id,nome:nome||'Pasta'}];D.trilhaPendente=id}
-  D.pasta=id;D.modo='pastas';D.busca='';D.digitado='';tela();window.scrollTo(0,0);
+  D.pasta=id;D.modo='pastas';D.busca='';D.digitado='';tela();document.getElementById('main')?.scrollTo?.(0,0);
   if(D.trilhaPendente===id)driveMontarTrilha(id).then(tr=>{if(D.trilhaPendente!==id)return;D.trilhaPendente='';D.trilha=tr;if(atual==='drive'&&D.pasta===id)tela()}).catch(()=>{D.trilhaPendente=''});
 }
 function driveLinhaArquivo(f,{caminho=false}={}){
