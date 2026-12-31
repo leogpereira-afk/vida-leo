@@ -665,6 +665,56 @@ tr:hover .lixo{opacity:1}
 .login-senha-link:hover{color:var(--tinta)}
 .login-senha-link:focus-visible{outline:2px solid var(--verde);outline-offset:3px;border-radius:6px}
 .aviao-dashboard-filtros{display:flex;align-items:end;justify-content:space-between;gap:12px;margin:8px 0 16px}.aviao-dashboard-filtros label{display:grid;gap:5px}.aviao-dashboard-graficos{display:grid;grid-template-columns:1fr 1fr;gap:16px}.aviao-barras{padding:18px;max-height:360px;overflow:auto}.aviao-barra{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:18px;font-size:13px}.aviao-barra>div{grid-column:1/-1;background:#edf0f8;border-radius:6px;height:10px;overflow:hidden}.aviao-barra i{display:block;height:100%;background:#435e90;border-radius:6px}.aviao-dashboard-detalhes{margin-top:16px;background:var(--papel,#fff);border:1px solid var(--borda,#ddd);border-radius:12px;overflow:hidden}.aviao-dashboard-detalhes summary{padding:16px;cursor:pointer;font-weight:600}.aviao-dashboard{min-width:0}.aviao-dashboard-graficos>*{min-width:0}@media(max-width:700px){.aviao-dashboard-graficos{grid-template-columns:1fr}.aviao-dashboard-filtros{align-items:stretch;flex-wrap:wrap}}
+/* Acervo pessoal: a mesma estante no Início e no Guia de vida. */
+.lv-estante{min-width:0;padding:15px 17px;background:var(--card);color:var(--tinta)}
+.lv-inicio{margin:0 0 14px;border:1px solid var(--linha);border-radius:var(--r);box-shadow:var(--sombra)}
+.lv-topo,.lv-intro,.lv-acoes,.lv-barra,.lv-filtros{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.lv-topo,.lv-barra{justify-content:space-between}
+.lv-intro{flex:1 1 225px;flex-wrap:nowrap;min-width:0;gap:12px}
+.lv-icone{flex:none;color:var(--marca);background:var(--marca-cl);border-radius:11px}
+.lv-intro h2{font-size:16px;font-weight:650;line-height:1.4;margin:0}
+.lv-intro p,.lv-linha small,.lv-vazio,.lv-duracao,.lv-detalhes p{display:block;color:var(--suave);margin:2px 0 0;line-height:1.5;font-size:13px}
+.lv-alerta,.lv-form .btn.lv-excluir{color:var(--vermelho)}
+.lv-barra{padding:14px 0 10px}
+.lv-barra input{flex:1 1 205px;min-width:0;width:100%;max-width:350px;background:var(--bg);color:inherit;border:1px solid var(--linha);border-radius:9px;min-height:38px;padding:8px 11px;font:inherit;font-size:14px}
+.lv-filtros,.lv-acoes{gap:6px}
+.lv-filtros .btn[aria-pressed=true]{color:var(--marca);background:var(--marca-cl);border-color:var(--marca)}
+.lv-linha{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) auto;gap:12px;border-top:1px solid var(--linha);padding:12px 0;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+.lv-conteudo>.lv-linha{margin-top:12px;padding-bottom:0}
+.lv-linha b{font-weight:600}
+.lv-marca{display:inline-block;border-radius:7px;padding:4px 8px;font-size:12px;font-weight:600}
+.lv-marca.fora,.lv-marca.atraso{margin-top:4px;background:var(--marca-cl);color:var(--marca)}
+.lv-marca.livre{background:var(--sucesso-cl);color:var(--sucesso)}
+.lv-marca.atraso{background:var(--vermelho-cl);color:var(--vermelho)}
+.lv-lista{max-height:55vh;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.lv-vazio:empty,.lv-form [hidden]{display:none!important}
+.lv-form .lv-prazo,.lv-form [data-emprestar],.lv-detalhes,.lv-duracao{margin-top:16px}
+.lv-prazo{border:1px solid var(--linha);border-radius:12px;min-width:0;padding:14px;background:var(--bg)}
+.lv-prazo legend,.lv-detalhes summary{color:var(--marca);font-size:14px;font-weight:600}
+.lv-prazo legend{padding:0 6px}
+.lv-form .lv-detalhes{border-top:1px solid var(--linha);padding-top:12px}
+.lv-detalhes summary{cursor:pointer;padding:4px 0}
+.lv-detalhes .rotina-form-campos,.lv-detalhes p{margin-top:10px;overflow-wrap:anywhere}
+.lv-form .lv-detalhes label:first-child{grid-column:auto}
+.lv-largo{grid-column:1/-1}
+.lv-form textarea{resize:vertical;min-width:0;border:1px solid var(--linha);border-radius:9px;background:var(--card);color:var(--tinta);padding:11px;font:inherit;font-size:15px}
+.lv-form .rotina-form-acoes{flex-wrap:wrap}
+.lv-form .lv-excluir{margin-right:auto}
+@media(max-width:700px){
+  .lv-estante{padding:13px}
+  .lv-linha{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
+  .lv-obra{grid-column:1/-1}
+  .lv-linha .lv-acoes{justify-content:flex-end}
+  .lv-topo>.lv-acoes{flex:1 1 auto}
+  .lv-topo>.lv-acoes .btn{flex:auto}
+  .lv-estante .btn,.lv-form .btn,.lv-barra input{min-height:44px}
+  .lv-barra input,.lv-form textarea{max-width:none;font-size:16px}
+  .lv-filtros{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .lv-filtros .btn{white-space:normal}
+  .lv-form .btn.lv-excluir{order:3;flex-basis:100%}
+}
+@media(max-width:395px){.lv-linha{grid-template-columns:minmax(0,1fr)}.lv-linha .lv-acoes .btn{flex:1}}
+@media print{.lv-barra,.lv-acoes{display:none}.lv-lista{max-height:none;overflow:visible}.lv-linha{break-inside:avoid}}
 </style>
 <link rel="stylesheet" href="./refinamento.css?v=a9b0b08ec1e1">
 <link rel="stylesheet" href="empresas.css?v=f5ae1fa8f200">
@@ -2947,12 +2997,18 @@ function ordenarDemandas(lista){
   return [...lista].sort((a,b)=>(a.status==='Concluída')-(b.status==='Concluída')||(a.prazo||'9999').localeCompare(b.prazo||'9999')||(prioridade[a.prioridade]??1)-(prioridade[b.prioridade]??1)||(a.titulo||'').localeCompare(b.titulo||'','pt-BR'));
 }
 function abrirRegistro(secao,col,registro){
+  if(col==='livros'&&registro){
+    filtro.livrosAberto=true;filtro.livrosGrupo='Todos';filtro.livrosBusca=registro.titulo||'';
+    irTela('inicio');
+    if(atual==='inicio'&&E.livros.includes(registro))modalLivro(registro);
+    return;
+  }
   if(col==='bancos'&&registro){irTela('bancos');bancoModal(registro);return;}
   if(col==='empresasPJ'&&registro){empresaAbrir(registro.id);return;}
   if(['empresaDocumento','empresaObrigacao'].includes(col)&&registro){const emp=empresaPorId(registro.empresaId);if(!emp)return;empresaAbrir(emp.id,col==='empresaDocumento'?'documentos':'imoveis');const item=(col==='empresaDocumento'?empresaDocumentos(emp):empresaObrigacoes(emp)).find(x=>x.id===registro.id);if(item)(col==='empresaDocumento'?empresaModalDocumento:empresaModalObrigacao)(emp,item);return;}
 
   const detalhes={agenda:modalCompromisso,viagens:modalViagem,demandas:modalDemanda,documentos:modalDoc,patrimonio:modalBem,pessoas:modalPessoa,exames:modalExame,oportunidades:modalOport,rendimentos:modalRendimento};
-  const blocos={vacinas:'sa-vac',tratamentos:'sa-trat',bancos:'gu-bancos',empresasPJ:'gu-empresas',metas:'gu-metas',rituais:'gu-rituais',livros:'gu-livros',contas:'cx-contas',empreend:'cx-emp',reservas:'cx-res',seguros:'gt-seg',assinaturas:'gt-assin',casa:'gt-casa',planos:'gt-plano'};
+  const blocos={vacinas:'sa-vac',tratamentos:'sa-trat',bancos:'gu-bancos',empresasPJ:'gu-empresas',metas:'gu-metas',rituais:'gu-rituais',contas:'cx-contas',empreend:'cx-emp',reservas:'cx-res',seguros:'gt-seg',assinaturas:'gt-assin',casa:'gt-casa',planos:'gt-plano'};
   if(!detalhes[col]&&blocos[col])abreBloco(blocos[col]);
   if(col==='obras'&&registro)filtro.fmAberta=registro.id;
   irTela(secao);
@@ -2962,6 +3018,13 @@ function radar(){
   const h=hoje(), out=[];
   const dias=d=>d?Math.round((new Date(d+'T12:00')-new Date(h+'T12:00'))/864e5):null;
   const add=(g,ic,txt,quando,secao,col=null,ref=null)=>out.push({g,ic,txt,quando,secao,col,ref});
+  // Devoluções: um aviso por empréstimo, a partir de sete dias antes do prazo.
+  for(const livro of E.livros||[]){
+    const e=livroAtivo(livro);
+    if(!e?.prevista)continue;
+    const n=livroDias(h,e.prevista);
+    if(n!==null&&n<=7)add(n<0?0:1,'📚','Devolução de '+(livro.titulo||'livro')+' · '+e.pessoa+' · '+fmtDataAno(e.prevista),n,'inicio','livros',livro);
+  }
   // documentos vencendo
   E.documentos.forEach(d=>{if(d.grupo==='armas'&&d.tipoRegistro==='guia'&&d.classificacao==='historico')return;if(typeof DocumentosAgenda!=='undefined'&&DocumentosAgenda.acompanhado(d))return;if(!dataISOValida(d.validade))return;const n=dias(d.validade);
     if(n!=null&&n<180) add(n<0?0:1,'🪪',`${d.nome||'Documento'}${d.dono&&d.dono!=='Léo'?' de '+d.dono:''} ${n<0?'venceu':'vence'} ${fmtDataAno(d.validade)}`,n,'documentos','documentos',d)});
@@ -3031,6 +3094,277 @@ function resumoGoogleInicio(){
   });
   return inicioGooglePainel.montar();
 }
+/* ===================== LIVROS E EMPRÉSTIMOS ===================== */
+function livrosHistorico(livro){
+  return Array.isArray(livro?.emprestimos)?livro.emprestimos:[];
+}
+function livroAtivo(livro){
+  return livrosHistorico(livro).find(e=>!e.devolucao);
+}
+// O dia do empréstimo é o dia zero. Datas ISO sem hora evitam variações de fuso.
+function livroDias(de,ate){
+  return dataISOValida(de)&&dataISOValida(ate)?(Date.parse(ate)-Date.parse(de))/86400000:null;
+}
+function livroPrazo(de,dias){
+  if(!dataISOValida(de)||!Number.isSafeInteger(dias)||dias<0||dias>36500)return '';
+  const data=new Date(Date.parse(de)+dias*86400000).toISOString().slice(0,10);
+  return dataISOValida(data)?data:'';
+}
+function livroTempo(n){return n+' '+(n===1?'dia':'dias')}
+function livroSituacao(e,h=hoje()){
+  if(!e)return {texto:'Disponível',classe:'livre',atraso:false};
+  const n=livroDias(e.saida,e.devolucao||h),falta=livroDias(h,e.prevista);
+  const duracao=n==null?'':livroTempo(n);
+  const atraso=falta!==null&&falta<0&&!e.devolucao;
+  const prazo=falta===null?'Sem prazo':atraso?livroTempo(-falta)+' de atraso':falta===0?'Devolução hoje':'Até '+fmtDataAno(e.prevista);
+  return {texto:e.devolucao?'Devolvido':prazo,classe:e.devolucao?'livre':atraso?'atraso':'fora',duracao,atraso};
+}
+function livroPrepararEmprestimo(livro,dados,h=hoje()){
+  const {saida,prevista}=dados;
+  const pessoa=String(dados.pessoa||'').trim();
+  if(!pessoa)throw Error('Informe para quem você emprestou o livro.');
+  if(!dataISOValida(saida)||saida>h)throw Error('Informe uma data de empréstimo até hoje.');
+  if(prevista&&(!dataISOValida(prevista)||prevista<saida))throw Error('A previsão deve ser igual ou posterior ao empréstimo.');
+  const historico=livrosHistorico(livro),ativo=livroAtivo(livro);
+  if(historico.some(e=>e.devolucao>saida))throw Error('O empréstimo não pode começar antes da última devolução.');
+  const registro={...(ativo||{id:uid()}),pessoa,saida,prevista:prevista||'',devolucao:''};
+  return ativo?historico.map(e=>e===ativo?registro:e):[...historico,registro];
+}
+function livroPrepararDevolucao(livro,data,h=hoje()){
+  const ativo=livroAtivo(livro);
+  if(!ativo)throw Error('Este livro já está disponível.');
+  if(!dataISOValida(data)||data<ativo.saida||data>h)throw Error('A devolução deve ficar entre a data do empréstimo e hoje.');
+  return livrosHistorico(livro).map(e=>e===ativo?{...e,devolucao:data}:e);
+}
+// Recusa rascunhos desatualizados e desfaz a alteração se o armazenamento falhar.
+function livroGravador(livro){
+  const origem=E,lista=E.livros,inicial=JSON.stringify(livro);
+  let gravado=false;
+  return proximo=>{
+    if(gravado)return false;
+    const i=livro?lista.indexOf(livro):-1;
+    if(E!==origem||E.livros!==lista||(livro&&(i<0||JSON.stringify(livro)!==inicial)))throw Error('O acervo mudou. Confira os dados e abra o livro novamente.');
+    if(!proximo&&(!livro||livroAtivo(livro)))throw Error('Registre a devolução antes de excluir o livro.');
+    const versao=E._mt;
+    if(!proximo)lista.splice(i,1);
+    else if(livro)lista[i]=proximo;
+    else lista.unshift(proximo);
+    try{salvar()}catch(erro){
+      if(!proximo)lista.splice(i,0,livro);
+      else if(livro)lista[i]=livro;
+      else lista.shift();
+      E._mt=versao;
+      throw Error('Não foi possível salvar. Confira o espaço disponível e tente novamente.');
+    }
+    gravado=true;
+    return true;
+  };
+}
+function livroValidarHistorico(livro){
+  let anterior='';
+  for(const e of livrosHistorico(livro)){
+    if(anterior===null||typeof e.pessoa!=='string'||!e.pessoa.trim()||!dataISOValida(e.saida)||e.saida<anterior||
+      (e.prevista&&(!dataISOValida(e.prevista)||e.prevista<e.saida))||
+      (e.devolucao&&(!dataISOValida(e.devolucao)||e.devolucao<e.saida)))
+      throw Error('Confira o histórico de empréstimos do livro: '+(livro.titulo||'sem título'));
+    anterior=e.devolucao||null;
+  }
+}
+
+function livroLinha(livro,h){
+  const e=livroAtivo(livro),situacao=livroSituacao(e,h);
+  const item=el(`<article class="lv-linha">
+    <div class="lv-obra"><b>${esc(livro.titulo||'Sem título')}</b>
+      <small>${esc([livro.autor,livro.status,livro.nota!==''&&livro.nota!=null?livro.nota+'/10':''].filter(Boolean).join(' · '))}</small></div>
+    <div class="lv-posse">${e?`<b>Com ${esc(e.pessoa)} · ${situacao.duracao}</b><small>Desde ${fmtDataAno(e.saida)}${situacao.atraso?' · Prazo: '+fmtDataAno(e.prevista):''}</small>`:''}
+      <span class="lv-marca ${situacao.classe}">${situacao.texto}</span></div>
+    <div class="lv-acoes"></div></article>`);
+  const editar=acao('Ficha',()=>modalLivro(livro),'ghost');
+  editar.setAttribute('aria-label','Ficha de '+(livro.titulo||'livro sem título'));
+  const mudar=e?acao('Devolver',()=>modalDevolverLivro(livro)):acao('Emprestar',()=>modalLivro(livro,true),'ghost');
+  mudar.setAttribute('aria-label',mudar.textContent+' · '+(livro.titulo||'livro sem título'));
+  item.querySelector('.lv-acoes').append(editar,mudar);
+  return item;
+}
+function painelLivros(inicio){
+  const h=hoje(),todos=E.livros||[];
+  const fora=todos.filter(livroAtivo).sort((a,b)=>{
+    const x=livroAtivo(a),y=livroAtivo(b);
+    return (x.prevista||'9999-12-31').localeCompare(y.prevista||'9999-12-31')||x.saida.localeCompare(y.saida);
+  });
+  const atrasados=fora.filter(l=>livroSituacao(livroAtivo(l),h).atraso);
+  const livres=todos.filter(l=>!livroAtivo(l));
+  const n=todos.length;
+  const resumo=n?`${n} no acervo · ${fora.length} ${fora.length===1?'emprestado':'emprestados'}`:'Cadastre seus livros e acompanhe os empréstimos.';
+  const raiz=el(`<section class="lv-estante${inicio?' lv-inicio':''}" aria-label="Livros">
+    <div class="lv-topo"><div class="lv-intro">${inicio?`<svg class="lv-icone" width="38" height="38" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="10" width="6" height="20" rx="1.5"/><rect x="14" y="7" width="6" height="23" rx="1.5"/><path d="M8 15h6m0 10h6m3-13 5-1.5 5 18-5 1.5zM6 32h29"/></svg>`:''}
+      <div>${inicio?'<h2>Livros</h2>':''}<p>${resumo}${atrasados.length?` · <b class="lv-alerta">${atrasados.length} em atraso</b>`:''}</p></div></div>
+      <div class="lv-acoes"></div></div>
+    <div class="lv-conteudo"></div></section>`);
+  const acoes=raiz.querySelector('.lv-acoes'),corpo=raiz.querySelector('.lv-conteudo');
+  const novo=acao('+ Livro',()=>modalLivro());
+  novo.setAttribute('aria-label','Cadastrar livro');
+  const alternar=acao('Ver acervo',()=>{filtro.livrosAberto=!filtro.livrosAberto;mostrar()},'ghost');
+  corpo.id=inicio?'lv-acervo':'lv-acervo-guia';
+  alternar.setAttribute('aria-controls',corpo.id);
+  if(inicio&&n)acoes.appendChild(alternar);
+  acoes.appendChild(novo);
+  function mostrar(){
+    corpo.replaceChildren();
+    const aberto=!inicio||!!filtro.livrosAberto;
+    alternar.textContent=aberto?'Recolher':'Ver acervo';
+    alternar.setAttribute('aria-expanded',String(aberto));
+    if(!n)return;
+    if(!aberto){
+      if(fora.length)corpo.appendChild(livroLinha(fora[0],h));
+      return;
+    }
+    const barra=el(`<div class="lv-barra"><input type="search" placeholder="Título, autor ou pessoa" aria-label="Buscar título, autor ou pessoa"><div class="lv-filtros" role="group" aria-label="Filtrar livros"></div></div>`);
+    const busca=barra.querySelector('input'),filtros=barra.querySelector('.lv-filtros');
+    const lista=el('<div class="lv-lista"></div>'),aviso=el('<p class="lv-vazio" role="status"></p>');
+    const grupos={Todos:[...fora,...livres],Disponíveis:livres,Emprestados:fora,'Em atraso':atrasados};
+    let selecionado=filtro.livrosGrupo||'Todos';
+    busca.value=filtro.livrosBusca||'';
+    function pintar(){
+      const termos=normaliza(busca.value).split(' ').filter(Boolean);
+      const exibidos=grupos[selecionado].filter(l=>{
+        const texto=normaliza([l.titulo,l.autor,...livrosHistorico(l).map(e=>e.pessoa)].join(' '));
+        return termos.every(t=>texto.includes(t));
+      });
+      for(const b of filtros.children)b.setAttribute('aria-pressed',String(b.dataset.grupo===selecionado));
+      lista.replaceChildren();
+      for(const livro of exibidos)lista.appendChild(livroLinha(livro,h));
+      aviso.textContent=exibidos.length?'':'Nenhum livro encontrado neste filtro.';
+    }
+    for(const [nome,itens] of Object.entries(grupos)){
+      const b=acao(nome+' ('+itens.length+')',()=>{selecionado=filtro.livrosGrupo=nome;pintar()},'ghost');
+      b.dataset.grupo=nome;filtros.appendChild(b);
+    }
+    busca.oninput=()=>{filtro.livrosBusca=busca.value;pintar()};
+    corpo.append(barra,lista,aviso);pintar();
+  }
+  mostrar();
+  return raiz;
+}
+
+function livroCamposPrazo(form,ativo,emprestar){
+  const campo=nome=>form.querySelector('[name="'+nome+'"]');
+  const caixa=form.querySelector('.lv-prazo'),botao=form.querySelector('[data-emprestar]');
+  const inicio=campo('saida'),dias=campo('dias'),fim=campo('prevista'),pessoa=campo('pessoa');
+  const mostrar=aberto=>{
+    caixa.hidden=!aberto;
+    caixa.disabled=!aberto;
+    botao.setAttribute('aria-expanded',String(aberto));
+    botao.textContent=aberto?'Cancelar inclusão do empréstimo':'+ Registrar empréstimo';
+  };
+  botao.hidden=!!ativo||emprestar;
+  botao.onclick=()=>{mostrar(caixa.hidden);if(!caixa.hidden)pessoa.focus()};
+  mostrar(!!ativo||emprestar);
+  const recalcular=()=>{
+    fim.min=inicio.value;
+    fim.value=dias.value===''?'':livroPrazo(inicio.value,Number(dias.value));
+  };
+  inicio.oninput=dias.oninput=recalcular;
+  fim.oninput=()=>{
+    const n=livroDias(inicio.value,fim.value);
+    dias.value=n!=null&&n>=0?String(n):'';
+  };
+  fim.oninput();
+  return ()=>{
+    if(caixa.hidden)return null;
+    if(dias.value!==''&&(!fim.value||livroDias(inicio.value,fim.value)!==Number(dias.value)))throw Error('Confira o prazo em dias e a data prevista.');
+    return {pessoa:pessoa.value,saida:inicio.value,prevista:fim.value};
+  };
+}
+function modalLivro(livro=null,emprestar=false){
+  const l=livro||{},ativo=livroAtivo(l),gravar=livroGravador(livro),h=hoje();
+  const titulo=emprestar?'Emprestar livro':livro?'Ficha do livro':'Novo livro';
+  const historico=livrosHistorico(l).filter(e=>e.devolucao).reverse();
+  abrirModal(titulo,ativo?'Com '+esc(ativo.pessoa)+' · '+livroSituacao(ativo,h).duracao:'O título é obrigatório.',(c,fechar)=>{
+    const form=el(`<form class="rotina-form lv-form">
+      <div class="rotina-form-campos">
+        <label>Título *<input name="titulo" value="${esc(l.titulo)}" required></label>
+        <label>Autor<input name="autor" value="${esc(l.autor)}"></label>
+        <label>Leitura<select name="status">${opcoesSelect(['Quero ler','Lendo','Lido','Larguei'],l.status||'Quero ler')}</select></label>
+      </div>
+      <button type="button" class="btn ghost" data-emprestar></button>
+      <fieldset class="lv-prazo"><legend>${ativo?'Empréstimo em aberto':'Empréstimo'}</legend>
+        <div class="rotina-form-campos">
+          <label>Emprestado para *<input name="pessoa" required value="${esc(ativo?.pessoa)}" placeholder="Nome da pessoa"></label>
+          <label>Data do empréstimo *<input name="saida" type="date" required max="${h}" value="${esc(ativo?.saida||h)}"></label>
+          <label>Prazo em dias<input name="dias" type="number" inputmode="numeric" min="0" max="36500" step="1" placeholder="Opcional"></label>
+          <label>Devolução prevista<input name="prevista" type="date" min="${esc(ativo?.saida||h)}" value="${esc(ativo?.prevista)}"></label>
+        </div>
+      </fieldset>
+      <details class="lv-detalhes"><summary>Área, nota e anotações</summary><div class="rotina-form-campos">
+        <label>Área<select name="area">${opcoesSelect(CFG('areasPDI'),l.area??CFG('areasPDI')[0])}</select></label>
+        <label>Nota de 0 a 10<input type="number" name="nota" step="any" min="0" max="10" inputmode="decimal" value="${esc(l.nota)}"></label>
+        <label class="lv-largo">O que ficou da leitura<textarea name="oQueFicou" rows="3">${esc(l.oQueFicou)}</textarea></label>
+      </div></details>
+      <p class="rotina-form-erro" role="alert"></p>
+      <div class="rotina-form-acoes"><button type="button" class="btn ghost" data-cancelar>Cancelar</button><button type="submit" class="btn">${emprestar?'Confirmar empréstimo':'Salvar livro'}</button></div>
+    </form>`);
+    c.appendChild(form);
+    const lerEmprestimo=livroCamposPrazo(form,ativo,emprestar);
+    const notaCampo=form.querySelector('[name="nota"]');
+    notaCampo.oninvalid=()=>{notaCampo.closest('details').open=true};
+    const erro=form.querySelector('[role=alert]'),valor=k=>String(form.querySelector('[name="'+k+'"]').value??'').trim();
+    if(historico.length){
+      const hist=el(`<details class="lv-detalhes"><summary>Histórico de empréstimos (${historico.length})</summary></details>`);
+      for(const e of historico)hist.appendChild(el(`<p><b>${esc(e.pessoa)}</b> · ${livroSituacao(e).duracao}<br>${fmtDataAno(e.saida)} a ${fmtDataAno(e.devolucao)}${e.prevista?' · Previsão: '+fmtDataAno(e.prevista):''}</p>`));
+      erro.before(hist);
+    }
+    form.querySelector('[data-cancelar]').onclick=fechar;
+    if(livro&&!ativo&&!emprestar){
+      const excluir=el('<button type="button" class="btn ghost lv-excluir">Excluir livro</button>');
+      excluir.onclick=()=>{
+        if(!confirm('Excluir “'+l.titulo+'”'+(historico.length?' e todo o histórico de empréstimos':'')+'?'))return;
+        try{if(gravar(null))fechar()}catch(e){erro.textContent=e.message}
+      };
+      form.querySelector('.rotina-form-acoes').prepend(excluir);
+    }
+    form.onsubmit=ev=>{
+      ev.preventDefault();
+      try{
+        if(!valor('titulo'))throw Error('Informe o título do livro.');
+        const nota=valor('nota')===''?'':Number(valor('nota'));
+        if(nota!==''&&(!Number.isFinite(nota)||nota<0||nota>10))throw Error('A nota deve ficar entre 0 e 10.');
+        const novo={...l,id:l.id||uid(),titulo:valor('titulo'),autor:valor('autor'),area:valor('area'),status:valor('status'),nota,oQueFicou:valor('oQueFicou')};
+        const dados=lerEmprestimo();
+        if(dados)novo.emprestimos=livroPrepararEmprestimo(l,dados);
+        if(!gravar(novo))return;
+        if(!livro){filtro.livrosAberto=true;filtro.livrosGrupo='Todos';filtro.livrosBusca=''}
+        fechar();
+      }catch(e){erro.textContent=e.message}
+    };
+  });
+}
+
+function modalDevolverLivro(livro){
+  const e=livroAtivo(livro);
+  if(!e)return;
+  const gravar=livroGravador(livro);
+  abrirModal('Registrar devolução',esc(livro.titulo)+' · '+esc(e.pessoa),(c,fechar)=>{
+    const form=el(`<form class="rotina-form lv-form">
+      <div class="rotina-form-campos"><label>Data da devolução<input name="devolucao" type="date" required min="${esc(e.saida)}" max="${hoje()}" value="${hoje()}"></label></div>
+      <p class="lv-duracao" role="status"></p><p class="rotina-form-erro" role="alert"></p>
+      <div class="rotina-form-acoes"><button class="btn ghost" type="button">Cancelar</button><button class="btn" type="submit">Confirmar devolução</button></div></form>`);
+    const data=form.querySelector('input');
+    data.oninput=()=>{
+      const n=livroDias(e.saida,data.value);
+      form.querySelector('.lv-duracao').textContent=n!=null&&n>=0?'Empréstimo em '+fmtDataAno(e.saida)+' · '+livroTempo(n):'';
+    };
+    data.oninput();
+    form.querySelector('button').onclick=fechar;
+    form.onsubmit=ev=>{
+      ev.preventDefault();
+      try{if(gravar({...livro,emprestimos:livroPrepararDevolucao(livro,data.value)}))fechar()}
+      catch(erro){form.querySelector('[role=alert]').textContent=erro.message}
+    };
+    c.appendChild(form);
+  });
+}
+
 function vInicio(m){
   const h=hoje();m.classList.add('inicio-fluido');
   const prox=E.viagens.filter(v=>v.ida>=h&&v.status!=='Cancelado').sort((a,b)=>a.ida.localeCompare(b.ida))[0];
@@ -3121,6 +3455,7 @@ function vInicio(m){
   topo.after(hero);radarBloco.after(fila);
   if(typeof LeonardoDesign!=='undefined')hero.after(LeonardoDesign.atalhos(MODS,irTela));
   if(typeof InicioGoogle!=='undefined')hero.after(resumoGoogleInicio());
+  hero.after(painelLivros(true));
   if(prox)pv.appendChild(acao('Abrir viagem',()=>abrirRegistro('viagens','viagens',prox),'ghost'));
 
 }
@@ -9085,9 +9420,9 @@ const FONTES_BUSCA=[
   {col:'contas',tela:'caixavgv',ic:'💰',rot:'Conta patrimonial',campos:['nome','instituicao','tipo','obs'],tit:x=>x.nome||x.instituicao||'conta',sub:x=>x.tipo||''},
   {col:'empreend',tela:'caixavgv',ic:'🏗️',rot:'Empreendimento',campos:['nome','empresa','obs'],tit:x=>x.nome||'empreendimento',sub:x=>x.empresa||''},
   {col:'reservas',tela:'caixavgv',ic:'📌',rot:'Reserva',campos:['nome','obs'],tit:x=>x.nome||'reserva',sub:x=>x.obs||''},
-  {col:'livros',tela:'guia',ic:'📚',rot:'Livro',
-   campos:['titulo','autor','obs'],tit:x=>x.titulo||'livro',
-   sub:x=>[x.autor,x.status].filter(Boolean).join(' · ')},
+  {col:'livros',tela:'inicio',ic:'📚',rot:'Livro',
+   campos:['titulo','autor','obs','oQueFicou'],extra:x=>livrosHistorico(x).map(e=>e.pessoa).join(' '),tit:x=>x.titulo||'livro',
+   sub:x=>[x.autor,x.status,livroAtivo(x)?'Com '+livroAtivo(x).pessoa:''].filter(Boolean).join(' · ')},
 ];
 
 function buscarEmTudo(q){
@@ -9100,7 +9435,7 @@ function buscarEmTudo(q){
       // o RÓTULO entra na busca: digitar "apólice", "seguro" ou "documento"
       // é o jeito natural de procurar por categoria, e sem isto não achava —
       // "apolice" é o nome do campo, o valor é um número que ninguém decora
-      const texto=normaliza([f.rot,...f.campos.map(k=>x[k]??'')].join(' '));
+      const texto=normaliza([f.rot,...f.campos.map(k=>x[k]??''),f.extra?.(x)].join(' '));
       // todas as palavras precisam aparecer: "seguro carro" não traz todo seguro
       if(!partes.every(p=>texto.includes(p)))return;
       achados.push({f,x,tit:f.tit(x)||'(sem nome)',sub:f.sub(x)||''});
@@ -17361,17 +17696,8 @@ function vGuia(m) {
     '', E.pdi));
 
   /* ---- 11. LIVROS ---- */
-  const lidos = E.livros.filter(x => x.status === 'Lido').length;
-  m.appendChild(tabelaBloco('gu-livros', '📚 Livros',
-    lidos ? lidos + ' lido(s) — a fila é o que você decidiu aprender' : 'a fila é o que você decidiu aprender', E.livros, [
-      { k: 'titulo', t: 'Livro', ph: 'título' },
-      { k: 'autor', t: 'Autor', ph: '—' },
-      { k: 'area', t: 'Para quê', tipo: 'select', listaConfig:'areasPDI',opcoes: CFG('areasPDI'), w: 150 },
-      { k: 'status', t: 'Situação', tipo: 'select', opcoes: ['Quero ler', 'Lendo', 'Lido', 'Larguei'], w: 140 },
-      { k: 'nota', t: 'Nota 0-10', tipo: 'number', num: 1, w: 110 },
-      { k: 'oQueFicou', t: 'O que ficou', ph: 'a ideia que você usa' },
-    ], () => ({ titulo: '', autor: '', area: CFG('areasPDI')[0], status: 'Quero ler', nota: '', oQueFicou: '' }), r,
-    '', E.livros));
+  const lidos=E.livros.filter(x=>x.status==='Lido').length;
+  m.appendChild(bloco('gu-livros','📚 Livros',lidos?lidos+(lidos===1?' lido':' lidos'):'',painelLivros(false)));
 
   if(media>0)m.appendChild(bloco('gu-dash','Como está cada área','',graficoEl(gBarras(
     AR.map(a=>({r:a,v:+(E.roda[a]||0)})),{fmt:v=>String(v),alt:130}))));
@@ -18081,10 +18407,11 @@ function validarBackup(j){
       if(!Array.isArray(j[k])||j[k].some(x=>k==='obraM2Fora'?typeof x!=='string':(!x||typeof x!=='object'||Array.isArray(x))))throw new Error('Lista inválida: '+k);
     }else if(v&&typeof v==='object'&&(!j[k]||typeof j[k]!=='object'||Array.isArray(j[k])))throw new Error('Seção inválida: '+k);
   }
-  const listasInternas={documentos:['fontes','historico','fotos','referencias'],acervoDocumental:['registros'],empresasPJ:['documentosEmpresa','obrigacoesEmpresa','contatosEmpresa','sistemasEmpresa'],liderancas:['vinculos','registros'],viagens:['custos','passagens','hoteis','tickets','roteiro','lugares'],metas:['passos'],oportunidades:['links'],planejamentoEmpresas:['objetivos','valores','zonas','pecas']};
+  const listasInternas={livros:['emprestimos'],documentos:['fontes','historico','fotos','referencias'],acervoDocumental:['registros'],empresasPJ:['documentosEmpresa','obrigacoesEmpresa','contatosEmpresa','sistemasEmpresa'],liderancas:['vinculos','registros'],viagens:['custos','passagens','hoteis','tickets','roteiro','lugares'],metas:['passos'],oportunidades:['links'],planejamentoEmpresas:['objetivos','valores','zonas','pecas']};
   for(const [col,camposLista] of Object.entries(listasInternas))for(const x of j[col]||[])for(const k of camposLista){
     if(x[k]!==undefined&&(!Array.isArray(x[k])||x[k].some(v=>!v||typeof v!=='object'||Array.isArray(v))))throw new Error('Lista inválida: '+col+'.'+k);
   }
+  for(const livro of j.livros||[])livroValidarHistorico(livro);
   for(const d of j.documentos||[])if(d.anexosIds!==undefined&&(!Array.isArray(d.anexosIds)||d.anexosIds.some(v=>typeof v!=='string'||!v.trim())))throw new Error('Lista inválida: documentos.anexosIds');
   for(const d of j.documentos||[])if(d.agendaGoogle!==undefined){
     if(typeof DocumentosAgenda==='undefined')throw new Error('Atualize a página para conferir os vínculos dos documentos com o Google.');
