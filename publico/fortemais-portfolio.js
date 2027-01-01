@@ -88,6 +88,24 @@ function fmPortfolioLicitacoes(host){
   });
 }
 
+// O servidor assina por 5 minutos. Reutilize por 90 s apenas no mesmo
+// estado da Central, sem gravar links no cadastro nem compartilhar blobs.
+const fmPortfolioCapas=new WeakMap();
+async function fmPortfolioUrlCapa(ref,registro,agora=Date.now()){
+  if(registro.blob)return URL.createObjectURL(registro.blob);
+  const estado=E, chave=JSON.stringify([ref,registro.id]);
+  let cache=fmPortfolioCapas.get(estado);
+  if(!cache){cache=new Map();fmPortfolioCapas.set(estado,cache)}
+  const atual=cache.get(chave);
+  if(atual?.ate>agora)return atual.url;
+  const url=fmImovelUrl(await arqUrlDe(registro.id,false));
+  if(!url.startsWith('blob:')){
+    for(const [k,v] of cache)if(v.ate<=agora)cache.delete(k);
+    cache.set(chave,{url,ate:agora+90000});
+  }
+  return url;
+}
+
 // A capa privada precisa constar no índice do próprio projeto. URLs temporárias
 // são liberadas ao carregar a imagem, inclusive se a navegação for interrompida.
 function fmPortfolioCapa(d,rotulo=''){
@@ -101,16 +119,25 @@ function fmPortfolioCapa(d,rotulo=''){
   if(!id)return fig;
   async function carregar(){
     try{
-      const registro=(await arqPor(ref3d?'fm3d:'+d.key:'obra:'+d.obra.id)).find(x=>x.id===id);
-      if(!registro||!fig.isConnected)return;
-      const url=registro.blob?URL.createObjectURL(registro.blob):await arqUrlDe(id,false);
+      const ref=ref3d?'fm3d:'+d.key:'obra:'+d.obra.id, estado=E;
+      const registro=(await arqPor(ref)).find(x=>x.id===id);
+      if(!registro||!fig.isConnected||estado!==E)return;
+      const url=await fmPortfolioUrlCapa(ref,registro);
       const limpar=()=>{if(url.startsWith('blob:'))URL.revokeObjectURL(url)};
       if(!fig.isConnected){limpar();return}
       const foto=el('<img decoding="async" referrerpolicy="no-referrer">');
       foto.alt='Capa de '+d.nome;
       if(d.lote)foto.style.objectPosition='center 35%';
-      foto.onload=limpar;foto.onerror=()=>{limpar();foto.remove()};
-      foto.src=fmImovelUrl(url);fig.firstChild.replaceWith(foto);
+      if(ref3d&&d.f.imagens3d[0].ampliar===true)foto.classList.add('fmp-ampliada');
+      foto.onload=()=>{
+        if(fig.isConnected&&estado===E)fig.firstChild.replaceWith(foto);
+        limpar();
+      };
+      foto.onerror=()=>{
+        limpar();fmPortfolioCapas.get(estado)?.delete(JSON.stringify([ref,id]));
+        fig.title='Capa indisponível. Confira a conexão.';
+      };
+      foto.src=fmImovelUrl(url);
     }catch{fig.title='Capa indisponível. Confira a conexão.'}
   }
   if(typeof IntersectionObserver==='function'){

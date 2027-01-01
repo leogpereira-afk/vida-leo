@@ -137,3 +137,19 @@
 @container forte (min-width:1120px){
   .fme .fmp-grade:not(.fmp-lista):has(>.fmp-cartao:nth-child(4)) {grid-template-columns:repeat(4,minmax(0,1fr))}
 }
+
+.fme .fmp-capa .fmp-ampliada {transform:scale(1.9)}
+.fme .fme-fotos img.fmp-ampliada {object-fit:cover;object-position:center 35%;clip-path:inset(23.69% round 5px);transform:scale(1.9)}
+/* Preserva a área de toque dos botões em notebooks com a barra inferior fixa. */
+@media screen and (max-height:880px) {
+  @container forte (min-width:1020px) {
+    .fme .fme-marca:has(+ .fme-pane .fmp-grade) {margin-bottom:12px}
+    .fme .fme-pane:has(.fmp-grade) {gap:10px}
+    .fme .fmp-indicadores {padding-block:10px}
+    .fme .fmp-filtros {margin-top:0}
+    .fme .fmp-grade:not(.fmp-lista) .fmp-corpo {padding:12px 15px;gap:3px}
+    .fme .fmp-grade:not(.fmp-lista) .fmp-dados {padding-top:6px}
+    .fme .fmp-grade:not(.fmp-lista) .fmp-dados:before {margin-bottom:7px}
+    .fme .fmp-grade:not(.fmp-lista) .fmp-capa {aspect-ratio:1.96}
+  }
+}

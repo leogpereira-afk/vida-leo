@@ -235,7 +235,8 @@ async function fmExecPrepararImagem(arquivo) {
   }finally{URL.revokeObjectURL(url)}
 }
 function fmExecGaleria(f,projeto,aoMudar) {
-  let itens=(f.imagens3d||[]).map(x=>({id:x.id,nome:x.nome}));
+  const referencia=({id,nome,ampliar})=>ampliar===true?{id,nome,ampliar:true}:{id,nome};
+  let itens=(f.imagens3d||[]).map(referencia);
   const sec=el(`<details class="fme-imagens" hidden><summary>Fotos e perspectivas</summary>
     <input type="file" multiple accept="image/jpeg,image/png,image/webp" aria-label="Escolher imagens 3D" hidden>
     <div class="fme-fotos"></div><p class="fme-nota" role="status"></p></details>`);
@@ -292,6 +293,18 @@ function fmExecGaleria(f,projeto,aoMudar) {
       if(i)fig.appendChild(fmExecBotao('Usar na capa',()=>{
         itens.splice(i,1);itens.unshift(item);desenhar();aoMudar();
       }));
+      else {
+        const ampliar=fmExecBotao('Ampliar capa',()=>{
+          item.ampliar=!item.ampliar;
+          atualizarZoom();aoMudar();
+        });
+        function atualizarZoom(){
+          ampliar.setAttribute('aria-pressed',String(!!item.ampliar));
+          ampliar.textContent=item.ampliar?'Restaurar enquadramento':'Ampliar capa';
+          img.classList.toggle('fmp-ampliada',!!item.ampliar);
+        }
+        atualizarZoom();fig.appendChild(ampliar);
+      }
       const remover=fmExecBotao('Retirar',()=>{itens.splice(i,1);desenhar();aoMudar()});
       remover.setAttribute('aria-label','Retirar '+item.nome+' da ficha');
       fig.appendChild(remover);grade.appendChild(fig);
@@ -320,7 +333,7 @@ function fmExecGaleria(f,projeto,aoMudar) {
   };
   desenhar();
   return {sec,abrir,travar,get ocupado(){return ocupado},get pendente(){return itens.some(x=>!x.id)},
-    refs:()=>itens.map(({id,nome})=>({id,nome})),
+    refs:()=>itens.map(referencia),
     async anexar(destino) {
       for(const item of itens)if(!item.id){
         const gravado=await arqAdd('fm3d:'+destino,item.arquivo);

@@ -137,3 +137,28 @@ test('Endereço no topo e no mapa sem dados internos, lote separado da área con
   assert.match(a.q('.fmp-local').textContent,/330 m² de terreno/);
   assert.doesNotMatch(a.q('.fmp-local').textContent,/200 m² construídos/);
 });
+
+test('A capa privada reaproveita a URL somente na mesma sessão, com índice da própria obra e por tempo limitado',async()=>{
+  const a=app();
+  a.run("var requisicoes=0;arqUrlDe=async()=> 'https://example.test/foto-'+(++requisicoes);var itemCapa={id:'a',nome:'foto.jpg'}");
+  const get=(ref='fm3d:obra:o',agora=1)=>a.run("fmPortfolioUrlCapa('"+ref+"',itemCapa,"+agora+")");
+  assert.equal(await get(),await get());
+  assert.equal(a.run("requisicoes"),1);
+  await get('fm3d:obra:b');assert.equal(a.run("requisicoes"),2);
+  await get('fm3d:obra:o',190000);assert.equal(a.run("requisicoes"),3);
+  a.run('E={...E}');await get();assert.equal(a.run('requisicoes'),4);
+  assert.doesNotMatch(a.run('JSON.stringify(E)'),/example.test/);
+  a.run("arqUrlDe=async()=> 'blob:teste-'+(++requisicoes)");
+  assert.notEqual(await get('fm3d:obra:c'),await get('fm3d:obra:c'));
+});
+
+test('Ampliar a capa preserva o arquivo original e a preferência segue a imagem',()=>{
+  const a=app();
+  a.run("var g=fmExecGaleria({imagens3d:[{id:'c',nome:'Capa.jpg'}]},'obra:o',()=>{});host.appendChild(g.sec)");
+  const btn=a.q('.fme-fotos [aria-pressed]');
+  assert.ok(btn);btn.click();
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(g.refs())')),[{id:'c',nome:'Capa.jpg',ampliar:true}]);
+  a.run("var g2=fmExecGaleria({imagens3d:g.refs()},'obra:o',()=>{})");
+  assert.equal(a.run('g2.refs()[0].ampliar'),true);
+  btn.click();assert.deepEqual(JSON.parse(a.run('JSON.stringify(g.refs())')),[{id:'c',nome:'Capa.jpg'}]);
+});
