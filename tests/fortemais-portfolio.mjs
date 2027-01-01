@@ -120,3 +120,20 @@ test('Detalhar o total anterior reduz o saldo e preserva os custos na reabertura
   assert.equal(a.run("E.fortemaisExecutivo.fichas['obra:o'].realizado"),74000);
   assert.equal(a.run("fmPortfolioDados(fmExecM().projetos(E)[0]).orcado"),590000);
 });
+
+test('Endereço no topo e no mapa sem dados internos, lote separado da área construída',async()=>{
+  const a=app();
+  a.run("fmExecIr('obra','obra:o')");
+  const local=a.q('.fmp-local');
+  assert.equal(local.querySelector('strong').textContent,'Rua A · Lote 14');
+  assert.equal(new URL(local.querySelector('a').href).searchParams.get('query'),'Rua A · Lote 14');
+  a.campo('tipoImovel').querySelectorAll('option')[2].selected=true;
+  a.campo('areaTerreno').value='330';
+  await a.enviar();
+  const lote=a.q('[data-projeto="obra:o"]');
+  assert.match(lote.textContent,/330 m²/);
+  assert.doesNotMatch(lote.textContent,/Execução/);
+  a.run("fmExecIr('obra','obra:o')");
+  assert.match(a.q('.fmp-local').textContent,/330 m² de terreno/);
+  assert.doesNotMatch(a.q('.fmp-local').textContent,/200 m² construídos/);
+});

@@ -127,3 +127,13 @@
 @media print {
   .fme .fmp-corpo h2 .btn {display:block}
 }
+
+.fme .fmp-local {display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 18px;background:var(--paper);border:var(--fm-card);border-radius:14px}
+.fme .fmp-local>div {flex:1 1 320px;display:grid;gap:4px;overflow-wrap:anywhere}
+.fme .fmp-local strong {font-size:16px;line-height:1.4;user-select:text}
+.fme .fmp-local small:empty {display:none}
+.fme .fmp-local a {text-decoration:none}
+.fme .fmp-endereco {line-height:1.45;user-select:text}
+@container forte (min-width:1120px){
+  .fme .fmp-grade:not(.fmp-lista):has(>.fmp-cartao:nth-child(4)) {grid-template-columns:repeat(4,minmax(0,1fr))}
+}

@@ -121,7 +121,7 @@
   function validar(f){
     if(!String(f.nome||'').trim())throw Error('Informe o nome do empreendimento.');
     if(f.comercial!==undefined&&!['Fora de venda','À venda','Em negociação','Reservada','Vendida'].includes(f.comercial))throw Error('Confira a situação comercial.');
-    for(const k of ['precoAnuncio','area'])if(f[k]!=null&&(n(f[k])===null||n(f[k])<0))throw Error('Confira a área e o preço anunciado.');
+    for(const k of ['precoAnuncio','area','areaTerreno'])if(f[k]!=null&&(n(f[k])===null||n(f[k])<0))throw Error('Confira a área e o preço anunciado.');
     if(f.areas!==undefined){
       if(!Array.isArray(f.areas))throw Error('Confira o detalhamento de custos.');
       const nomes=new Set();

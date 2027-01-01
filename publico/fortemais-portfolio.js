@@ -27,7 +27,8 @@ function fmPortfolioDados(p) {
   const comercial=f.comercial??(situacao==='Disponível'?'À venda':FM_COMERCIAL.includes(situacao)?situacao:'Fora de venda');
   const fase=['Disponível',...FM_COMERCIAL].includes(situacao)?'A confirmar':situacao;
   const endereco=f.endereco??[origem.endereco,origem.lote?'Lote '+origem.lote:'',origem.quadra?'Quadra '+origem.quadra:''].filter(Boolean).join(' · ');
-  const area=M.n(f.area??origem.area), preco=M.n(f.precoAnuncio)??M.n(f.vgv);
+  const area=M.n(f.area??origem.area), terreno=M.n(f.areaTerreno??origem.areaTerreno), lote=f.tipoImovel==='Lote';
+  const preco=M.n(f.precoAnuncio)??M.n(f.vgv);
   const custos=M.custos(f), orc=fmPortfolioTotais(f.areas||[]);
   const valor=k=>custos.find(x=>x.id===k)?.dinheiro;
   const baseTerreno=valor('terreno'),baseObra=valor('obra');
@@ -35,9 +36,35 @@ function fmPortfolioDados(p) {
   const parcial=orc.orcado==null?(baseTerreno==null||baseObra==null):(orc.terreno==null||orc.obra==null);
   const realizado=M.n(f.realizado);
   const leads=(E.fortemaisExecutivo?.leads||[]).filter(l=>l.projeto===p.key||(p.emp&&l.projeto==='emp:'+p.emp.id));
-  return {...p,f,comercial,fase,endereco,area,preco,orcado,parcial,realizado,leads};
+  return {...p,f,comercial,fase,endereco,area,terreno,lote,preco,orcado,parcial,realizado,leads};
 }
 
+// O endereço só sai do aplicativo por uma ação explícita, sem nome interno ou valores.
+function fmPortfolioEndereco(d){
+  const faixa=el('<div class="fmp-local"><div><strong></strong><small></small></div></div>');
+  const referencia=d.endereco||'Preencha o endereço abaixo';
+  faixa.querySelector('strong').textContent=referencia;
+  faixa.querySelector('small').textContent=fmPortfolioMedidas(d);
+  if(!d.endereco)return faixa;
+  const mapa=el('<a class="btn ghost" target="_blank" rel="noopener noreferrer">Ver no mapa ↗</a>');
+  mapa.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(d.endereco);
+  const copiar=fmExecBotao('Copiar endereço',async()=>{
+    try{
+      await navigator.clipboard.writeText(d.endereco);
+      copiar.textContent='Copiado';
+      setTimeout(()=>copiar.textContent='Copiar endereço',2000);
+    }catch{
+      const texto=el('<input readonly aria-label="Endereço para copiar">');
+      texto.value=d.endereco;copiar.replaceWith(texto);texto.select();
+    }
+  });
+  faixa.append(copiar,mapa);return faixa;
+}
+function fmPortfolioMedidas(d){
+  const im=d.obra?.fmImovel||d.f;
+  return [d.area>0&&!d.lote?fmExecNum(d.area)+' m² construídos':'',d.terreno>0?fmExecNum(d.terreno)+' m² de terreno':'',
+    im?.quartos?im.quartos+' quartos':'',im?.suites?im.suites+(im.suites===1?' suíte':' suítes'):'',im?.vagas?im.vagas+' vagas':''].filter(Boolean).join(' · ');
+}
 function fmPortfolioVoltar(aba){
   const b=fmExecBotao('← '+(aba==='vendas'?'Vendas':'Obras'),()=>fmExecIr(aba));
   b.classList.add('fmp-voltar');return b;
@@ -81,6 +108,7 @@ function fmPortfolioCapa(d,rotulo=''){
       if(!fig.isConnected){limpar();return}
       const foto=el('<img decoding="async" referrerpolicy="no-referrer">');
       foto.alt='Capa de '+d.nome;
+      if(d.lote)foto.style.objectPosition='center 35%';
       foto.onload=limpar;foto.onerror=()=>{limpar();foto.remove()};
       foto.src=fmImovelUrl(url);fig.firstChild.replaceWith(foto);
     }catch{fig.title='Capa indisponível. Confira a conexão.'}
@@ -122,8 +150,7 @@ function fmPortfolioCartao(d,vendas){
   const dados=el('<div class="fmp-dados"></div>'),acoes=el('<div class="fmp-botoes"></div>');
   const linha=(t,v)=>dados.appendChild(el('<div class="fmp-par"><small>'+esc(t)+'</small><strong>'+esc(v)+'</strong></div>'));
   if(vendas){
-    const im=d.obra?.fmImovel;
-    dados.appendChild(el('<small>'+esc([d.area?fmExecNum(d.area)+' m²':'',im?.suites?im.suites+' suítes':'',im?.vagas?im.vagas+' vagas':''].filter(Boolean).join(' · ')||'Área não informada')+'</small>'));
+    dados.appendChild(el('<small>'+esc(fmPortfolioMedidas(d)||'Área não informada')+'</small>'));
     linha(d.f.precoAnuncio==null?'VGV previsto':'Preço anunciado',fmExecDin(d.preco));
     acoes.append(fmExecBotao(d.leads.length+' lead'+(d.leads.length===1?'':'s'),()=>fmExecIr('leads',d.key)),
       fmExecBotao('Kit comercial',abrir));
@@ -131,9 +158,14 @@ function fmPortfolioCartao(d,vendas){
     const editar=fmExecBotao('Editar venda',()=>fmExecIr('obra',d.key));
     editar.classList.add('fmp-link');dados.appendChild(editar);
   }else{
+    if(d.lote){
+      linha('Terreno',d.terreno>0?fmExecNum(d.terreno)+' m²':'Não informado');
+      linha('Situação',d.comercial);
+    }else{
     linha('Execução',d.f.executado==null?'Não informada':fmExecPct(d.f.executado));
     const barra=el('<div class="fmp-trilha"><i></i></div>');
     barra.firstChild.style.width=(d.f.executado??0)+'%';dados.appendChild(barra);
+    }
     linha('Investido',fmExecDin(d.realizado));
     linha(d.orcado!=null&&d.parcial?'Orçamento parcial':'Orçamento',fmExecDin(d.orcado));
     acoes.appendChild(fmExecBotao('Abrir obra   →',abrir));
@@ -147,7 +179,8 @@ function fmPortfolioLista(host,vendas){
   const ordem=vendas?[...FM_COMERCIAL.slice(1),FM_COMERCIAL[0]]:['Em andamento','Parada','Concluída','Em planejamento'];
   const campo=vendas?'comercial':'fase';
   const pos=x=>{const i=ordem.indexOf(x[campo]);return i<0?ordem.length:i};
-  todos.sort((a,b)=>pos(a)-pos(b)||Number(!!b.f.imagens3d?.length)-Number(!!a.f.imagens3d?.length));
+  const oferta=x=>['À venda','Em negociação'].includes(x.comercial);
+  todos.sort((a,b)=>Number(oferta(b))-Number(oferta(a))||Number(a.lote)-Number(b.lote)||pos(a)-pos(b)||Number(!!b.f.imagens3d?.length)-Number(!!a.f.imagens3d?.length));
   const cab=el('<div class="fme-cab"><h1>'+(vendas?'Vendas':'Minhas obras')+'</h1><div class="fmp-acoes"></div></div>');
   const controle=cab.lastChild;
   if(vendas){
@@ -158,7 +191,7 @@ function fmPortfolioLista(host,vendas){
   }
   const soma=(arr,k)=>fmExecDin(fmPortfolioSoma(arr.map(d=>d[k])));
   const qtd=t=>todos.filter(d=>d[campo]===t).length;
-  const ativas=todos.filter(d=>['À venda','Em negociação'].includes(d.comercial));
+  const ativas=todos.filter(oferta);
   const pares=todos.filter(d=>!d.parcial&&d.orcado!=null&&d.realizado!=null);
   const cobertura=(l,k)=>l.filter(d=>d[k]!=null).length+' de '+l.length+' com valor';
   const leads=E.fortemaisExecutivo?.leads||[];
@@ -212,7 +245,9 @@ function fmPortfolioObra(host,key){
   cab.firstChild.append(fmPortfolioVoltar('obras'),el('<h1>'+esc(p?p.nome:'Nova obra')+'</h1>'));
   if(p)cab.lastChild.append(fmExecBotao('Leads',()=>fmExecIr('leads',key)),fmExecBotao('Kit comercial',()=>fmExecIr('kit',key)),fmExecBotao('Estimativas →',()=>fmExecIr('ficha',key)));
   const form=el('<form class="fmp-form" data-fm-pagina="obra"></form>');
-  host.append(cab,form);
+  host.appendChild(cab);
+  if(p)host.appendChild(fmPortfolioEndereco(d));
+  host.appendChild(form);
   const info=el('<div class="fmp-info"></div>'),dados=el('<div class="fme-form-grid"></div>');
   const galeria=fmExecGaleria(f,p?.key,alterado);
   galeria.abrir.textContent='Adicionar foto ou 3D';
@@ -224,8 +259,12 @@ function fmPortfolioObra(host,key){
     fmExecCampo('endereco','Endereço e condomínio',d.endereco,'text'),fmExecCampo('area','Área construída (m²)',d.area),
     fmExecValorCampo('executado','Execução física (%)',f.executado,'pct'),fmExecCampo('vobi','Link da obra no Vobi',f.vobi||'','text'),
     fmExecCampo('comercial','Situação comercial',d.comercial,null,op(FM_COMERCIAL)),fmExecValorCampo('precoAnuncio','Preço anunciado (R$)',f.precoAnuncio));
+  dados.append(fmExecCampo('tipoImovel','Tipo de imóvel',f.tipoImovel||'Imóvel',null,op(['Imóvel','Casa','Lote'])),
+    fmExecCampo('areaTerreno','Área do terreno (m²)',d.terreno));
   const get=k=>dados.querySelector('[name='+k+']');
   get('nome').required=true;
+  const tipo=()=>{for(const k of ['area','executado'])get(k).closest('label').hidden=get('tipoImovel').value==='Lote'};
+  get('tipoImovel').onchange=tipo;tipo();
   get('precoAnuncio').placeholder=f.vgv!=null?'VGV previsto '+fmExecDin(f.vgv):'Opcional';
   if(f.vobi){
     try{
@@ -332,6 +371,7 @@ function fmPortfolioObra(host,key){
       if(galeria.ocupado)throw Error('Aguarde o preparo da imagem.');
       const linhas=ler(),t=fmPortfolioTotais(linhas);
       const valor={...f,nome:get('nome').value.trim(),status:get('status').value,endereco:get('endereco').value.trim(),
+        tipoImovel:get('tipoImovel').value,areaTerreno:M.n(get('areaTerreno').value),
         area:M.n(get('area').value),executado:fmExecValor(get('executado')),comercial:get('comercial').value,
         precoAnuncio:fmExecValor(get('precoAnuncio')),vobi:get('vobi').value.trim()?fmLinkUrl(get('vobi').value):'',
         realizado:t.realizado,areas:linhas};
