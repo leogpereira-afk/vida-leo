@@ -44,7 +44,7 @@ test('Detalhamento soma custos diretos e do avião uma vez e clicar no valor nã
   const antes=a.estado();a.document.querySelector('.viagem-valor-detalhar').click();
   assert.equal(a.document.querySelectorAll('.viagem-gasto-item').length,2);assert.equal(a.run('custoViagem(E.viagens[0])'),2234.9);
   assert.match(a.document.querySelector('.viagem-gastos-totais').textContent,/2\.234,90/);assert.deepEqual(a.estado(),antes);
-  botao(a,'Fechar').click();a.run(`irTela('viagens')`);a.document.querySelector('.viagem-valor-detalhar').click();
+  botao(a,'Fechar').click();a.run(`filtro.viagensAno='2026';irTela('viagens')`);a.document.querySelector('.viagem-valor-detalhar').click();
   assert.equal(a.document.querySelectorAll('.fundo').length,1);assert.match(a.document.querySelector('.fundo h3').textContent,/Gastos detalhados/);
 });
 

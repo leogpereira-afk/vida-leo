@@ -39,7 +39,7 @@ test('Gastos reúne pessoais e obras importadas no mesmo resumo e preserva a ide
  assert.equal(model.resumo().total,160.07);
  assert.equal(model.filtrar({empresas:['sem-vinculo']}).length,1);
  assert.equal(model.filtrar({empresas:['obra:Obra Demo']}).length,2);
- a.run("E.gastos=importados;atual='gastos';tela()");
+ a.run("E.gastos=importados;atual='gastos';filtro.gastosMes='2026-11';tela()");
  assert.ok(!a.document.querySelector('[aria-label="Custos de obras"]'));
  assert.match(a.document.querySelector('#finance-resumo .db-kpis').textContent,/160,07/);
  assert.deepEqual(Array.from(a.run('E.gastos'),g=>g.projetoObra||''),['Obra Demo','','Obra Demo']);

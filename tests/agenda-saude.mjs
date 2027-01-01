@@ -251,7 +251,7 @@ test('Agenda: os doze meses viram chips, e o ano continua num seletor', () => {
 
 test('Agenda: cada chip de mês diz quantas coisas tem no mês', () => {
   const {run, document} = setup();
-  run("E.agenda=[{id:'a',titulo:'Consulta',data:'2026-09-10'},{id:'b',titulo:'Outra',data:'2026-09-20'},{id:'c',titulo:'Longe',data:'2026-03-02'}];");
+  run("filtro.agMes='2026-09';E.agenda=[{id:'a',titulo:'Consulta',data:'2026-09-10'},{id:'b',titulo:'Outra',data:'2026-09-20'},{id:'c',titulo:'Longe',data:'2026-03-02'}];");
   run("atual='agenda';const m=document.getElementById('main');m.replaceChildren();vAgenda(m);organizarAgenda(m)");
   const chip = n => [...document.querySelectorAll('.ag-meses .ag-mes-chip')][n];
   assert.match(chip(8).getAttribute('aria-label'), /Setembro de 2026 — 2 coisas/, 'setembro tem duas');
@@ -264,7 +264,7 @@ test('Agenda: cada chip de mês diz quantas coisas tem no mês', () => {
 
 test('Agenda: a régua de meses segue a categoria acesa', () => {
   const {run, document} = setup();
-  run("E.agenda=[{id:'a',titulo:'Reunião',data:'2026-04-10'}];E.viagens=[{id:'v',destino:'Lisboa',ida:'2026-07-01',volta:'2026-07-05'}];");
+  run("filtro.agMes='2026-07';E.agenda=[{id:'a',titulo:'Reunião',data:'2026-04-10'}];E.viagens=[{id:'v',destino:'Lisboa',ida:'2026-07-01',volta:'2026-07-05'}];");
   run("filtro.agSo='viagens';atual='agenda';const m=document.getElementById('main');m.replaceChildren();vAgenda(m);organizarAgenda(m)");
   const chips = [...document.querySelectorAll('.ag-meses .ag-mes-chip')];
   // com "Viagens" aceso, abril (que só tem compromisso) some da contagem e

@@ -89,7 +89,7 @@ test('Início e painel mostram o estado real da consulta Strava e a cobertura pa
     const a=run('EsportesAtividades.inicio(()=>{})'), p=run('EsportesAtividades.painel()');
     await Promise.resolve();
     assert.match(a.textContent,new RegExp(aviso));
-    assert.match(p.querySelector('.eativ-status').textContent,new RegExp(aviso));
+    assert.match(p.querySelector(':scope > .eativ-status').textContent,new RegExp(aviso));
   }
 });
 
