@@ -162,3 +162,54 @@ test('Ampliar a capa preserva o arquivo original e a preferência segue a imagem
   assert.equal(a.run('g2.refs()[0].ampliar'),true);
   btn.click();assert.deepEqual(JSON.parse(a.run('JSON.stringify(g.refs())')),[{id:'c',nome:'Capa.jpg'}]);
 });
+
+test('Portfólio explícito separa os registros financeiros e inclui novas obras',async()=>{
+  const a=app();
+  a.run(`E.empreend.push({id:'o',nome:'Só financeiro',vgv:50000});
+    E.fortemaisExecutivo={schema:1,portfolio:['obra:o','emp:b'],fichas:{},vinculos:{},demandas:[]};
+    var totalAntes=contasVGV().vgv;
+    tela()`);
+  assert.equal(a.document.querySelectorAll('.fmp-cartao').length,2);
+  assert.doesNotMatch(a.q('.fmp-grade').textContent,/Só financeiro/);
+  assert.equal(a.run('fmExecM().carteira(E).linhas.length'),2);
+  assert.equal(a.run('fmExecCaixaEmpreendimentos().length'),3);
+  assert.equal(a.run('totalAntes'),2080000);
+  a.q('[data-exec-aba=vendas]').click();
+  assert.doesNotMatch(a.q('.fmp-grade').textContent,/Só financeiro/);
+  a.q('[data-exec-aba=ficha]').click();
+  assert.doesNotMatch(a.campo('projetoSelecionado').textContent,/Só financeiro/);
+  assert.doesNotMatch(a.campo('vinculo').textContent,/Só financeiro/);
+  a.run("fmExecIr('obra','novo')");
+  a.campo('nome').value='Casa nova';
+  await a.enviar();
+  assert.equal(a.document.querySelectorAll('.fmp-cartao').length,3);
+  assert.match(a.q('.fmp-grade').textContent,/Casa nova/);
+  assert.equal(a.run('fmExecM().validarEstado(E);contasVGV().vgv'),a.run('totalAntes'));
+  a.run('E.fortemaisExecutivo.portfolio=[];tela()');
+  assert.equal(a.document.querySelectorAll('.fmp-cartao').length,0);
+  assert.equal(a.run('fmExecCaixaEmpreendimentos().length'),4);
+});
+
+test('Caixa edita seu próprio registro sem restaurá-lo no portfólio ou abrir outra obra',async()=>{
+  const a=app();
+  a.run(`E.fortemaisExecutivo={schema:1,portfolio:['obra:o'],fichas:{},vinculos:{},demandas:[]};
+    irTela=id=>{atual=id;tela()};
+    host.replaceChildren(fmExecCaixaCadastro())`);
+  a.q('[data-ff-empreendimento="emp:b"] button').click();
+  assert.equal(a.campo('nome').value,'Casa B');
+  assert.equal(Boolean(a.campo('projetoSelecionado')),false);
+  a.campo('vgv').value='900.000';
+  await a.q('.fme-ficha').onsubmit({preventDefault(){}});
+  assert.equal(a.run("fmExecCaixaEmpreendimentos().find(x=>x.id==='emp:b').vgv"),900000);
+  a.q('[data-exec-aba=obras]').click();
+  assert.equal(a.document.querySelectorAll('.fmp-cartao').length,1);
+  a.q('[data-exec-aba=ficha]').click();
+  assert.equal(a.campo('nome').value,'Residência');
+  a.run("fmExecIr('ficha','novo')");
+  a.campo('nome').value='Outra casa';
+  a.campo('vgv').value='200.000';
+  await a.q('.fme-ficha').onsubmit({preventDefault(){}});
+  assert.equal(a.run('fmExecM().projetos(E).length'),2);
+  assert.match(a.campo('projetoSelecionado').textContent,/Outra casa/);
+  assert.doesNotMatch(a.campo('projetoSelecionado').textContent,/Casa B/);
+});

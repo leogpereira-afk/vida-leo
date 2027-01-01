@@ -3,7 +3,14 @@
   'use strict';
   const n=v=>v==null||String(v).trim()===''||!Number.isFinite(Number(v))?null:Number(v);
   const sum=xs=>xs.reduce((s,x)=>s+x,0);
+  // Caixa mantém a projeção patrimonial completa. Bases antigas ainda não têm seleção.
   function projetos(e){
+    const lista=projetosCaixa(e), chaves=e.fortemaisExecutivo?.portfolio;
+    if(chaves===undefined)return lista;
+    const ativos=new Set(chaves);
+    return lista.filter(p=>ativos.has(p.key));
+  }
+  function projetosCaixa(e){
     const obras=e.obras||[],emps=e.empreend||[],links=e.fortemaisExecutivo?.vinculos||{};
     const usados=new Set(),lista=[];
     for(const obra of obras){
@@ -180,6 +187,8 @@
     const x=e.fortemaisExecutivo;if(x===undefined)return;
     const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
     if(!obj(x)||x.schema!==1||!obj(x.fichas)||!obj(x.vinculos)||!Array.isArray(x.demandas))throw Error('Base executiva Fortemais inválida. Preserve o arquivo e confira sua estrutura.');
+    if(x.portfolio!==undefined&&(!Array.isArray(x.portfolio)||new Set(x.portfolio).size!==x.portfolio.length||
+      x.portfolio.some(k=>typeof k!=='string'||!/^(obra|emp):.+$/.test(k))))throw Error('Confira a lista de obras do portfólio.');
     root.fmComercialValidar?.(x);
     root.FortemaisLicitacoes?.validar?.(x.licitacoes);
     if(x.marketingObras!==undefined&&(!obj(x.marketingObras)||Object.entries(x.marketingObras).some(([k,v])=>!/^(posts|campanhas):.+$/.test(k)||typeof v!=='string'||!/^(obra|emp):.+$/.test(v))))throw Error('Confira os vínculos de Marketing.');
@@ -253,5 +262,5 @@
     const comparacao=prazos.map(m=>{const anual=r.roi!==null&&r.roi>=-100?((1+r.roi/100)**(12/m)-1)*100:null;return {meses:m,roi:r.roi,anual:Number.isFinite(anual)?anual:null}});
     return {capital,retorno,lucro:r.lucro,roi:r.roi,anual:r.anual,mensal:Number.isFinite(mensal)?mensal:null,meses,inicio,fim,tirSimulada,motivo,tirFluxos:r.tir,tirMotivo:r.tirMotivo,diasFluxo,comparacao};
   }
-  root.FortemaisExecutivoModelo={n,projetos,ficha,calcular,carteira,cenario,validar,validarEstado,laje,tapume,alvenaria,investimento,custos,investidores,distribuir};
+  root.FortemaisExecutivoModelo={n,projetos,projetosCaixa,ficha,calcular,carteira,cenario,validar,validarEstado,laje,tapume,alvenaria,investimento,custos,investidores,distribuir};
 })(globalThis);

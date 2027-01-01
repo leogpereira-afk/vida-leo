@@ -3,6 +3,11 @@ const FM_COMERCIAL = ['Fora de venda','À venda','Em negociação','Reservada','
 const FM_FASES = ['Em planejamento','Em andamento','Parada','Concluída'];
 const FM_AREAS = ['Terreno','Projetos e aprovações','Fundação','Estrutura e alvenaria','Instalações','Esquadrias','Acabamentos','Área externa','Outros da construção'];
 
+function fmPortfolioCriarCadastro(estado,key,nome,somenteCaixa=false) {
+  (estado.empreend??=[]).push({id:key.slice(4),nome});
+  if(!somenteCaixa)estado.fortemaisExecutivo.portfolio?.push(key);
+}
+
 function fmPortfolioGravarFicha(ex,key,valor) {
   ex.fichas??={};
   const anterior=ex.fichas[key], agora=new Date().toISOString();
@@ -419,7 +424,7 @@ function fmPortfolioObra(host,key){
       }
       valor.imagens3d=galeria.refs();
       fmExecGravar(estado,assinatura,novo=>{
-        if(!p)(novo.empreend??=[]).push({id:destino.slice(4),nome:valor.nome});
+        if(!p)fmPortfolioCriarCadastro(novo,destino,valor.nome);
         fmPortfolioGravarFicha(novo.fortemaisExecutivo,destino,valor);
       });
       form._fmDirty=false;

@@ -74,7 +74,7 @@ function fmExecutivoPainel(m){
   const marca = el('<header class="fme-marca"><img src="./fortemais-logo.png" alt="Fortemais Construtora" width="176" height="40"></header>');
   m.appendChild(marca);
   const abas=[['obras','Obras'],['vendas','Vendas'],['marketing','Marketing'],['ficha','Estimativas'],['licitacoes','Licitações']];
-  const secundarias={obra:'obras',demandas:'obras',ferramentas:'obras',carteira:'ficha',kit:'vendas',leads:'vendas'};
+  const secundarias={obra:'obras',demandas:'obras',ferramentas:'obras',carteira:'ficha',fichaCaixa:'ficha',kit:'vendas',leads:'vendas'};
   const inicio=new URLSearchParams(location.search).get('fortemais');
   const rota=filtro.fmExecAba||({previsao:'ficha',estimativas:'ficha'}[inicio]||inicio);
   const atual=abas.some(([k])=>k===rota)||Object.hasOwn(secundarias,rota)?rota:'obras';
@@ -92,6 +92,7 @@ function fmExecutivoPainel(m){
       pane.appendChild(fmPortfolioVoltar('obras'));
       return atual==='demandas'?fmExecDemandas(pane):fmExecFerramentas(pane);
     case 'carteira': return fmExecCarteira(pane);
+    case 'fichaCaixa': return fmExecFicha(pane,true);
     case 'ficha': return fmExecFicha(pane);
     case 'obra': return fmPortfolioObra(pane,filtro.fmExecProjeto);
     case 'leads': return fmComercialLeads(pane,filtro.fmExecProjeto==='todos'?undefined:filtro.fmExecProjeto);
@@ -363,14 +364,30 @@ async function fmExecBaixarPDF(ficha,cenario,galeria) {
   baixarBlob(new Blob([pdf],{type:'application/pdf'}),'Fortemais-'+(nome||'obra')+'-previsao-'+cenario+'-'+em+'.pdf');
 }
 
-function fmExecFicha(m){
-  const projetos=fmExecM().projetos(E),key=filtro.fmExecProjeto==='novo'?'novo':projetos.find(x=>x.key===filtro.fmExecProjeto)?.key||projetos[0]?.key||'novo',p=projetos.find(x=>x.key===key);
+function fmExecFicha(m,somenteCaixa=false){
+  const projetos=somenteCaixa?fmExecM().projetosCaixa(E):fmExecM().projetos(E);
+  const alvo=filtro.fmExecProjeto;
+  const p=alvo==='novo'?null:projetos.find(x=>x.key===alvo)??(somenteCaixa?null:projetos[0]);
+  const key=p?.key||'novo';
+  if(somenteCaixa&&!p&&alvo!=='novo'){
+    m.appendChild(el('<p class="fme-vazio">Cadastro de Caixa e VGV não localizado.</p>'));
+    return;
+  }
   const estado=E,assinatura=fmExecAssinatura(),f=p?fmExecM().ficha(E,p):{nome:'',status:'Em planejamento',outros:0,documentacao:0,documentacaoTipo:'valor',investidores:[],custosAdicionais:[],distribuicaoModo:'percentual',comissao:0,imposto:0,comissaoTipo:'pct',impostoTipo:'pct',fluxos:[]};
   const cab = el('<div class="fme-cab"><h1>Estimativas</h1></div>');
   m.appendChild(cab);
-  const seletor=fmExecCampo('projetoSelecionado','Empreendimento',p?.key||'novo',null,[...projetos.map(x=>[x.key,x.nome]),['novo','+ Novo empreendimento']]);
-  seletor.querySelector('select').onchange=e=>{if(fmPodeNavegar())fmExecIr('ficha',e.target.value);else e.target.value=key};cab.appendChild(seletor);
-  fmPortfolioResumoEstimativa(m,p);
+  if(somenteCaixa){
+    cab.firstChild.textContent='Caixa e VGV';
+    cab.appendChild(fmExecBotao('← Caixa e VGV',()=>{
+      if(!fmPodeNavegar())return;
+      filtro.fmExecAba='obras';delete filtro.fmExecProjeto;
+      irTela('caixavgv');
+    }));
+  }else{
+    const seletor=fmExecCampo('projetoSelecionado','Empreendimento',p?.key||'novo',null,[...projetos.map(x=>[x.key,x.nome]),['novo','+ Novo empreendimento']]);
+    seletor.querySelector('select').onchange=e=>{if(fmPodeNavegar())fmExecIr('ficha',e.target.value);else e.target.value=key};cab.appendChild(seletor);
+    fmPortfolioResumoEstimativa(m,p);
+  }
   const form=el('<form class="fme-ficha" data-fm-pagina="executivo"></form>');m.appendChild(form);
   const grid=el('<div class="fme-ficha-layout"></div>'),inputs=el('<div></div>'),result=el('<aside class="fme-resultados" aria-label="Retornos previstos" aria-live="polite"></aside>');grid.append(inputs,result);form.appendChild(grid);
   const galeria=fmExecGaleria(f,p?.key,mudou);
@@ -504,7 +521,9 @@ function fmExecFicha(m){
   let vinculo;
   if(p?.obra){
     const usados=new Set(Object.entries(E.fortemaisExecutivo?.vinculos||{}).filter(([id])=>id!==p.obra.id).map(([,v])=>v));
-    const opcoes=[['','Sem cadastro anterior em Caixa e VGV'],...(E.empreend||[]).filter(x=>!usados.has(x.id)).map(x=>[x.id,x.nome||'Sem nome'])];
+    const portfolio=E.fortemaisExecutivo?.portfolio;
+    const elegiveis=(E.empreend||[]).filter(x=>!usados.has(x.id)&&(!portfolio||portfolio.includes('emp:'+x.id)||x.id===p.emp?.id));
+    const opcoes=[['','Sem cadastro anterior em Caixa e VGV'],...elegiveis.map(x=>[x.id,x.nome||'Sem nome'])];
     const detalhe=el('<details class="fme-bloco"><summary>Vincular cadastro anterior de Caixa e VGV</summary><p class="fme-nota">Selecione apenas se for o mesmo empreendimento. Os registros originais serão preservados; esta ficha passa a definir os valores exibidos nas duas áreas.</p></details>');
     vinculo=fmExecCampo('vinculo','Cadastro correspondente',p.emp?.id||'',null,opcoes);detalhe.appendChild(vinculo);extra.appendChild(detalhe);
   }
@@ -858,7 +877,7 @@ function fmExecFicha(m){
     valor.imagens3d=galeria.refs();
     fmExecGravar(estado,assinatura,novo=>{
       const ex=novo.fortemaisExecutivo;ex.fichas??={};ex.vinculos??={};
-      if(!p){novo.empreend??=[];novo.empreend.push({id:destino.slice(4),nome:valor.nome});}
+      if(!p)fmPortfolioCriarCadastro(novo,destino,valor.nome,somenteCaixa);
       if(p?.obra){
         if(link){const legado=novo.empreend.find(x=>x.id===link);if(!legado)throw Error('Cadastro a vincular não localizado.');for(const k of ['aporteTotal','aporteResidual','previsao'])if(valor.patrimonial[k]===null&&!p.emp)valor.patrimonial[k]=fmExecM().n(legado[k]);if(Object.entries(ex.vinculos).some(([id,v])=>id!==p.obra.id&&v===link))throw Error('Cadastro já vinculado a outra obra.');ex.vinculos[p.obra.id]=link;}
         else delete ex.vinculos[p.obra.id];
@@ -870,13 +889,25 @@ function fmExecFicha(m){
 }
 /* Projeção compartilhada: nenhuma cópia de valores é gravada nos registros legados. */
 function fmExecCaixaEmpreendimentos(){
-  return fmExecM().projetos(E).map(p=>{
+  return fmExecM().projetosCaixa(E).map(p=>{
     const f=fmExecM().ficha(E,p),raw=E.fortemaisExecutivo?.fichas?.[p.key];
     return {...p.emp,id:p.key,nome:f.nome||p.nome,vgv:f.vgv,...(raw?.patrimonial||{}),_fmKey:p.key};
   });
 }
 function fmExecCaixaCadastro(){
   const c=el('<div class="corpo"><p>Cadastro único com a Fortemais. Edite os valores e retornos na mesma ficha do empreendimento.</p></div>');
-  for(const p of fmExecM().projetos(E)){const f=fmExecM().ficha(E,p),row=el('<p></p>');row.dataset.ffEmpreendimento=p.key;row.appendChild(fmExecBotao((f.nome||p.nome)+' · '+fmExecDin(f.vgv),()=>{filtro.fmExecAba='ficha';filtro.fmExecProjeto=p.key;irTela('fortemais')}));c.appendChild(row)}
-  c.appendChild(fmExecBotao('+ Empreendimento',()=>{filtro.fmExecAba='ficha';filtro.fmExecProjeto='novo';irTela('fortemais')},false));return c;
+  const portfolio=E.fortemaisExecutivo?.portfolio;
+  const abrir=key=>{
+    filtro.fmExecAba=portfolio&&!portfolio.includes(key)?'fichaCaixa':'ficha';
+    filtro.fmExecProjeto=key;
+    irTela('fortemais');
+  };
+  for(const p of fmExecM().projetosCaixa(E)){
+    const f=fmExecM().ficha(E,p),row=el('<p></p>');
+    row.dataset.ffEmpreendimento=p.key;
+    row.appendChild(fmExecBotao((f.nome||p.nome)+' · '+fmExecDin(f.vgv),()=>abrir(p.key)));
+    c.appendChild(row);
+  }
+  c.appendChild(fmExecBotao('+ Empreendimento',()=>abrir('novo'),false));
+  return c;
 }
