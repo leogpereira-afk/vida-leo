@@ -39,7 +39,7 @@ vm.runInContext(readFileSync(new URL('../../publico/gastos-painel.js',import.met
 for(const file of ['saude-esportes-dados.js','saude-esportes-guias.js','saude-esportes-forca.js','saude-esportes-visuais.js', 'esportes-calendario.js', 'esportes-sessao-detalhes.js', 'esportes-sessao-historico.js', 'esportes-percurso.js', 'esportes-atividades.js', 'esportes-rotina.js', 'esportes-manuais.js', 'esportes-imagens.js', 'esportes-icones.js', 'esportes-coach-endurance.js', 'esportes-coach-forca.js', 'esportes-hyrox-apoio.js', 'esportes-hyrox-aquecimentos.js', 'esportes-corrida.js','esportes-guias-praticos.js', 'esportes-exercicios.js','esportes-exportar.js','esportes-planilha.js','esportes-catalogo.js', 'esportes-guia.js', 'esportes.js']) {
   vm.runInContext(readFileSync(new URL('../../publico/'+file,import.meta.url),'utf8'), ctx);
 }
-for(const file of ['fortemais-executivo-modelo.js','fortemais-executivo.js'])vm.runInContext(readFileSync(new URL('../../publico/'+file,import.meta.url),'utf8'),ctx);
+for(const file of ['fortemais-executivo-modelo.js','fortemais-executivo.js','fortemais-portfolio.js'])vm.runInContext(readFileSync(new URL('../../publico/'+file,import.meta.url),'utf8'),ctx);
 vm.runInContext(source,ctx);
 if(legacyFortemais)vm.runInContext('MODS.find(x=>x.id==="fortemais").render=vFortemaisLegado;vFortemais=vFortemaisLegado;',ctx);
 vm.runInContext("fmResumo=async()=>({});arqTotal=async()=>({n:0,b:0,fila:0});arqPor=async()=>[];apiEquipe=async()=>({usuarios:[],historico:[]});",ctx);

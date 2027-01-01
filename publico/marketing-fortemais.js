@@ -113,7 +113,7 @@ function dadosSemana(d,empresa,p){
    return n+' · '+(x?formatarKpi(x)+' ('+(x.nota||def)+(x.confiavel?'':', verificar cobertura')+')':'sem dado confirmado');
   }),aviso:antigas.length?'Dados antigos em '+antigas.join(', ')+'.':''};
 }
-function montar(container,{detalhe,api,atualizar,empresa='fortemais',dados=()=>null,salvar,cadastro,bloqueado=()=>false,anterior}){
+function montar(container,{detalhe,api,atualizar,empresa='fortemais',dados=()=>null,salvar,cadastro,bloqueado=()=>false,anterior,integracao}){
  if(!Object.hasOwn(NOMES,empresa))throw Error('Empresa inválida.');
  const nome=NOMES[empresa],d=detalhe;
  const ids=Object.keys(DEFS).filter(id=>empresa==='impresilk'||!EXTRAS.includes(id));
@@ -125,10 +125,10 @@ function montar(container,{detalhe,api,atualizar,empresa='fortemais',dados=()=>n
  if(!valido(d)){container.innerHTML='<p role="alert">O detalhamento desta empresa precisa ser atualizado no servidor.</p>';return}
  const ps=janelas(d.fontes),semana=semanaPreferida(ps);
  let janela=ps.find(p=>p.id===anterior?.periodo)||semana||ps.find(p=>p.completo)||ps[0];
- const busca=root.location?new URLSearchParams(root.location.search):null;
+ const busca=!integracao&&root.location?new URLSearchParams(root.location.search):null;
  let aba=busca?.has('fm')||busca?.has('conexoes')?'admin':anterior?.aba||'visao';
  function registrarAba(){
-  if(!root.history?.replaceState||!root.location?.pathname)return;
+  if(integracao||!root.history?.replaceState||!root.location?.pathname)return;
   const q=new URLSearchParams(root.location.search);
   if(aba==='admin')q.set('conexoes','1');else q.delete('conexoes');
   root.history.replaceState(root.history.state,'',root.location.pathname+'?'+q+'#marketing');
@@ -313,13 +313,13 @@ function montar(container,{detalhe,api,atualizar,empresa='fortemais',dados=()=>n
    observador.observe(nav);
   }
   if(aba==='admin'){
-   if(empresa!=='impresilk'&&root.LeoMarketingDireto)direto=root.LeoMarketingDireto.montar(container.querySelector('[data-direto]'),{api,empresa,bloqueado:()=>!!editando||salvando||bloqueado()});
+   if(empresa!=='impresilk'&&root.LeoMarketingDireto)direto=root.LeoMarketingDireto.montar(container.querySelector('[data-direto]'),{api,empresa,lerRetorno:!integracao,bloqueado:()=>!!editando||salvando||bloqueado()});
    cadastro?.(container.querySelector('[data-cadastro]'));
   }
   if(aba==='conteudo'){
    const alvo=container.querySelector('[data-conteudo]');
    if(!dados())alvo.innerHTML='<p class="mkt-alerta" role="alert">Não foi possível ler o calendário. Use Reler dados para tentar novamente.</p>';
-   else bloco=root.LeoMarketingConteudo.montar(alvo,{empresa,dados:dados(),salvar,
+   else bloco=root.LeoMarketingConteudo.montar(alvo,{empresa,dados:dados(),salvar,integracao,
     hoje:new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date()),
     semana:dadosSemana(d,empresa,duracao(janela)===7?janela:semana)});
   }

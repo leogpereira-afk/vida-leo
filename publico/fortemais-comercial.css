@@ -1,0 +1,35 @@
+.fme .fmco {
+  --ink:#202126; --muted:#666973; --line:#e6e6ea;
+  color:var(--ink); overflow-wrap:anywhere;
+}
+.fme .fmco,.fme .fmco-grade,.fme .fmco-kit,.fme .fmco-form,.fme .fmco-card,.fme .fmco-mensagem {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:14px; align-content:start;
+}
+.fme .fmco-grade {grid-template-columns:repeat(auto-fill,minmax(min(100%,295px),1fr))}
+.fme .fmco-kit {grid-template-columns:minmax(0,1.4fr) minmax(285px,1fr); align-items:start}
+.fme .fmco-card {background:white; border:1px solid var(--line); border-radius:16px; padding:18px; gap:11px}
+.fme .fmco-form {grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.fme .fmco-card :is(details p,.fmco-mensagem p) {white-space:pre-wrap; line-height:1.6}
+.fme .fmco-linha {display:flex; flex-wrap:wrap; align-items:center; gap:8px}
+.fme .fmco .btn {border-radius:9px}
+.fme .fmco .fme-campo :is(input,select,textarea) {border-radius:9px; width:100%}
+.fme .fmco textarea {background:white; color:var(--ink); border:1px solid var(--field); padding:10px; font:inherit; font-size:14px; resize:vertical}
+.fme .fmco a.btn {text-decoration:none}
+.fme .fmco-linha:has(h3),.fme .fmco-linha:has(strong) {justify-content:space-between}
+.fme .fmco-filtros {align-items:end}
+.fme .fmco-filtros label {flex:1 1 170px}
+.fme .fmco-tag,.fme .fmco-hoje {border-radius:20px; background:#f1f3f5; color:#414754; padding:5px 10px; font-size:12px; font-weight:600; width:fit-content}
+.fme .fmco-hoje {color:#935205; background:#fff3db}
+.fme .fmco-arquivos article {border-top:1px solid var(--line); padding:13px 0 8px; display:grid; gap:10px}
+.fme .fmco-check {display:flex; align-items:center; gap:6px; color:var(--ink); font-size:13px; cursor:pointer}
+.fme .fmco-check input {width:18px; height:18px; margin:0; accent-color:var(--ink)}
+.fme .fmco-mensagem p {border-radius:12px; background:#f5f5f6; padding:14px; font-size:13px}
+.fme .fmco-mensagem a.btn {color:white; background:#202126; border:0}
+@container forte (max-width:720px) {
+  .fme .fmco-kit {grid-template-columns:minmax(0,1fr)}
+  .fme .fmco-card {padding:14px}
+}
+@media(pointer:coarse) {
+  .fme .fmco :is(.btn,.fmco-check,select,input:not([type=checkbox])) {min-height:44px}
+  .fme .fmco .fme-campo :is(input,select,textarea) {font-size:16px}
+}

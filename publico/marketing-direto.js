@@ -69,9 +69,9 @@ function concluirRetorno(chamar,empresa){
  retornos.set(empresa,retorno);
  return retorno;
 }
-function montar(el,{api,empresa='fortemais',bloqueado=()=>false}){
+function montar(el,{api,empresa='fortemais',bloqueado=()=>false,lerRetorno=true}){
  if(!Object.hasOwn(MARCAS,empresa))throw Error('Empresa inválida.');
- const nome=MARCAS[empresa],destino=root.location?new URLSearchParams(root.location.search).get('conexoes'):null;
+ const nome=MARCAS[empresa],destino=lerRetorno&&root.location?new URLSearchParams(root.location.search).get('conexoes'):null;
  let status=null,acao=null,aviso=null,lista=null,troca=null,saindo=false;
  const fonte=f=>status?.fontes?.[f]||{};
  const prov=p=>status?.provedores?.[p]||{};
@@ -248,7 +248,7 @@ function montar(el,{api,empresa='fortemais',bloqueado=()=>false}){
  }
  executar('geral','Conferindo conexões…',async()=>{
   let r,falha;
-  try{r=await concluirRetorno(chamar,empresa)}catch(e){falha=e}
+  try{if(lerRetorno)r=await concluirRetorno(chamar,empresa)}catch(e){falha=e}
   await consultar();
   if(falha){msg('geral',mensagemSegura(falha),true);return}
   if(!r)return;

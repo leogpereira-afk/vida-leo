@@ -1,0 +1,21 @@
+/* A identidade da construtora fica restrita ao Marketing exibido em Fortemais. */
+.fm-mkt .mkt-painel {
+  --mkt-accent:#222328; --mkt-suave:#f0f0f2; --mkt-tinta:#202126;
+  --mkt-borda:#e6e6ea; --mkt-muted:#63646d;
+  max-width:none; width:100%; color:var(--mkt-tinta);
+}
+.fm-mkt .mkt-topo {grid-template-columns:minmax(0,1fr) auto; margin:3px 0 16px}
+.fm-mkt .mkt-titulo {grid-column:auto;display:grid}
+.fm-mkt .mkt-titulo h1 {font-family:inherit}
+.fm-mkt .mkt-painel .mkt-barra .fmkt-tabs button[aria-pressed=true] {background:#222328;color:#fff}
+.fm-mkt .mkt-painel button:not(.mc-primario):hover {border-color:#d2d2d8;background:#f0f0f2;color:#222328}
+.fm-mkt .mc-bloco .mc-topo {grid-template-columns:minmax(0,1fr)}
+.fm-mkt .mc-bloco .mc-aurora {justify-self:end}
+.fm-mkt .mc-bloco .fm-mkt-obra select {font-size:13px;background:#f7f7f8;border-color:#e6e6ea}
+.fm-mkt .fm-mkt-obra [role=status] {display:block;color:#166247;font-size:12px}
+.fm-mkt .fm-mkt-obra .erro[role=status] {color:#a41a27}
+@container marketing (max-width:480px) {
+  .fm-mkt .mkt-topo {grid-template-columns:minmax(0,1fr)}
+  .fm-mkt .mkt-topo [data-atualizar] {justify-content:center}
+  .fm-mkt .mc-bloco .fm-mkt-obra select {font-size:16px}
+}

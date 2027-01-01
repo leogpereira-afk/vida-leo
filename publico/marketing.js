@@ -22,16 +22,18 @@ function leituraSimples(el,d){
  el.innerHTML=`<section class="mkt-grade">${conteudo.join('')}<span>${d.empresa.id==='fortemais'?'Instagram da marca · @fortemais':''}</span></section><div data-tabelas>${nomes.map(x=>esc(x.nome)).join(' · ')}</div><button data-resumo>Preparar resumo para Aurora</button><textarea hidden readonly></textarea>`;
  el.querySelector('[data-resumo]').onclick=()=>{const t=el.querySelector('textarea');t.value='Marketing · '+d.empresa.nome+'\n'+el.querySelector('.mkt-grade').textContent;t.hidden=false};
 }
-function montar(container,{api,empresa='fortemais',filtro={}}={}){
+function montar(container,{api,empresa='fortemais',filtro={},integracao=null}={}){
+ if(integracao&&(!Object.hasOwn(marcas,empresa)||adicionais.includes(empresa)))throw Error('Empresa inválida.');
  const consulta=root.location?.search?new URLSearchParams(root.location.search):null;
  // O retorno legado da Fortemais não incluía a marca. Nunca inferir pelo último filtro.
- let marca=[consulta?.get('mkt'),consulta?.has('fm')?'fortemais':null,filtro.marketingEmpresa,empresa].find(id=>Object.hasOwn(marcas,id))||'fortemais';
+ let marca=integracao?empresa:[consulta?.get('mkt'),consulta?.has('fm')?'fortemais':null,filtro.marketingEmpresa,empresa].find(id=>Object.hasOwn(marcas,id))||'fortemais';
  let idLeitura=0,controle=null,contas=null,conteudo=null,ocupado=false,edicao=false;
  const completo=!!root.LeoMarketingConteudo;
  const painel=container.ownerDocument.createElement('section');painel.className='mkt-painel';
  container.replaceChildren(painel);
  const ativo=id=>!adicionais.includes(id)||Object.values(contas?.dados?.[id]||{}).some(c=>c.ativo===true);
  function guardar(){
+  if(integracao)return;
   filtro.marketingEmpresa=marca;
   if(!root.history?.replaceState||!root.location?.pathname)return;
   const q=new URLSearchParams(root.location.search);q.set('mkt',marca);
@@ -41,16 +43,18 @@ function montar(container,{api,empresa='fortemais',filtro={}}={}){
  function topo(fontes=[]){
   return `<header class="mkt-topo"><div class="mkt-titulo"><h1>Marketing</h1>
    <span>${fontes.length?hora(fontes):ocupado?'Consultando dados…':'Sem coleta confirmada'}</span></div>
-   <label class="mkt-empresa"><span>Empresa</span><select data-empresa>${opcoes()}</select></label>
+   ${integracao?'':'<label class="mkt-empresa"><span>Empresa</span><select data-empresa>'+opcoes()+'</select></label>'}
    <button type="button" data-atualizar title="Consultar o que já foi coletado" ${ocupado?'disabled':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2-5.3L20 9m0-6v6h-6"/></svg>Reler dados</button>
    </header><div data-aviso role="status" aria-live="polite"></div>`;
  }
+ const emEdicao=()=>edicao||controle?.podeAtualizar?.()===false;
  function permitido(){
-  if(!edicao&&controle?.podeAtualizar?.()!==false)return true;
+  if(!emEdicao())return true;
   painel.querySelector('[data-aviso]').textContent=controle?.emConexao?.()?'Aguarde a conferência do acesso antes de trocar de tela.':'Salve ou cancele a edição antes de continuar.';return false;
  }
  function conectar(){
   painel.querySelector('[data-atualizar]').onclick=()=>{if(permitido())carregar()};
+  if(integracao)return;
   painel.querySelector('[data-empresa]').onchange=e=>{
    if(!permitido()||!Object.hasOwn(marcas,e.target.value)||!ativo(e.target.value)){e.target.value=marca;return}
    marca=e.target.value;guardar();controle=null;carregar();
@@ -119,7 +123,7 @@ function montar(container,{api,empresa='fortemais',filtro={}}={}){
   painel.innerHTML=topo()+`<div role="status" aria-label="Carregando Marketing" class="mkt-esqueleto"><div></div><div></div><div></div><div></div><div></div><div></div></div>`;
   conectar();
   try{
-   const cad=completo?obter('marketingCadastros'):null;
+   const cad=completo&&!integracao?obter('marketingCadastros'):null;
    if(adicionais.includes(marca)){
     const contasAtuais=await cad;if(!atual())return;contas=contasAtuais;
     if(ativo(marca)){ocupado=false;guardar();dadosExtras();return}
@@ -134,13 +138,13 @@ function montar(container,{api,empresa='fortemais',filtro={}}={}){
    const alvo=painel.querySelector('[data-forte]');
    if(!root.LeoFortemaisMarketing){leituraSimples(alvo,d);return}
    controle=root.LeoFortemaisMarketing.montar(alvo,{detalhe:d.detalhe,api,empresa:marca,atualizar:carregar,anterior,
-    cadastro:completo?cadastro:null,bloqueado:()=>edicao,dados:()=>conteudo?.dados,salvar});
+    integracao,cadastro:completo&&!integracao?cadastro:null,bloqueado:()=>edicao,dados:()=>conteudo?.dados,salvar});
   }catch{
    if(!atual())return;
    ocupado=false;painel.innerHTML=topo()+'<p class="mkt-alerta" role="alert">Não foi possível consultar os indicadores desta empresa. Use Reler dados para tentar novamente.</p>';conectar();
   }finally{if(atual())painel.setAttribute('aria-busy','false')}
  }
- carregar();return {atualizar:()=>permitido()&&carregar(),podeAtualizar:permitido};
+ carregar();return {atualizar:()=>permitido()&&carregar(),podeAtualizar:permitido,emEdicao};
 }
 root.LeoMarketing={montar,variacao};
 })(globalThis);

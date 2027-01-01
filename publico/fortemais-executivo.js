@@ -64,7 +64,7 @@ function fmExecGravar(estado,assinatura,alterar){
   alterar(novo);E=novo;
   try{salvar()}catch(e){E=antes;throw Error('Não foi possível salvar. Os dados anteriores e seu rascunho foram preservados.');}
 }
-function fmExecIr(aba,key){if(!fmPodeNavegar())return;filtro.fmExecAba=aba;if(key)filtro.fmExecProjeto=key;tela();}
+function fmExecIr(aba,key){if(!fmPodeNavegar())return;filtro.fmExecAba=aba;if(key)filtro.fmExecProjeto=key;tela();document.querySelector('#main .fme-marca')?.scrollIntoView?.({block:'start'});}
 function fmExecCab(titulo,nota,secundario=false){
   const nivel = secundario ? 'h2' : 'h1';
   return el('<div class="fme-cab"><div><'+nivel+'>'+esc(titulo)+'</'+nivel+'><p>'+esc(nota)+'</p></div></div>');
@@ -73,23 +73,33 @@ function fmExecutivoPainel(m){
   m.classList.add('fme');
   const marca = el('<header class="fme-marca"><img src="./fortemais-logo.png" alt="Fortemais Construtora" width="176" height="40"></header>');
   m.appendChild(marca);
-  const abas=[['carteira','Carteira'],['ficha','Previsão de rentabilidade'],['demandas','Demandas'],['ferramentas','Ferramentas']];
-  const inicio=new URLSearchParams(location.search).get('fortemais')==='previsao'?'ficha':'carteira';
-  const atual=abas.some(x=>x[0]===filtro.fmExecAba)?filtro.fmExecAba:inicio;
+  const abas=[['obras','Obras'],['vendas','Vendas'],['marketing','Marketing'],['ficha','Estimativas'],['licitacoes','Licitações']];
+  const secundarias={obra:'obras',demandas:'obras',ferramentas:'obras',carteira:'ficha',kit:'vendas',leads:'vendas'};
+  const inicio=new URLSearchParams(location.search).get('fortemais');
+  const rota=filtro.fmExecAba||({previsao:'ficha',estimativas:'ficha'}[inicio]||inicio);
+  const atual=abas.some(([k])=>k===rota)||Object.hasOwn(secundarias,rota)?rota:'obras';
   const nav=el('<nav class="fme-abas" aria-label="Fortemais"></nav>');
   for(const [key,t] of abas) {
     const b=fmExecBotao(t,()=>fmExecIr(key));
     b.dataset.execAba=key;
-    b.setAttribute('aria-current',key===atual?'page':'false');
-    if(key==='ficha') {
-      b.setAttribute('aria-label',t);
-      b.innerHTML='Previsão<span> de rentabilidade</span>';
-    }
+    b.setAttribute('aria-current',key===(secundarias[atual]||atual)?'page':'false');
     nav.appendChild(b);
   }
   marca.appendChild(nav);
   const pane=el('<section class="fme-pane"></section>');m.appendChild(pane);
-  if(atual==='demandas')fmExecDemandas(pane);else if(atual==='ferramentas')fmExecFerramentas(pane);else if(atual==='ficha')fmExecFicha(pane);else fmExecCarteira(pane);
+  switch(atual) {
+    case 'demandas': case 'ferramentas':
+      pane.appendChild(fmPortfolioVoltar('obras'));
+      return atual==='demandas'?fmExecDemandas(pane):fmExecFerramentas(pane);
+    case 'carteira': return fmExecCarteira(pane);
+    case 'ficha': return fmExecFicha(pane);
+    case 'obra': return fmPortfolioObra(pane,filtro.fmExecProjeto);
+    case 'leads': return fmComercialLeads(pane,filtro.fmExecProjeto==='todos'?undefined:filtro.fmExecProjeto);
+    case 'kit': return fmComercialKit(pane,filtro.fmExecProjeto);
+    case 'marketing': return fmPortfolioMarketing(pane);
+    case 'licitacoes': return fmPortfolioLicitacoes(pane);
+    default: return fmPortfolioLista(pane,atual==='vendas');
+  }
 }
 function fmExecDemandas(m){
   const projetos=fmExecM().projetos(E),estado=E,assinatura=fmExecAssinatura();
@@ -226,9 +236,9 @@ async function fmExecPrepararImagem(arquivo) {
 }
 function fmExecGaleria(f,projeto,aoMudar) {
   let itens=(f.imagens3d||[]).map(x=>({id:x.id,nome:x.nome}));
-  const sec=el(`<section class="fme-imagens" aria-label="Perspectivas 3D" hidden>
+  const sec=el(`<details class="fme-imagens" hidden><summary>Fotos e perspectivas</summary>
     <input type="file" multiple accept="image/jpeg,image/png,image/webp" aria-label="Escolher imagens 3D" hidden>
-    <div class="fme-fotos"></div><p class="fme-nota" role="status"></p></section>`);
+    <div class="fme-fotos"></div><p class="fme-nota" role="status"></p></details>`);
   const campo=sec.querySelector('input'), grade=sec.querySelector('.fme-fotos'),aviso=sec.querySelector('p');
   const abrir=fmExecBotao('Adicionar 3D',()=>campo.click());
   abrir.title='Adicionar imagens da obra em JPG, PNG ou WebP';
@@ -262,6 +272,7 @@ function fmExecGaleria(f,projeto,aoMudar) {
   let ocupado=false;
   function mensagem(t,erro=false) {
     sec.hidden=!itens.length&&!t;
+    if(erro)sec.open=true;
     aviso.textContent=t;
     aviso.classList.toggle('fme-pendente',erro);
   }
@@ -272,7 +283,8 @@ function fmExecGaleria(f,projeto,aoMudar) {
   }
   function desenhar() {
     liberar();grade.replaceChildren();
-    mensagem(itens.length?'A primeira imagem será a capa. As demais entram no fim do PDF. Salve a ficha para manter a seleção.':'');
+    sec.querySelector('summary').textContent='Fotos e perspectivas · '+itens.length;
+    mensagem(itens.length?'A primeira imagem será a capa. As demais entram no relatório interno de Estimativas. Salve para manter a seleção.':'');
     itens.forEach((item,i)=>{
       const fig=el('<figure><img><figcaption></figcaption></figure>');
       const img=fig.querySelector('img');img.alt=item.nome;
@@ -296,7 +308,7 @@ function fmExecGaleria(f,projeto,aoMudar) {
     e.stopPropagation();
     const lista=[...campo.files];campo.value='';
     if(!lista.length||ocupado)return;
-    travar(true);mensagem('Preparando imagens…');
+    sec.open=true;travar(true);mensagem('Preparando imagens…');
     try{
       const novas=[];
       for(const file of lista) {
@@ -339,12 +351,13 @@ async function fmExecBaixarPDF(ficha,cenario,galeria) {
 }
 
 function fmExecFicha(m){
-  const projetos=fmExecM().projetos(E),key=filtro.fmExecProjeto||projetos[0]?.key||'novo',p=projetos.find(x=>x.key===key);
+  const projetos=fmExecM().projetos(E),key=filtro.fmExecProjeto==='novo'?'novo':projetos.find(x=>x.key===filtro.fmExecProjeto)?.key||projetos[0]?.key||'novo',p=projetos.find(x=>x.key===key);
   const estado=E,assinatura=fmExecAssinatura(),f=p?fmExecM().ficha(E,p):{nome:'',status:'Em planejamento',outros:0,documentacao:0,documentacaoTipo:'valor',investidores:[],custosAdicionais:[],distribuicaoModo:'percentual',comissao:0,imposto:0,comissaoTipo:'pct',impostoTipo:'pct',fluxos:[]};
-  const cab = el('<div class="fme-cab"><h1>Previsão de rentabilidade</h1></div>');
+  const cab = el('<div class="fme-cab"><h1>Estimativas</h1></div>');
   m.appendChild(cab);
   const seletor=fmExecCampo('projetoSelecionado','Empreendimento',p?.key||'novo',null,[...projetos.map(x=>[x.key,x.nome]),['novo','+ Novo empreendimento']]);
   seletor.querySelector('select').onchange=e=>{if(fmPodeNavegar())fmExecIr('ficha',e.target.value);else e.target.value=key};cab.appendChild(seletor);
+  fmPortfolioResumoEstimativa(m,p);
   const form=el('<form class="fme-ficha" data-fm-pagina="executivo"></form>');m.appendChild(form);
   const grid=el('<div class="fme-ficha-layout"></div>'),inputs=el('<div></div>'),result=el('<aside class="fme-resultados" aria-label="Retornos previstos" aria-live="polite"></aside>');grid.append(inputs,result);form.appendChild(grid);
   const galeria=fmExecGaleria(f,p?.key,mudou);
@@ -359,7 +372,7 @@ function fmExecFicha(m){
   form.insertBefore(informacaoPDF,grid);
   form.insertBefore(galeria.sec,grid);
   const identidade=el('<div class="fme-projeto fme-form-grid"></div>');form.insertBefore(identidade,grid);
-  const status=[...new Set(['Em planejamento','Em andamento','Disponível','Em negociação','Vendida','Concluída',f.status].filter(Boolean))];
+  const status=[...new Set(['Em planejamento','Em andamento','Parada','Concluída',f.status].filter(Boolean))];
   identidade.append(fmExecCampo('nome','Nome da obra',f.nome,'text'),fmExecCampo('status','Status',f.status,null,status.map(x=>[x,x])),fmExecCampo('meses','Prazo (meses)',f.meses));
   const campos=el(`<section class="fme-orcamento">
     <div class="fme-section-head"><h3>Valores do projeto</h3></div>
@@ -431,6 +444,22 @@ function fmExecFicha(m){
     const row=linhaCusto('extra','',null,'valor',uid());
     mudou();row.querySelector('[name=extraNome]').focus();
   }));
+  if(f.precoAnuncio!=null&&f.precoAnuncio!==f.vgv){
+    campos.appendChild(fmExecBotao('Usar preço anunciado · '+fmExecDin(f.precoAnuncio),()=>{
+      linhaVenda.querySelector('[name=vgv]').value=fmExecFormatar(f.precoAnuncio,'valor');
+      mudou();
+    }));
+  }
+  if(f.areas?.length){
+    const orc=fmPortfolioTotais(f.areas);
+    if(orc.orcado!=null) {
+      const aplicar=fmExecBotao('Usar orçamento de Obras',()=>{
+        for(const k of ['terreno','obra'])if(orc[k]!=null)fixos.querySelector('[name='+k+']').value=fmExecFormatar(orc[k],'valor');
+        mudou();
+      });
+      campos.append(aplicar,el('<p class="fme-nota">Substitui no rascunho apenas '+[orc.terreno!=null?'terreno ('+fmExecDin(orc.terreno)+')':'',orc.obra!=null?'construção ('+fmExecDin(orc.obra)+')':''].filter(Boolean).join(' e ')+'. Confira os valores antes de salvar.</p>'));
+    }
+  }
   const resumoCustos=el('<p id="fme-base-ajuda" class="fme-nota fme-resumo-custos"></p>');
   campos.appendChild(resumoCustos);
   const investimentoSec=el('<details class="fme-complementar fme-investimento"><summary>Capital e início do investimento</summary><div class="fme-form-grid"></div><p class="fme-nota"></p></details>');
@@ -454,6 +483,10 @@ function fmExecFicha(m){
   fluxoSec.appendChild(fmExecBotao('+ Fluxo',()=>{fluxoRow({});mudou();linhas.lastChild.querySelector('input').focus()}));
   const realizado=el('<section class="fme-bloco"><h3>Realizado e comercial · opcional</h3><div class="fme-form-grid"></div></section>');
   for(const [k,t] of [['realizado','Custo realizado total (R$)'],['executado','Execução física (%)'],['vendido','Vendido (% do VGV)'],['saldoReceber','Saldo contratual a receber (R$)']])realizado.lastChild.appendChild(fmExecValorCampo(k,t,f[k],['executado','vendido'].includes(k)?'pct':'valor'));extra.appendChild(realizado);
+  if(f.areas?.length && fmPortfolioTotais(f.areas).realizado!=null){
+    const campo=realizado.querySelector('[name=realizado]');
+    campo.readOnly=true;campo.closest('label').querySelector('span').textContent='Realizado por área · editar em Obras';
+  }
   extra.appendChild(el('<p class="fme-nota">Saldo a receber é informado separadamente: recebimentos líquidos aos sócios não equivalem aos pagamentos dos compradores. O realizado não substitui automaticamente o orçamento.</p>'));
   let vinculo;
   if(p?.obra){
@@ -817,8 +850,7 @@ function fmExecFicha(m){
         if(link){const legado=novo.empreend.find(x=>x.id===link);if(!legado)throw Error('Cadastro a vincular não localizado.');for(const k of ['aporteTotal','aporteResidual','previsao'])if(valor.patrimonial[k]===null&&!p.emp)valor.patrimonial[k]=fmExecM().n(legado[k]);if(Object.entries(ex.vinculos).some(([id,v])=>id!==p.obra.id&&v===link))throw Error('Cadastro já vinculado a outra obra.');ex.vinculos[p.obra.id]=link;}
         else delete ex.vinculos[p.obra.id];
       }
-      const anterior=ex.fichas[destino];valor.historico=[...(anterior?.historico||[]),...(anterior?[{...anterior,historico:undefined,arquivadoEm:new Date().toISOString()}]:[])];
-      ex.fichas[destino]={...valor,atualizadaEm:new Date().toISOString()};
+      fmPortfolioGravarFicha(ex,destino,valor);
     });form._fmDirty=false;filtro.fmExecProjeto=destino;tela();
   }catch(e){erro.hidden=false;erro.textContent=e.message;erro.focus()}};
   atualizar();

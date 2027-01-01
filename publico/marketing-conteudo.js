@@ -34,7 +34,7 @@
   return linhas.join('\n');
  }
 
- function montar(container,{empresa,dados,salvar,semana,hoje}){
+ function montar(container,{empresa,dados,salvar,semana,hoje,integracao}){
   const doc=container.ownerDocument;
   const no=(tag,classe='',texto)=>{
    const x=doc.createElement(tag);
@@ -91,7 +91,7 @@
      'Não foi possível confirmar a gravação. Confira a conexão e releia os dados.';
     alvo.classList.add('mc-erro');alvo.focus?.();return false;
    }finally{travar(false)}
-   if(marca&&marca!==item.empresa)marca=item.empresa;
+   if(!integracao&&marca&&marca!==item.empresa)marca=item.empresa;
    edicao=null;
    render();
    avisar(tipo==='posts'?'Post salvo.':'Campanha salva.');
@@ -119,7 +119,8 @@
     }
    },'mc-primario mc-copiar');
    const acoes=no('div','mc-aurora');acoes.append(previa,copiar);
-   topo.append(filtro,acoes);bloco.append(topo,aviso);
+   if(!integracao)topo.append(filtro);
+   topo.append(acoes);bloco.append(topo,aviso);
   }
 
   function formulario(tipo,item){
@@ -145,7 +146,7 @@
    const alerta=no('p','mc-aviso mc-amplo');alerta.setAttribute('role','alert');alerta.tabIndex=-1;
    form.append(cab);
    campo(titulo,post?'Título ou tema':'Nome da campanha',{max:160},true);
-   campo('empresa','Empresa ou marca',{lista:[['','Selecione'],...Object.entries(MARCAS)],padrao:marca},true);
+   if(!integracao)campo('empresa','Empresa ou marca',{lista:[['','Selecione'],...Object.entries(MARCAS)],padrao:marca},true);
    campo('canal','Canal',{lista:[['','Selecione'],...CANAIS]});
    campo('status','Status',{lista:ESTADOS[tipo],padrao:ESTADOS[tipo][0]});
    if(post){
@@ -162,7 +163,7 @@
    rodape.append(cancelar,confirmar);form.append(alerta,rodape);
    form.onsubmit=async e=>{
     e.preventDefault();if(ocupado)return;
-    const registro={};
+    const registro=integracao?{empresa}:{};
     for(const [k,c] of Object.entries(campos)){
      const v=(c.value||'').trim();
      const invalido=c.required&&!v;
@@ -201,6 +202,7 @@
    }
    const corpo=no('div','mc-item');
    corpo.append(no('strong','',nome),no('span','',[MARCAS[item.empresa],item.canal,post?item.responsavel:''].filter(Boolean).join(' · ')));
+   if(integracao?.vinculo)corpo.append(integracao.vinculo(tipo,item));
    if(post&&item.status!=='Publicado'&&item.data<hoje)corpo.append(no('small','mc-atraso','Em atraso'));
    if(!post){
     const orc=no('dl','mc-orc');

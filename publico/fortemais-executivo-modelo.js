@@ -120,6 +120,20 @@
   }
   function validar(f){
     if(!String(f.nome||'').trim())throw Error('Informe o nome do empreendimento.');
+    if(f.comercial!==undefined&&!['Fora de venda','À venda','Em negociação','Reservada','Vendida'].includes(f.comercial))throw Error('Confira a situação comercial.');
+    for(const k of ['precoAnuncio','area'])if(f[k]!=null&&(n(f[k])===null||n(f[k])<0))throw Error('Confira a área e o preço anunciado.');
+    if(f.areas!==undefined){
+      if(!Array.isArray(f.areas))throw Error('Confira o detalhamento de custos.');
+      const nomes=new Set();
+      for(const a of f.areas){
+        if(typeof a?.nome!=='string'||!a.nome.trim())throw Error('Informe o nome de cada área.');
+        if(a.distribuir!==undefined&&!['orcado','realizado'].includes(a.distribuir))throw Error('Confira o saldo de distribuição.');
+        const nome=a.nome.trim().toLowerCase();
+        if(nomes.has(nome))throw Error('Use um nome diferente para cada área.');
+        nomes.add(nome);
+        for(const k of ['realizado','orcado'])if(a[k]!=null&&(!Number.isFinite(a[k])||a[k]<0))throw Error('Confira os valores da área '+a.nome+'.');
+      }
+    }
     if(f.imagens3d!==undefined){
       if(!Array.isArray(f.imagens3d))throw Error('Confira a lista de imagens 3D.');
       const imagens=new Set();
@@ -166,6 +180,9 @@
     const x=e.fortemaisExecutivo;if(x===undefined)return;
     const obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
     if(!obj(x)||x.schema!==1||!obj(x.fichas)||!obj(x.vinculos)||!Array.isArray(x.demandas))throw Error('Base executiva Fortemais inválida. Preserve o arquivo e confira sua estrutura.');
+    root.fmComercialValidar?.(x);
+    root.FortemaisLicitacoes?.validar?.(x.licitacoes);
+    if(x.marketingObras!==undefined&&(!obj(x.marketingObras)||Object.entries(x.marketingObras).some(([k,v])=>!/^(posts|campanhas):.+$/.test(k)||typeof v!=='string'||!/^(obra|emp):.+$/.test(v))))throw Error('Confira os vínculos de Marketing.');
     for(const [k,f] of Object.entries(x.fichas)){
       if(!/^(obra|emp):.+/.test(k)||!obj(f)||!Array.isArray(f.fluxos))throw Error('Ficha executiva inválida.');
       validar(f);if(f.historico!==undefined&&!Array.isArray(f.historico))throw Error('Histórico executivo inválido.');
