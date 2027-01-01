@@ -10,6 +10,10 @@ O modelo adaptado e os GIFs são distribuídos sob Creative Commons Atribuição
 
 A superfície do rosto foi adaptada do modelo Human Head, publicado pela Grab3D sob CC0, com redução da malha, ajuste de material e encaixe cervical. A base hm08 do MakeHuman, de Data Collection AB, Joel Palmius e Jonas Hauquier, e a textura de pele dos recursos de sistema do MakeHuman compõem as mãos e os pés. Os recortes foram alinhados ao esqueleto e articulados para acompanhar os exercícios. [Human Head](https://grab3d.com/models/anatomy/human-head/) · [MakeHuman](https://github.com/makehumancommunity/makehuman) · [Recursos de sistema](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) · [CC0](licenses/CC0-1.0.txt)
 
+## Mapa muscular da Saúde
+
+O arquivo [atleta-anatomico.glb](../assets/esportes/modelos/atleta-anatomico.glb) adapta as superfícies do Écorché, do rosto e das extremidades creditadas acima. A adaptação reúne as malhas em uma superfície simplificada para celular, ajusta a postura e o contorno dos membros, acrescenta roupa esportiva e identifica onze grupos musculares. A malha adaptada é distribuída sob [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
 ## Código
 
 O visualizador usa Three.js. As regras e os cálculos de articulação de anatomy-full-rig.js partiram das ferramentas MIT do projeto Écorché, revisão 320805e06aee51e2e6f6b22533eb2a59d43f2d4d. [Licença do Three.js](licenses/THREE-LICENSE.txt) · [Licença das ferramentas do Écorché](licenses/ECORCHE-TOOLS-MIT.txt)

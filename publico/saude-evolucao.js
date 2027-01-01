@@ -49,7 +49,8 @@ var SaudeEvolucaoModelo=(()=>{
 var _saudeEvolucaoEstado={};
 function saudeDashboardEvolucao(tipo,registros,{de='',ate=''}={}){
   const estado=_saudeEvolucaoEstado[tipo]||(_saudeEvolucaoEstado[tipo]={modo:'cronologico',metrica:'',contexto:''}),box=el('<section class="sui-evolucao" data-saude-evolucao="'+esc(tipo)+'"><header class="sui-evolucao-head"><div><h3>📈 Evolução '+(tipo==='exames'?'dos exames':tipo==='vitais'?'dos sinais vitais':'das medidas')+'</h3><p>Valores registrados, com a data e o contexto de cada coleta.</p></div></header><div class="sui-evolucao-controles"></div><div class="sui-evolucao-conteudo"></div></section>');
-  const controles=box.querySelector('.sui-evolucao-controles'),conteudo=box.querySelector('.sui-evolucao-conteudo'),cores=typeof SaudeClinica==='undefined'?['#276a5a','#6943a0','#1e6c9d','#a64d1b','#9c3e72','#59671d']:['#98e3d4','#cfafff','#97d8ff','#ffab79','#f3a5cd','#e2e99f'];
+  const controles=box.querySelector('.sui-evolucao-controles'),conteudo=box.querySelector('.sui-evolucao-conteudo');
+  const cores=['var(--sucesso)','var(--roxo)','var(--azul)','var(--areia)','var(--marca)','var(--suave)'];
   const corAno=ano=>cores[Number(ano)%cores.length];
   const numero=v=>Number(v).toLocaleString('pt-BR',{maximumFractionDigits:10}),valor=p=>p.original==null||p.original===''?'Não informado':String(p.original),fmt=SaudeEvolucaoModelo.dataTexto;
   const selecionar=(nome,opcoes,atual,mudar)=>{const l=el('<label>'+esc(nome)+'<select aria-label="'+esc(nome)+'">'+opcoes.map(([v,t])=>'<option value="'+esc(v)+'"'+(v===atual?' selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label>');l.querySelector('select').onchange=e=>mudar(e.target.value);controles.append(l)};

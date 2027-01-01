@@ -2,6 +2,7 @@
 var SaudeAtleta = (() => {
   'use strict';
   const D=AtletaDados,G=AtletaGraficos,{dia,tempo,numero,pad}=G,{esportes,grupos,soma,unico,mover}=D;
+  const semDados='#b2c1d0';
   const cores=['#a1e6cc','#ffb765','#ff6943'],estados=['Descansado','Recuperando','Fatigado'];
   const pessoas=['Treinador','Nutricionista','Fisioterapeuta'];
   const caminhos={
@@ -36,7 +37,7 @@ var SaudeAtleta = (() => {
   const rotulo=(q,s,p=s+'s')=>q+' '+(q===1?s:p);
   const nomeDia=d=>D.data(d).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
   const mes=d=>D.data(d).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
-  const estilo=k=>`style="--cor:${esportes[k]?.[1]||'#fff'}"`;
+  const estilo=k=>`style="--cor:${esportes[k]?.[1]||'var(--tinta)'}"`;
   const ler=()=>E.saudePreferencias?.atleta||{};
   function salvarPainel(patch){
     saudeGravar(()=>{E.saudePreferencias={...E.saudePreferencias,atleta:{...ler(),...patch}}});
@@ -44,7 +45,7 @@ var SaudeAtleta = (() => {
   const fontes=()=>typeof stravaCache!=='undefined'?stravaCache:null;
   const nav=[['agora','Saúde agora','coracao'],['geral','Visão geral','grade'],['rede','Conexões de treino','rede'],['performance','Desempenho','grafico'],['calendario','Treinos','agenda'],['fontes','Fontes de dados','fonte'],['central','Sobre a Central','']];
   const modos=['corrida','mtb','natacao'];
-  const metricas=[['sono','Sono','sono','#b2ebf3'],['prontidao','Prontidão','coracao','#ddedaa'],['esforco','Esforço','esforco','#e1b8ff']];
+  const metricas=[['sono','Sono','sono','var(--marca)'],['prontidao','Prontidão','coracao','var(--sucesso)'],['esforco','Esforço','esforco','var(--roxo)']];
   function abrir(pagina){
     let agora=hoje();
     const op={foco:'',camada:'',modo:'3D',metrica:'duracaoSeg',sport:'',zona:'',semanas:12,ano:+agora.slice(0,4),frequencia:'diario',rec:false,ocultos:new Set(),cal:'mes',dia:agora,angulo:0};
@@ -80,7 +81,7 @@ var SaudeAtleta = (() => {
     }
     function desempenhoRecente(){
       const registros=todos.filter(a=>a.data<=agora);
-      return [['duracaoSeg','Duração','agenda','#b2ebf3',''],['fc','FC média','coracao','#ddedaa','bpm'],['pontos','Esforço relativo','esforco','#e1b8ff','pts']].map(([k,n,icon,cor,un])=>{
+      return [['duracaoSeg','Duração','agenda','var(--marca)',''],['fc','FC média','coracao','var(--sucesso)','bpm'],['pontos','Esforço relativo','esforco','var(--roxo)','pts']].map(([k,n,icon,cor,un])=>{
         const ultimos=registros.filter(a=>a[k]!=null&&(k==='pontos'||a[k]>0)).slice(0,8).reverse();
         const a=ultimos.at(-1),valor=!a?'—':k==='duracaoSeg'?tempo(a[k]):numero(a[k],0);
         const legenda=a?(k==='pontos'?'Strava':esportes[a.sport][0])+' · '+dia(a.data):'Sem medição';
@@ -130,8 +131,12 @@ var SaudeAtleta = (() => {
           <div class="atl-radar"></div><div class="atl-modelo"></div>
           <aside class="atl-musculo" hidden></aside>
         </div>
-        <div class="atl-controle"><input type="range" aria-label="Girar corpo" min="0" max="360" step="1" value="${op.angulo}"></div>
-        <div class="atl-legenda">${medidas?Object.entries(D.regioes).map(([k,[n,c]])=>`<button data-regiao="${k}">${ponto(c,n+' · '+valorRegiao(k))}</button>`).join(''):estados.map((s,i)=>ponto(cores[i],s)).join('')+ponto('#cec7cf','Sem dados')}</div>
+        <div class="atl-controle" hidden>
+          <button data-vista="0">Frente</button>
+          <input type="range" aria-label="Girar corpo" min="0" max="360" step="1" value="${op.angulo}">
+          <button data-vista="180">Costas</button>
+        </div>
+        <div class="atl-legenda">${medidas?Object.entries(D.regioes).map(([k,[n,c]])=>`<button data-regiao="${k}">${ponto(c,n+' · '+valorRegiao(k))}</button>`).join(''):estados.map((s,i)=>ponto(cores[i],s)).join('')+ponto(semDados,'Sem dados')}</div>
         <button class="atl-grupos" data-acao="metodo">${medidas?'Ver avaliação completa':'Ver grupos musculares'} ${ic('seta',14)}</button>
         ${!medidas&&!Object.keys(ultimas).length?'<button data-acao="completar" class="atl-link atl-completar">Completar treino de força →</button>':''}
       </div>`;
@@ -139,7 +144,7 @@ var SaudeAtleta = (() => {
     function medidasHTML(){
       const {medidas}=corporal;
       if(!medidas.length)return '';
-      const itens=[['peso','Peso','kg','#b1e3fb'],['gordura','Gordura corporal','%','#ffba8c'],['musculo','Músculo esquelético','kg','#b4ecc6']];
+      const itens=[['peso','Peso','kg','var(--azul)'],['gordura','Gordura corporal','%','var(--atl-ocre)'],['musculo','Músculo esquelético','kg','var(--sucesso)']];
       return `<div class="atl-card atl-medidas"><div class="atl-row"><h3>Composição corporal</h3><button data-acao="medidas" class="atl-link">Ver medidas →</button></div>
       <div class="atl-dados-corpo">${itens.map(([k,n,un,c])=>{
         const r=medidas.filter(p=>p[k]!=null).at(-1);
@@ -151,7 +156,7 @@ var SaudeAtleta = (() => {
     function medicos(){
       return `<div class="atl-col2">
         <div class="atl-card"><div class="atl-row"><h3>HRV e FC de repouso</h3>${botao('medir','Registrar indicadores','mais','atl-ic')}</div><div class="atl-col2 atl-hrv">
-        ${[['vfc','VFC','ms','#98d9ff'],['fc','FC de repouso','bpm','#ff9587']].map(([k,n,un,c])=>{
+        ${[['vfc','VFC','ms','var(--azul)'],['fc','FC de repouso','bpm','var(--vermelho)']].map(([k,n,un,c])=>{
           const r=diario.filter(x=>x[k]!=null).at(-1);
           return `<button data-metrica="${k}">${n}<strong>${r?.[k]??'—'} <small>${un}</small></strong>${G.linha(diario,k,c,'atl-'+k)}<small>${r?dia(r.data):'Registrar'}</small></button>`;
         }).join('')}</div></div>
@@ -199,7 +204,7 @@ var SaudeAtleta = (() => {
     }
     function zonas(){
       const itens=recorte.filter(a=>a.zonas&&(!op.zona||a.sport===op.zona));
-      const linhas=['Muito leve','Leve','Moderada','Intensa','Muito intensa'].map((n,i)=>[n,['#85b2d9','#6ebdef','#8ed9ac','#ffaf43','#ff724d'][i],soma(itens,a=>a.zonas[i])]);
+      const linhas=['Muito leve','Leve','Moderada','Intensa','Muito intensa'].map((n,i)=>[n,['var(--azul)','var(--marca)','var(--sucesso)','var(--atl-ocre)','var(--vermelho)'][i],soma(itens,a=>a.zonas[i])]);
       const total=soma(linhas,l=>l[2]);
       return `<div class="atl-row"><h3>Distribuição por zonas</h3>${selecao('zona')}</div><small>Tempo por faixa de frequência cardíaca · ${rotulo(itens.length,'treino')}</small>
         ${linhas.map(([n,c,v],i)=>`<div class="atl-zona"><span>Z${i+1} · ${n}</span><span class="atl-trilho"><i style="width:${total?100*v/total:0}%;background:${c}"></i></span><span>${total?numero(100*v/total)+'%':'—'}<small>${total?tempo(v):'—'}</small></span></div>`).join('')}
@@ -222,7 +227,9 @@ var SaudeAtleta = (() => {
         if(!indice.has(chave))indice.set(chave,[]);
         indice.get(chave).push(a);
       }
-      const paleta=['#ffffff13','#67372d','#af593b','#ed7d48','#ffb37c'],colunas=[];
+      const paleta=['var(--linha)',...[30,53,76,100].map(n=>
+        `color-mix(in srgb,var(--leo-ui,var(--marca)) ${n}%,var(--card))`)];
+      const colunas=[];
       let anterior='';
       for(let d=D.segunda(inicio);d<=fim;d=mover(d,7)){
         const rotuloMes=MESES[+mover(d,3).slice(5,7)-1];
@@ -252,7 +259,7 @@ var SaudeAtleta = (() => {
         <output hidden></output><div hidden class="atl-vazio">${recorte.length?'Ative uma modalidade para ver os treinos.':'A rede aparece após seu primeiro treino no período.'}</div>
         <div class="atl-zoom"><button data-zoom="1" aria-label="Aproximar">${ic('mais')}</button><button data-zoom="-1" aria-label="Afastar">${ic('menos')}</button><button data-zoom="0" aria-label="Restaurar posição">${ic('volta')}</button></div>
       </div><div class="atl-legenda">${ids.map(k=>`<button data-filtro="${k}" aria-pressed="${!op.ocultos.has(k)}">${ponto(esportes[k][1],esportes[k][0]+' · '+recorte.filter(a=>a.sport===k).length)}</button>`).join('')}
-      ${op.rec?'<span data-rec-dias class="atl-dot" style="--cor:#d5fff4"></span>':''}</div></div>`;
+      ${op.rec?'<span data-rec-dias class="atl-dot" style="--cor:var(--tinta)"></span>':''}</div></div>`;
     }
     function montarRede(){
       pararRede?.();
@@ -261,7 +268,11 @@ var SaudeAtleta = (() => {
     }
     function porMusculo(){
       const itens=recorte.filter(a=>a.sport==='musculacao'),series=itens.flatMap(a=>a.series);
-      const paleta=['#9674f3','#ea9dea','#ffac79','#8dd5f9','#9fa4ff','#ec7d90','#a4dcad','#ffe5a6','#86ded7','#f59dd3','#d1c7bb','#aea7be'];
+      const paleta=[
+        'var(--marca)','var(--sucesso)','var(--atl-ocre)','var(--azul)','var(--roxo)','var(--vermelho)',
+        'var(--atl-oliva)','light-dark(#996627,#eabe76)','light-dark(#007d91,#6bcedc)',
+        'light-dark(#a62b79,#eb89c3)','light-dark(#654837,#d6bca3)','var(--suave)'
+      ];
       const linhas=Object.entries({...grupos,outros:'Sem grupo'}).map(([k,n],i)=>{
         const v=series.filter(s=>(s.grupo||'outros')===k).length;
         return [k,n,paleta[i],v,rotulo(v,'série')];
@@ -306,17 +317,17 @@ var SaudeAtleta = (() => {
       return `<h2>Fontes de dados</h2><p>Cobertura dos últimos 30 dias</p>
         <div class="atl-col2">${['Garmin','Health Connect'].map((fonte,i)=>{
           const l=recentes.filter(d=>d.fonte===fonte);
-          return `<div class="atl-card"><div class="atl-row"><span class="atl-marca" style="--cor:${i?'#dda4ef':'#85c9ff'}">${ic(i?'coracao':'volta',22)}</span><small>${l.length?'Via arquivo ou manual':'Sem conexão direta'}</small></div>
+          return `<div class="atl-card"><div class="atl-row"><span class="atl-marca" style="--cor:${i?'var(--roxo)':'var(--azul)'}">${ic(i?'coracao':'volta',22)}</span><small>${l.length?'Via arquivo ou manual':'Sem conexão direta'}</small></div>
           <h3>${fonte}</h3><small>${l.length?'Último registro · '+dia(l.at(-1).data):'Sem registros nos últimos 30 dias'}</small>
           ${[['sono','Sono'],['vfc','VFC'],['fc','FC em repouso']].map(([k,n])=>{
             const count=l.filter(r=>r[k]!=null).length;
-            return `<div class="atl-zona"><span>${n}</span><span class="atl-trilho"><i style="width:${100*count/30}%;background:#a4e6cd"></i></span><span>${count} d</span></div>`;
+            return `<div class="atl-zona"><span>${n}</span><span class="atl-trilho"><i style="width:${100*count/30}%;background:var(--sucesso)"></i></span><span>${count} d</span></div>`;
           }).join('')}
           <button class="atl-link" data-fonte="${fonte}">Adicionar registro →</button></div>`;
         }).join('')}</div>
         <div class="atl-card atl-row atl-strava"><div><h3>Strava</h3><small role="status">${esc(statusFonte())}</small></div>
           <div class="atl-controles">${botao('strava','Abrir Strava')}${naNuvem()?botao('sincronizar','Sincronizar','volta'):''}</div></div>
-        <div class="atl-outras">${['Apple Saúde','Oura','WHOOP','Zwift','Rouvy','Hevy','TrainingPeaks','COROS','Intervals.icu'].map((n,i)=>`<div class="atl-card atl-row"><span class="atl-marca" style="--cor:${['#ff9fba','#d7c4ff','#bfdfee'][i%3]}">${ic(i<3?'coracao':i<6?'mtb':'grafico')}</span><b>${n}</b>${D.fontes.includes(n)?`<button data-fonte="${n}" class="atl-link">Manual</button>`:'<small>Sem conexão</small>'}</div>`).join('')}</div>
+        <div class="atl-outras">${['Apple Saúde','Oura','WHOOP','Zwift','Rouvy','Hevy','TrainingPeaks','COROS','Intervals.icu'].map((n,i)=>`<div class="atl-card atl-row"><span class="atl-marca" style="--cor:${['var(--roxo)','var(--marca)','var(--azul)'][i%3]}">${ic(i<3?'coracao':i<6?'mtb':'grafico')}</span><b>${n}</b>${D.fontes.includes(n)?`<button data-fonte="${n}" class="atl-link">Manual</button>`:'<small>Sem conexão</small>'}</div>`).join('')}</div>
         <div class="atl-fim">${botao('csv','Importar indicadores por CSV')}${botao('medir','Registrar indicadores','mais')}</div>`;
     }
     function estrutura(){
@@ -537,9 +548,9 @@ var SaudeAtleta = (() => {
       return `<b>${ponto(cor,nome)}</b>${linhas}`;
     }
     function corCorpo(k){
-      if(!usandoMedidas())return cores[ultimas[k]?.nivel]||'#c9c8cc';
+      if(!usandoMedidas())return cores[ultimas[k]?.nivel]||semDados;
       const id=regiao(k);
-      return id&&corporal.mapa.valores[id].some(Boolean)?D.regioes[id][1]:'#c9c8cc';
+      return id&&corporal.mapa.valores[id].some(Boolean)?D.regioes[id][1]:semDados;
     }
     function situacao(k){
       const u=ultimas[k];
@@ -547,16 +558,17 @@ var SaudeAtleta = (() => {
         ${u?`<small>${esc(u.a.nome)} · ${dia(u.a.data)} ${esc(u.a.hora||'')}</small><button class="atl-link" data-treino="${esc(u.a.ref)}">Ver treino →</button>`:''}`;
     }
     function metodo(){
+      const creditos='<p><a class="atl-link" href="./atlas/CREDITOS.md" target="_blank" rel="noopener">Modelo 3D · Atlas do movimento e créditos (CC BY-SA 4.0)</a></p>';
       if(usandoMedidas()){
         dialogo('Massa magra por região','Avaliação de '+fmtDataAno(corporal.mapa.data),
           '<p>As cores identificam as regiões da avaliação. Os totais de braços e pernas somam os dois lados.</p>'+
-          Object.keys(D.regioes).map(id=>`<div class="atl-lista atl-linha-grupo">${detalheRegiao(id)}</div>`).join('')+botao('medidas','Histórico de medidas','seta','atl-primario'),
+          Object.keys(D.regioes).map(id=>`<div class="atl-lista atl-linha-grupo">${detalheRegiao(id)}</div>`).join('')+botao('medidas','Histórico de medidas','seta','atl-primario')+creditos,
           (c,fechar)=>c.querySelector('[data-acao="medidas"]').onclick=()=>{fechar();saudeIr('medidas')});
         return;
       }
       dialogo('Fadiga muscular agora','Estimativa visual por grupo muscular',
         '<p>As cores mostram o tempo desde a última série com carga e repetições. O painel usa o início do dia quando falta a hora do treino.</p><p>Até 24 h em vermelho, de 24 a 48 h em laranja e a partir de 48 h em verde. Cinza indica falta de dados. Esses intervalos são uma convenção gráfica e não medem a recuperação do corpo.</p>'+
-        Object.keys(grupos).map(k=>`<div class="atl-lista atl-linha-grupo">${situacao(k)}</div>`).join(''),
+        Object.keys(grupos).map(k=>`<div class="atl-lista atl-linha-grupo">${situacao(k)}</div>`).join('')+creditos,
         (c,fechar)=>c.onclick=e=>{const b=e.target.closest('[data-treino]');if(b){fechar();abrirTreino(b.dataset.treino)}});
     }
     function selecionarMusculo(k){
@@ -572,16 +584,64 @@ var SaudeAtleta = (() => {
     }
     function silhueta(costas){
       const forma=(k,d)=>`<path data-musculo="${k}" fill="${corCorpo(k)}" d="${d}"><title>${grupos[k]}</title></path>`;
-      return `<svg viewBox="0 0 170 410" role="img" aria-label="${costas?'Costas':'Frente'}">
-        <ellipse cx="85" cy="29" rx="19" ry="25" fill="#d8cbca"/>
-        ${[0,1].map(i=>`<g transform="${i?'translate(170 0) scale(-1 1)':''}" stroke="#352831" stroke-width="1.8" stroke-linejoin="round">
-        <path fill="#c6bdc5" d="M85 46H75L70 60 40 70Q32 72 31 94L16 178 7 211 15 223 26 206 27 189 49 118 57 152 48 201 62 290 65 374 57 397 81 396 82 305 85 225Z" stroke="none"/>
-        ${forma('ombros','M53 67 Q28 66 30 103 L47 95Z')}
-        ${forma(costas?'triceps':'biceps','M46 96 30 104Q24 125 26 142L39 134Z')}
-        ${forma('antebracos','M39 135 24 143 15 190 26 190Z')}
-        ${costas?forma('costas','M84 50 54 66 46 96 57 144 83 166Z')+forma('gluteos','M55 153 85 167 83 205Q57 217 47 202Z')+forma('posteriores','M48 205Q63 218 82 208L80 273 62 280Z'):
-          forma('peito','M84 67 54 66 46 97 Q60 112 84 102Z')+forma('abdomen','M54 106 84 105 84 171 58 157Z')+forma('quadriceps','M54 163 83 180 82 265 64 277 47 202Z')}
-        ${forma('panturrilhas','M62 287Q55 315 68 355L78 369 82 318 79 285Z')}</g>`).join('')}</svg>`;
+      // As duas vistas compartilham o contorno. Cada grupo tem uma única área clicável por lado.
+      const contorno=`M74 43 Q75 54 69 57 L47 64 Q30 65 28 84 L26 101
+        C23 111 24 122 21 132 C14 144 15 162 10 177 L5 188
+        Q3 193 5 203 L8 212 Q12 218 15 211 L18 199 L20 201
+        Q23 202 21 191 L19 181 C26 166 35 155 36 139
+        Q44 123 46 104 C52 118 57 133 55 149 L49 172
+        C43 192 45 219 51 242 L56 269 Q57 281 54 293
+        C48 316 59 345 58 367 L56 381 Q55 386 46 394
+        Q40 402 51 403 L67 402 Q73 402 73 395 L71 376
+        C69 352 80 324 77 304 Q74 284 77 268 L81 238 Q82 213 85 208`;
+      const bracos=forma('ombros',costas
+        ?'M50 66 Q30 64 29 91 Q40 89 47 95 Q54 84 50 66Z'
+        :'M52 66 C38 64 29 73 29 94 Q42 92 48 84 Q48 74 52 66Z')
+        +forma(costas?'triceps':'biceps',costas
+          ?'M29 93 Q37 90 45 97 Q45 116 36 131 L33 117 L26 130 Q22 112 29 93Z'
+          :'M31 95 Q41 92 45 89 C47 104 41 125 34 131 Q22 121 31 95Z')
+        +forma('antebracos',costas
+          ?'M24 132 Q30 135 34 130 C37 146 25 167 18 178 L14 177 Q23 155 24 132Z M22 135 Q15 145 12 174 Q20 157 22 135Z'
+          :'M22 132 Q27 140 34 135 C32 152 25 163 18 177 Q24 156 22 132Z M20 136 Q15 147 12 176 L15 177 Q22 152 20 136Z');
+      const tronco=costas
+        ?forma('costas',`M84 53 L74 50 Q72 59 53 65 Q70 78 84 105Z
+          M53 69 Q58 86 47 97 Q54 117 65 121 L82 109 Q72 87 53 69Z
+          M50 108 Q59 125 66 124 L83 112 L81 151 L73 163 Q58 145 50 108Z
+          M57 137 Q56 153 53 164 L72 167 Q62 155 57 137Z`)
+        :forma('peito','M54 68 Q65 66 78 71 Q84 73 84 79 L84 99 Q76 108 60 102 L46 93 Q52 88 54 68Z')
+          +forma('abdomen',`M84 104 Q73 108 66 106 L68 119 Q75 121 84 118Z
+            M84 121 Q76 123 68 122 L69 135 Q77 137 84 134Z
+            M84 137 Q76 139 69 138 L70 151 Q77 154 84 151Z
+            M84 154 Q77 157 70 154 Q72 172 84 182Z
+            M49 99 Q56 104 63 105 L66 130 Q56 121 49 99Z
+            M55 120 Q66 131 66 139 L68 157 L54 149 Q57 136 55 120Z
+            M54 152 Q64 157 77 178 L51 166Z`);
+      const pernas=costas
+        ?forma('gluteos','M52 167 Q68 165 82 174 Q85 185 83 201 C76 216 55 213 47 201 Q46 183 52 167Z')
+          +forma('posteriores',`M48 205 Q56 213 65 213 Q65 245 58 268 Q47 232 48 205Z
+            M68 213 Q76 213 82 207 Q79 244 74 272 Q62 250 68 213Z`)
+        :forma('quadriceps',`M51 170 Q61 186 60 214 L60 257 Q42 218 51 170Z
+          M55 171 Q72 178 76 194 Q78 221 64 257 Q62 244 62 219 Q63 192 55 171Z
+          M80 205 Q82 226 75 263 Q71 275 66 264 Q75 234 80 205Z`);
+      const gemeos=forma('panturrilhas',costas
+        ?`M59 286 Q66 292 64 316 L62 334 C54 327 49 305 59 286Z
+          M73 284 Q63 297 67 327 L69 342 C75 332 82 304 73 284Z`
+        :`M56 292 Q59 302 58 329 Q50 309 56 292Z
+          M74 288 Q81 312 70 346 Q68 310 74 288Z`);
+      const lado=`<path d="${contorno} L85 44Z" fill="#adbbcd" stroke="none"/>
+        <path d="${contorno}" fill="none" stroke="#8597ad" stroke-width="1"/>
+        ${bracos}${tronco}${pernas}${gemeos}
+        <path d="M73 54 Q74 61 83 68 M11 182 L18 184 M10 197 L9 210 M14 197 L12 212
+          M58 378 Q64 382 70 378 M51 394 Q60 397 70 393
+          ${costas?'M59 274 Q67 280 74 274 M81 155 L84 170':'M57 272 Q68 266 74 273 Q74 283 67 286 Q60 283 57 272Z M52 82 Q64 74 82 78'}"
+          stroke="#768da8" stroke-width="1.1" stroke-opacity=".65" fill="none" pointer-events="none"/>`;
+      return `<svg viewBox="0 0 170 410" role="img" aria-label="${costas?'Costas':'Frente'}" stroke-linecap="round" stroke-linejoin="round">
+        <g stroke="var(--card)" stroke-width="1.45">${lado}<g transform="translate(170 0) scale(-1 1)">${lado}</g></g>
+        <path fill="#c0ccda" stroke="#8597ad" stroke-width="1" d="M67 25 Q66 5 85 5 Q104 5 103 25
+          Q107 23 104 34 L101 36 Q100 44 93 49 Q85 55 77 49 Q70 44 69 36 L66 34 Q63 23 67 25Z"/>
+        <path fill="#677f98" opacity=".85" d="${costas?'M68 26 Q67 7 85 7 Q103 7 102 26 L99 36 Q85 44 71 36Z':'M69 24 Q69 7 85 7 Q101 7 101 24 L96 18 Q85 21 74 18Z'}"/>
+        ${costas?'':'<path d="M72 26 Q77 24 81 27 M89 27 Q94 24 98 26 M75 29 H80 M90 29 H95 M85 30 L83 36 L86 37 M80 42 Q85 43 90 42" fill="none" stroke="#6c849c" stroke-width="1.2"/>'}
+      </svg>`;
     }
     async function montarMapa(){
       pararMapa?.();
@@ -592,14 +652,22 @@ var SaudeAtleta = (() => {
         host.innerHTML=silhueta(false)+silhueta(true);slider.parentElement.hidden=true;
       };
       if(op.modo==='2D'){plano();return}
-      host.innerHTML='<canvas aria-label="Modelo muscular. Arraste para girar e toque em um músculo para ver o último treino."></canvas>';
-      const canvas=host.firstChild;
+      host.innerHTML=silhueta(false)+silhueta(true)+'<canvas hidden aria-label="Modelo muscular. Arraste para girar e toque em uma região para ver os detalhes."></canvas>';
+      const canvas=host.lastElementChild;
       try{
-        const modulo=await import('./saude-atleta-corpo.js?v=e8b3b7a0c0e9');
+        const modulo=await import('./saude-atleta-corpo.js?v=e31fc8cf48bf');
         if(inativo)return;
         mapa=await modulo.montarCorpo(canvas,corCorpo,selecionarMusculo);
         if(inativo){mapa?.sair();return}
-        const girar=n=>{op.angulo=(Math.round(n)%360+360)%360;slider.value=op.angulo;mapa.girar(op.angulo)};
+        host.replaceChildren(canvas);canvas.hidden=false;slider.parentElement.hidden=false;
+        const vistas=slider.parentElement.querySelectorAll('[data-vista]');
+        const girar=n=>{
+          op.angulo=n===360?360:(Math.round(n)%360+360)%360;
+          slider.value=op.angulo;
+          vistas.forEach(b=>b.setAttribute('aria-pressed',+b.dataset.vista===op.angulo%360));
+          mapa.girar(op.angulo);
+        };
+        vistas.forEach(b=>b.onclick=()=>{selecionarMusculo();girar(+b.dataset.vista)});
         slider.oninput=()=>girar(+slider.value);girar(op.angulo);
         let origem;
         canvas.onpointerdown=e=>{origem=[e.clientX,e.clientY,op.angulo];canvas.setPointerCapture(e.pointerId)};
@@ -608,6 +676,7 @@ var SaudeAtleta = (() => {
         canvas.onpointerup=e=>{if(origem&&Math.hypot(e.clientX-origem[0],e.clientY-origem[1])<6)mapa.tocar(e.clientX,e.clientY);origem=null};
       }catch{
         if(inativo)return;
+        mapa?.sair();mapa=null;
         plano();op.modo='2D';$$('[data-campo="modo"]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.val==='2D'));
         slider.parentElement.insertAdjacentHTML('afterend','<small class="atl-fallback">3D indisponível neste navegador. Mapa em 2D.</small>');
       }

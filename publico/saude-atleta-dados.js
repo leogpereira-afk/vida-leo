@@ -2,9 +2,9 @@
 var AtletaDados = (() => {
   'use strict';
   const esportes = {
-    corrida:['Corrida','#ff925e'], mtb:['Ciclismo','#81c4ff'], natacao:['Natação','#7de2bf'],
-    musculacao:['Musculação','#e7a0fb'], hyrox:['HYROX','#f8d474'], escada:['Escada','#ff8b9f'],
-    caminhada:['Caminhada','#b9d978'], outros:['Outros','#d5cedb']
+    corrida:['Corrida','var(--marca)'], mtb:['Ciclismo','var(--azul)'], natacao:['Natação','var(--sucesso)'],
+    musculacao:['Musculação','var(--roxo)'], hyrox:['HYROX','var(--atl-ocre)'], escada:['Escada','var(--vermelho)'],
+    caminhada:['Caminhada','var(--atl-oliva)'], outros:['Outros','var(--suave)']
   };
   const grupos = {
     peito:'Peitoral',costas:'Costas',ombros:'Ombros',triceps:'Tríceps',biceps:'Bíceps',

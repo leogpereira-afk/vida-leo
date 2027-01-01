@@ -1,7 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {createHash} from 'node:crypto';
 import {setup} from './helpers/dom.mjs';
 
 const ler=nome=>readFileSync(new URL('../publico/'+nome,import.meta.url),'utf8');
@@ -135,9 +134,7 @@ test('clínica · totais de documentos seguem a lista visível, inclusive quando
   a.run("SaudeClinica.documentos(caixaClinica,[])");
   assert.deepEqual([...box.querySelectorAll('.sc-numero strong')].map(n=>n.textContent),['0','0','0']);
 });
-test('clínica · o fundo usa a mesma versão das dunas e os dois atalhos estão no painel',()=>{
-  const v=createHash('sha256').update(ler('saude-atleta-dunas.svg')).digest('hex').slice(0,12);
-  assert.ok(ler('saude-clinica.css').includes('saude-atleta-dunas.svg?v='+v));
+test('clínica · os atalhos de Exames e Tratamentos estão no painel do atleta',()=>{
   assert.ok(ler('saude-atleta.js').includes("botao('exames','Exames'"));
   assert.ok(ler('saude-atleta.js').includes("botao('tratamentos','Tratamentos'"));
 });

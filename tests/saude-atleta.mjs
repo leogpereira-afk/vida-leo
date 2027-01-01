@@ -90,9 +90,19 @@ test('atleta · entrada da Saúde preserva a ficha clínica e descarta o painel 
   assert.equal(run("SAUDE_AREAS.filter(([k])=>k==='atleta').length"),1);
   assert.ok(run("SAUDE_AREAS.some(([k])=>k==='documentos')"));
 });
-test('atleta · cache do mapa e do fundo acompanha o conteúdo real',()=>{
-  for(const [pai,filho] of [['saude-atleta.js','saude-atleta-corpo.js'],['saude-atleta.css','saude-atleta-dunas.svg']]){
-    assert.ok(fonte(pai).includes(filho+'?v='+createHash('sha256').update(fonte(filho)).digest('hex').slice(0,12)));
+test('atleta · cache do mapa acompanha o conteúdo real',()=>{
+  const mapa='saude-atleta-corpo.js';
+  const versao=createHash('sha256').update(fonte(mapa)).digest('hex').slice(0,12);
+  assert.ok(fonte('saude-atleta.js').includes(mapa+'?v='+versao));
+});
+
+test('saúde · os painéis acompanham o tema e o destaque da área na Central',()=>{
+  for(const nome of ['saude-atleta.css','saude-clinica.css']){
+    const css=fonte(nome);
+    assert.doesNotMatch(css,/saude-atleta-dunas|color-scheme:\s*dark\s*[;}]/);
+    for(const token of ['--bg','--card','--tinta','--leo-ui','--leo-tint','--leo-accent']){
+      assert.ok(css.includes('var('+token),nome+' deve usar '+token);
+    }
   }
 });
 
@@ -132,4 +142,31 @@ test('atleta · dados do treino têm precedência sobre o cache no mesmo víncul
   const semana=D.semanaAtual(l,dia);
   assert.equal(semana.ativos.length,1);assert.equal(semana.segundos,2400);
   assert.equal(semana.itens.length,1);
+});
+
+test('atleta · a malha 3D está versionada e representa os onze grupos selecionáveis',()=>{
+  const caminho='assets/esportes/modelos/atleta-anatomico.glb';
+  const arquivo=readFileSync(new URL('../publico/'+caminho,import.meta.url));
+  const versao=createHash('sha256').update(arquivo).digest('hex').slice(0,12);
+  assert.ok(fonte('saude-atleta-corpo.js').includes(caminho+'?v='+versao));
+  assert.equal(arquivo.toString('ascii',0,4),'glTF');
+  assert.equal(arquivo.readUInt32LE(8),arquivo.length);
+  const fim=20+arquivo.readUInt32LE(12);
+  const gltf=JSON.parse(arquivo.toString('utf8',20,fim));
+  const {grupos}=gltf.nodes[0].extras;
+  assert.equal(grupos[0],'neutro');
+  assert.deepEqual(grupos.slice(1).sort(),Object.keys(D.grupos).sort());
+  const {attributes}=gltf.meshes[0].primitives[0];
+  const mapa=gltf.accessors[attributes._MAPA];
+  assert.equal(mapa.count,gltf.accessors[attributes.POSITION].count);
+  assert.equal(mapa.type,'VEC4');
+  const view=gltf.bufferViews[mapa.bufferView];
+  const inicio=fim+8+view.byteOffset;
+  const ativos=new Set();
+  for(let i=0;i<mapa.count;i++){
+    const pos=inicio+view.byteStride*i;
+    ativos.add(arquivo[pos]);
+    assert.ok(arquivo[pos+2]<grupos.length);
+  }
+  assert.deepEqual(ativos,new Set(grupos.keys()));
 });
