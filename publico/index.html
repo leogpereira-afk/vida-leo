@@ -715,6 +715,49 @@ tr:hover .lixo{opacity:1}
 }
 @media(max-width:395px){.lv-linha{grid-template-columns:minmax(0,1fr)}.lv-linha .lv-acoes .btn{flex:1}}
 @media print{.lv-barra,.lv-acoes{display:none}.lv-lista{max-height:none;overflow:visible}.lv-linha{break-inside:avoid}}
+
+/* Execução do plano anual */
+#guia-execucao .ex-painel,#guia-execucao .ex-grupo{background:var(--card);border:1px solid var(--linha);border-radius:var(--r);margin:0 0 16px;box-shadow:var(--sombra);overflow:hidden}
+#guia-execucao .ex-painel{padding:20px;display:grid;gap:13px}
+#guia-execucao .ex-topo,#guia-execucao .ex-titulo,#guia-execucao .ex-controles{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#guia-execucao .ex-titulo{justify-content:space-between;padding:15px 18px;background:var(--bg)}
+#guia-execucao h2,#guia-execucao h3{margin:0;color:var(--tinta);line-height:1.3}
+#guia-execucao h2{font-size:22px;flex:1}
+#guia-execucao h3{font-size:16px}
+#guia-execucao .ex-controles select,#guia-execucao .ex-topo select{width:auto;max-width:100%;min-height:42px;padding:8px 13px;border:1px solid var(--linha);border-radius:10px;background:var(--card);color:var(--tinta);font:inherit;font-size:14px}
+#guia-execucao .ex-controles select{flex:1 1 165px}
+#guia-execucao .ex-progresso{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#guia-execucao .ex-progresso strong{font-size:22px;color:var(--marca)}
+#guia-execucao .ex-progresso span{font-size:14px}
+#guia-execucao progress{flex:1 1 125px;height:12px;border:0;min-width:0;border-radius:12px;accent-color:var(--marca);background:var(--linha);overflow:hidden}
+#guia-execucao progress::-webkit-progress-bar{background:var(--linha)}
+#guia-execucao progress::-webkit-progress-value{background:var(--marca);border-radius:12px}
+#guia-execucao .ex-nota,#guia-execucao .ex-meta{font-size:13px;line-height:1.5;color:var(--suave);margin:0}
+#guia-execucao .ex-item{border-top:1px solid var(--linha);padding:14px 18px 14px 10px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 5px;font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+#guia-execucao .ex-item label{display:flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;cursor:pointer;align-self:start}
+#guia-execucao .ex-item input[type=checkbox]{appearance:auto;accent-color:var(--sucesso);cursor:pointer;flex:0 0 auto;width:23px;height:23px;margin:0;padding:0;min-height:0}
+#guia-execucao .ex-item input:disabled{cursor:default}
+#guia-execucao .ex-texto{min-width:0;grid-column:2;padding-top:3px}
+#guia-execucao .ex-texto b{font-size:15px;font-weight:600}
+#guia-execucao .ex-concluido{background:var(--sucesso-cl)}
+#guia-execucao .ex-concluido b,#guia-execucao .ex-concluido .ex-meta{color:var(--sucesso)}
+#guia-execucao .ex-vencido{color:var(--vermelho)}
+#guia-execucao details{margin-top:5px;font-size:13px}
+#guia-execucao summary{color:var(--marca);cursor:pointer;width:fit-content;min-height:25px}
+#guia-execucao details p{margin:5px 0;white-space:pre-wrap}
+#guia-execucao .ex-passos{margin-top:8px;padding-left:5px}
+#guia-execucao .ex-passos label{justify-content:flex-start;gap:11px;line-height:1.35;padding:6px 0}
+#guia-execucao .ex-passos label:has(:checked){color:var(--sucesso)}
+#guia-execucao .ex-parcial{font-weight:700;text-align:center;padding:5px 0;color:var(--marca)}
+#guia-execucao .ex-atalho{font-size:13px;line-height:1.4;color:var(--marca);margin-top:6px}
+@media(max-width:600px){
+ #guia-execucao .ex-painel{padding:15px}
+ #guia-execucao .ex-item{padding:10px 13px 12px 4px;gap:0 3px}
+ #guia-execucao .ex-controles{gap:7px}
+ #guia-execucao .ex-controles select{min-width:0;font-size:16px;flex:1 1 126px}
+ #guia-execucao .ex-titulo{padding:13px}
+ #guia-execucao .ex-passos{grid-column:1/-1;padding-left:12px}
+}
 </style>
 <link rel="stylesheet" href="./refinamento.css?v=a9b0b08ec1e1">
 <link rel="stylesheet" href="empresas.css?v=f5ae1fa8f200">
@@ -2580,10 +2623,12 @@ const MODS=[
   {id:'config',ic:'⚙️',nome:'Configurações',grupo:'',render:vConfig},
 ];
 function moduloDoEndereco(){
+  if(location.hash==='#guia-execucao')return 'guia';
   if(typeof SaudeClinica!=='undefined'&&SaudeClinica.rota(location.hash))return 'saude';
   return location.hash.slice(1)||'inicio';
 }
 let atual=MODS.some(m=>!m.url&&m.id===moduloDoEndereco())?moduloDoEndereco():'inicio';
+if(location.hash==='#guia-execucao')filtro.guiaAba='execucao';
 function alternarMenu(forcar){const aberto=typeof forcar==='boolean'?forcar:!document.querySelector('.side').classList.contains('menu-aberto');document.querySelector('.side').classList.toggle('menu-aberto',aberto);document.querySelector('.menu-mobile').setAttribute('aria-expanded',String(aberto));
   const botao=document.querySelector('#abas-app [data-destino="mais"]');
   if(botao)botao.setAttribute('aria-expanded',String(window.matchMedia('(max-width:860px)').matches ? aberto : !document.querySelector('.app').classList.contains('abas-recolhidas')));
@@ -2909,6 +2954,7 @@ function navegarHistoricoCentral(){
     if(id!==atual){manterEnderecoHolding();alert(impedimento)}
     return;
   }
+  if(id==='guia'){if(location.hash==='#guia-execucao')filtro.guiaAba='execucao';else if(filtro.guiaAba==='execucao')filtro.guiaAba='resumo'}
   if(id==='aviao')filtro.aviaoAba=history.state?.aviaoAba||new URLSearchParams(location.search).get('aba')||'visao';
   if(MODS.some(m=>m.id===id&&!m.url)){atual=id;indiceTelaCentral=indiceHistoricoCentral();atualizarVigiaSaidaHolding();menu();tela();document.getElementById('main')?.scrollTo?.(0,0)}
 }
@@ -3380,6 +3426,8 @@ function vInicio(m){
   const viagensAno=E.viagens.filter(v=>v.status!=='Cancelado'&&v.ida&&v.volta&&v.ida<=anoHoje+'-12-31'&&v.volta>=anoHoje+'-01-01');
   const vDias=diasViajandoNoAno(viagensAno,anoHoje);
   m.appendChild(cab('Olá, Léo 👋','Sua vida num painel só. Hoje é '+new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})+'.'));
+
+  m.querySelector('.topo').appendChild(acao('✓ Execução do ano',()=>{filtro.guiaAba='execucao';irTela('guia')},'ghost'));
 
   /* ---- RADAR: o que precisa de você ---- */
   const rd=radar();
@@ -10537,7 +10585,7 @@ function criarPlanoEmpresa(empresaId,ano,baseId=''){
   const zonas=new Map();p.zonas.forEach(z=>{const anterior=z.id;z.id=uid();zonas.set(anterior,z.id)});
   p.pecas.forEach(x=>{x.id=uid();x.zona=zonas.get(x.zona)||p.zonas[0]?.id||''});
   for(const k of ['diagnostico','forcas','fragilidades','oportunidades','ameacas','posicionamento','naoFazer'])p[k]=base?.[k]||'';
-  p.objetivos.forEach(o=>{o.id=uid();o.ate='';o.resultado='';o.resultadoEm='';o.historicoResultados=[];o.acoes=(o.acoes||[]).map(a=>({...a,id:uid(),ate:'',status:'A fazer',travaPor:''}))});
+  p.objetivos.forEach(o=>{o.id=uid();o.ate='';o.resultado='';o.resultadoEm='';o.historicoResultados=[];o.acoes=(o.acoes||[]).map(({registroExecucao,...a})=>({...a,id:uid(),ate:'',status:'A fazer',travaPor:''}))});
   E.planejamentoEmpresas.push(p);salvar();return p;
 }
 function planosParaAgenda(){
@@ -10747,7 +10795,7 @@ function vEstrategia(m,empresaFixa){
       (o.acoes||[]).forEach((a,ia)=>{
         const li=el(`<div class="strategy-action-row"><div><b>${esc(a.oque||'Ação sem título')}</b><small>${esc(a.quem||'Responsável a definir')} · ${a.ate?fmtDataAno(a.ate):'Prazo a definir'}${a.ate&&a.ate<hoje()&&a.status!=='Feita'?' · Prazo vencido':''}</small>${a.status==='Travada'&&a.travaPor?'<p class="strategy-alert-text">'+esc(a.travaPor)+'</p>':''}</div><div class="strategy-action-controls"></div></div>`);
         const controls=li.querySelector('.strategy-action-controls');
-        const st=seletor(a.status||'A fazer',STATUS_ACAO,v=>{if(est.encerrado)return;if(v==='Travada'){modalAcaoEstrategia(est,o,a,r,'Travada');return}a.status=v;a.travaPor='';salvar();filtro.estrObjetivo=o.id;r()},'Situação da ação '+(a.oque||ia+1));st.classList.add('selSt');st.disabled=!!est.encerrado;controls.appendChild(st);
+        const st=seletor(a.status||'A fazer',STATUS_ACAO,v=>{if(est.encerrado)return;if(v==='Travada'){modalAcaoEstrategia(est,o,a,r,'Travada');return}delete a.registroExecucao;a.status=v;a.travaPor='';salvar();filtro.estrObjetivo=o.id;r()},'Situação da ação '+(a.oque||ia+1));st.classList.add('selSt');st.disabled=!!est.encerrado;controls.appendChild(st);
         if(!est.encerrado){const edit=acao('Editar',()=>modalAcaoEstrategia(est,o,a,r),'ghost');edit.setAttribute('aria-label','Editar ação '+a.oque);controls.appendChild(edit);const del=acao('×',()=>{if(confirm('Excluir a ação “'+a.oque+'”?')){o.acoes=o.acoes.filter(x=>x!==a);salvar();filtro.estrObjetivo=o.id;r()}},'ghost bDelA');del.setAttribute('aria-label','Apagar ação '+(a.oque||ia+1));controls.appendChild(del)}body.appendChild(li);
       });
       if(!(o.acoes||[]).length)body.appendChild(el('<p class="strategy-muted">Adicione o primeiro passo para alcançar este objetivo.</p>'));
@@ -17373,13 +17421,166 @@ function abasWorkspace(m,prefixo,opcoes,selecionada,mudar){
 }
 function abrirSecaoWorkspace(b){b.classList.remove('fechado');b.querySelector('header')?.setAttribute('aria-expanded','true')}
 function tituloWorkspace(t,s){return el(`<div class="workspace-heading"><h2>${esc(t)}</h2>${s?'<p>'+esc(s)+'</p>':''}</div>`)}
+/* Execução: cada linha aponta para o próprio registro dos planos. */
+function itensDaExecucao(d,ano){
+  const itens=[];
+  for(const x of d.planoAno||[]){
+    if(+x.ano!==+ano)continue;
+    itens.push({x,grupo:x.roteiro?.grupo||x.area||'Pessoal',ordem:x.roteiro?.ordem??100});
+  }
+  itens.sort((a,b)=>a.ordem-b.ordem);
+  for(const plano of d.planejamentoEmpresas||[]){
+    if(+plano.ano!==+ano)continue;
+    const grupo=d.empresasPJ?.find(e=>e.id===plano.empresaId)?.nome||plano.empresaNome||'Empresa';
+    for(const obj of plano.objetivos||[]){
+      for(const x of obj.acoes||[])itens.push({x,plano,obj,grupo});
+    }
+  }
+  return itens;
+}
+function estadoExecucao(item){
+  const {x,plano}=item,feito=x.status===(plano?'Feita':'Feito');
+  const passos=plano?[]:(x.roteiro?.passos||[]);
+  const datas=passos.map((_,i)=>feito?(x.registroExecucao?.datas?.[i]||true):
+    x.status==='Fazendo'?x.registroExecucao?.datas?.[i]||null:null);
+  return {feito,passos,datas,vencido:!!(!feito&&x.ate&&x.ate<hoje())};
+}
+function marcarExecucao(item,marcado,indice=-1){
+  const {x,plano}=item;
+  if(plano?.encerrado)return false;
+  const {feito,passos,datas}=estadoExecucao(item);
+  if(passos.length ? !Number.isInteger(indice)||indice<0||indice>=passos.length||!!datas[indice]===marcado : indice!==-1||feito===marcado)return false;
+  const anterior=(feito||datas.some(Boolean))?x.registroExecucao?.anterior:null;
+  const origem=anterior||{status:feito?(plano?'A fazer':'Ideia'):x.status,travaPor:x.travaPor||''};
+  if(passos.length)datas[indice]=marcado?hoje():null;
+  const completo=passos.length?datas.every(Boolean):marcado;
+  if(completo||datas.some(Boolean)){
+    x.registroExecucao={anterior:origem,feitoEm:completo?hoje():'',datas};
+    x.status=completo?(plano?'Feita':'Feito'):'Fazendo';
+    if(plano)x.travaPor='';
+  }else{
+    x.status=origem.status||(plano?'A fazer':'Ideia');
+    if(plano)x.travaPor=origem.travaPor||'';
+    delete x.registroExecucao;
+  }
+  return true;
+}
+
+function montarExecucao(painel){
+  const anos=[...new Set([...(E.planoAno||[]),...(E.planejamentoEmpresas||[])].map(x=>+x.ano).filter(Boolean))].sort((a,b)=>b-a);
+  const ano=anos.includes(filtro.execAno)?filtro.execAno:anos.includes(filtro.planoAno)?filtro.planoAno:
+    anos.includes(anoHoje)?anoHoje:anos[0]||anoHoje;
+  const itens=itensDaExecucao(E,ano);
+  const grupos=[...new Set(itens.map(i=>i.grupo))];
+  const grupo=grupos.includes(filtro.execGrupo)?filtro.execGrupo:'';
+  const situacao=filtro.execSituacao||'todas';
+  const lista=grupo?itens.filter(i=>i.grupo===grupo):itens;
+  const feitos=lista.filter(i=>estadoExecucao(i).feito).length;
+  const pct=lista.length?Math.round(100*feitos/lista.length):0;
+  const topo=el('<section class="ex-painel"><div class="ex-topo"><h2>Execução do ano</h2></div>'+
+    '<div class="ex-progresso" aria-live="polite"><strong>'+pct+'%</strong><progress max="100" value="'+pct+'" aria-label="Progresso"></progress><span>'+feitos+' de '+lista.length+' concluídos</span></div>'+
+    '<div class="ex-controles"></div><p class="ex-nota">Marque o que já fez. Desmarque para desfazer. As marcações atualizam os planos, sem lançar movimentações financeiras.</p></section>');
+  painel.replaceChildren(topo);
+  const controles=topo.querySelector('.ex-controles');
+  function escolher(chave,v){
+    filtro[chave]=v;
+    if(chave==='execAno'){filtro.execGrupo='';filtro.execSituacao='todas';filtro.planoAno=v}
+    montarExecucao(painel);
+    painel.querySelector('[data-seletor="'+chave+'"]')?.focus({preventScroll:true});
+  }
+  function opcao(pai,valor,opcoes,chave,nome){
+    const s=seletor(valor,opcoes,v=>escolher(chave,chave==='execAno'?+v:v),nome);
+    s.dataset.seletor=chave;pai.appendChild(s);
+  }
+  opcao(topo.querySelector('.ex-topo'),ano,anos.length?anos:[ano],'execAno','Ano de execução');
+  opcao(controles,grupo,[['','Todas as áreas'],...grupos],'execGrupo','Área ou empresa');
+  opcao(controles,situacao,[['todas','Todos os itens'],['abertas','Pendentes'],['fazendo','Em andamento'],['vencidas','Em atraso'],['feitas','Concluídos']],'execSituacao','Situação');
+  const visiveis=lista.filter(i=>{
+    const {feito,vencido}=estadoExecucao(i);
+    if(situacao==='feitas')return feito;
+    if(situacao==='fazendo')return i.x.status==='Fazendo';
+    if(situacao==='abertas')return !feito;
+    if(situacao==='vencidas')return vencido;
+    return true;
+  });
+  if(!visiveis.length)painel.appendChild(el('<div class="vazio">'+(itens.length?'Nenhum item com esses filtros.':'Adicione objetivos em Meus planos ou ações no planejamento das empresas.')+'</div>'));
+  for(const nome of grupos){
+    const todos=lista.filter(i=>i.grupo===nome),mostrar=visiveis.filter(i=>i.grupo===nome);
+    if(!mostrar.length)continue;
+    const total=todos.filter(i=>estadoExecucao(i).feito).length;
+    const sec=el('<section class="ex-grupo"><div class="ex-titulo"><h3>'+esc(nome)+'</h3><span class="ex-meta">'+total+' de '+todos.length+'</span></div></section>');
+    painel.appendChild(sec);
+    for(const item of mostrar)sec.appendChild(linhaExecucao(item,painel,itens.indexOf(item)));
+  }
+}
+
+function linhaExecucao(item,painel,ordem){
+  const {x,plano,obj}=item;
+  const {feito,passos,datas,vencido}=estadoExecucao(item);
+  const titulo=x.oque||'Sem título';
+  const fim=feito&&x.registroExecucao?.feitoEm;
+  const li=el('<article class="ex-item'+(feito?' ex-concluido':'')+'"></article>');
+  function controle(nome,ativo,i){
+    const rot=el('<label></label>'),ck=el('<input type="checkbox">');
+    ck.checked=!!ativo;ck.disabled=!!plano?.encerrado;
+    ck.dataset.marcar=ordem+'-'+i;
+    ck.setAttribute('aria-label',nome);
+    ck.onchange=()=>{
+      if(!painel.isConnected||!marcarExecucao(item,ck.checked,i)){ck.checked=!!ativo;return}
+      salvar();
+      const antes=ck.getBoundingClientRect?.().top;
+      montarExecucao(painel);
+      const novo=painel.querySelector('[data-marcar="'+ck.dataset.marcar+'"]');
+      if(novo&&Number.isFinite(antes)){
+        const main=document.getElementById('main');
+        main.scrollTop+=novo.getBoundingClientRect().top-antes;
+      }
+      (novo||painel.querySelector('[data-seletor="execSituacao"]'))?.focus({preventScroll:true});
+    };
+    rot.appendChild(ck);
+    if(i>=0)rot.appendChild(el('<span>'+esc(nome)+(typeof ativo==='string'?' · '+esc(fmtDataAno(ativo)):'')+'</span>'));
+    return rot;
+  }
+  if(passos.length)li.appendChild(el('<span class="ex-parcial">'+datas.filter(Boolean).length+'/'+passos.length+'</span>'));
+  else li.appendChild(controle(titulo,feito,-1));
+  const meta=[plano?.encerrado?'Plano encerrado':'',x.status,x.quem,
+    fim?'Concluído em '+fmtDataAno(fim):x.ate?(vencido?'Em atraso · ':'Até ')+fmtDataAno(x.ate):''].filter(Boolean);
+  const texto=el('<div class="ex-texto"><b>'+esc(titulo.replace(/^Proposta: /,''))+'</b><p class="ex-meta'+(vencido?' ex-vencido':'')+'">'+esc(meta.join(' · '))+'</p></div>');
+  li.appendChild(texto);
+  if(x.roteiro?.libera)texto.appendChild(el('<p class="ex-atalho">'+esc(x.roteiro.libera)+'</p>'));
+  if(x.status==='Travada'&&x.travaPor)texto.appendChild(el('<p class="ex-vencido">'+esc(x.travaPor)+'</p>'));
+  const detalhe=plano?[obj.titulo,obj.meta].filter(Boolean).join('\n'):x.medida;
+  if(detalhe)texto.appendChild(el('<details><summary>'+(plano?'Objetivo e meta':'Como acompanhar')+'</summary><p>'+esc(detalhe)+'</p></details>'));
+  if(passos.length){
+    const cx=el('<div class="ex-passos"></div>');
+    passos.forEach((nome,i)=>cx.appendChild(controle(nome,datas[i],i)));
+    li.appendChild(cx);
+  }
+  return li;
+}
+
 function organizarGuia(m,atrasoRitual){
   m.classList.add('workspace-layout','guia-workspace');
   const painel=m.querySelector('.painel'),botoes=[...painel.querySelectorAll('button')];
   const topo=m.querySelector('.topo');topo.appendChild(botoes[0]);painel.remove();
   m.querySelector(':scope > .grade')?.remove();m.querySelector('[data-bid="gu-sug"]')?.remove();
   const partes=[...m.querySelectorAll(':scope > [data-bid]')];
-  const gu=abasWorkspace(m,'guia',[['resumo','Visão geral'],['planos','Meus planos'],['familia','Família'],['cadastros','Cadastros'],['desenvolvimento','Desenvolvimento']],filtro.guiaAba||'resumo',v=>{filtro.guiaAba=v;botoes[0].hidden=v==='desenvolvimento'});botoes[0].hidden=filtro.guiaAba==='desenvolvimento';
+  const gu=abasWorkspace(m,'guia',[['resumo','Visão geral'],['execucao','Execução'],['planos','Meus planos'],['familia','Família'],['cadastros','Cadastros'],['desenvolvimento','Desenvolvimento']],filtro.guiaAba||'resumo',v=>{
+    const anterior=filtro.guiaAba;
+    filtro.guiaAba=v;
+    botoes[0].hidden=v==='desenvolvimento'||v==='execucao';
+    if(v==='execucao')abrirExecucao();
+    else if(anterior==='execucao'){
+      if(location.hash==='#guia-execucao')history.replaceState?.(history.state,'','#guia');
+      rr('guia')();
+    }
+  });
+  function abrirExecucao(){
+    if(location.hash==='#guia')history.replaceState?.(history.state,'','#guia-execucao');
+    montarExecucao(gu.paineis.execucao);
+  }
+  botoes[0].hidden=['desenvolvimento','execucao'].includes(filtro.guiaAba);
+  if(filtro.guiaAba==='execucao')abrirExecucao();
   m.querySelectorAll(':scope > .guia-aviso-bancos').forEach(a=>m.querySelector('[data-bid="gu-bancos"] .conteudo').prepend(a));
   const textos={planos:['Meus planos','Propósito, metas e planejamento pessoal de cada ano.'],familia:['Pessoas que importam','Relações, momentos e informações para cuidar da família.'],cadastros:['Contas e cadastros','Suas contas pessoais e o acesso às fichas empresariais.'],desenvolvimento:['Meu desenvolvimento','Equilíbrio, habilidades e aprendizados para acompanhar.']};
   Object.entries(textos).forEach(([k,[t,s]])=>gu.paineis[k].appendChild(tituloWorkspace(t,s)));
@@ -17651,18 +17852,19 @@ function vGuia(m) {
   selAno.appendChild(el('<span style="font-size:11.5px;color:var(--suave);text-transform:uppercase;letter-spacing:.05em">Ano</span>'));
   selAno.appendChild(seletor(String(anoPlan),
     anosPlano.map(a => [String(a), a + (E.planoAno.filter(x => +x.ano === a).length ? ' (' + E.planoAno.filter(x => +x.ano === a).length + ')' : ' — vazio')]),
-    v => { filtro.planoAno = +v; r() }, 'Ano do planejamento'));
+    v => { filtro.execAno=filtro.planoAno=+v; r() }, 'Ano do planejamento'));
   const proximo = anoPlan + 1;
   const btNovo = el('<button class="btn mini ghost">+ Começar ' + proximo + '</button>');
   btNovo.onclick = () => { filtro.planoAno = proximo; r() };
   selAno.appendChild(btNovo);
+  selAno.appendChild(acao('Acompanhar execução',()=>{filtro.execAno=anoPlan;filtro.guiaAba='execucao';r()},'ghost'));
   // arrastar o que não terminou para o ano seguinte é o movimento mais comum na virada
   const pendentes = doPlano.filter(x => x.status !== 'Feito');
   if (pendentes.length && anoPlan < anoHoje + 1) {
     const btLev = el('<button class="btn mini ghost">↷ Levar ' + pendentes.length + ' pendente(s) para ' + proximo + '</button>');
     btLev.onclick = () => {
       if (!confirm('Copiar ' + pendentes.length + ' objetivo(s) não concluído(s) para ' + proximo + '?')) return;
-      pendentes.filter(x=>!E.planoAno.some(y=>y.ano===proximo&&y.origemPlanoAnoId===x.id)).forEach(x => E.planoAno.push({ ...x, id: uid(), ano: proximo, ate:'', status: 'Ideia',origemPlanoAnoId:x.id }));
+      pendentes.filter(x=>!E.planoAno.some(y=>y.ano===proximo&&y.origemPlanoAnoId===x.id)).forEach(({registroExecucao,...x}) => E.planoAno.push({ ...x, id: uid(), ano: proximo, ate:'', status: 'Ideia',origemPlanoAnoId:x.id }));
       salvar(); filtro.planoAno = proximo; r();
     };
     selAno.appendChild(btLev);
@@ -17676,7 +17878,7 @@ function vGuia(m) {
       { k: 'oque', t: 'O que quero que seja verdade', ph: 'ex.: correr 10km em 49min' },
       { k: 'medida', t: 'Como vou saber', ph: 'o número que prova' },
       { k: 'ate', t: 'Até quando', tipo: 'date', w: 150 },
-      { k: 'status', t: 'Status', tipo: 'select', opcoes: ['Ideia', 'Fazendo', 'Feito'] },
+      { k: 'status', t: 'Status', tipo: 'select', opcoes: ['Ideia', 'Fazendo', 'Feito'], aoGravar:(v,x)=>{if(v!==x.status)delete x.registroExecucao} },
     ], () => ({ ano: anoPlan, area: CFG('areasMeta')[0], oque: '', medida: '', ate: '', status: 'Ideia' }), r,
     '', E.planoAno));
 
