@@ -6,6 +6,7 @@ var SaudeAtleta = (() => {
   const cores=['#a1e6cc','#ffb765','#ff6943'],estados=['Descansado','Recuperando','Fatigado'];
   const pessoas=['Treinador','Nutricionista','Fisioterapeuta'];
   const caminhos={
+    play:'M7 4v16l13-8Z',pausa:'M8 5v14M16 5v14',
     exame:'M8 3h8M10 3v6l-6 9q-1 3 2 3h12q3 0 2-3l-6-9V3M7 14h10',
     plano:'M9 5H5v16h14V5h-4M9 3h6v4H9zM8 12h8M8 16h5',
     coracao:'M20 5a5 5 0 0 0-8 1 5 5 0 0 0-8-1C-1 10 6 17 12 21 18 17 25 10 20 5ZM5 11h4l2-3 2 6 2-3h4',
@@ -54,7 +55,10 @@ var SaudeAtleta = (() => {
     let conf,diario,todos,periodo,recorte,ultimas,planos,pararMapa,destacarMapa,pararRede,erroStrava='',emCurso=false;
     let semana,corporal,pararAtualizacao;
     const foco=()=>op.foco||(diario.some(r=>r.energia!=null||r.sono!=null||r.prontidao!=null||r.esforco!=null)||!todos.length?'recuperacao':'treinos');
-    const usandoMedidas=()=>!!corporal.mapa&&(op.camada?op.camada==='medidas':!Object.keys(ultimas).length);
+    const campo=(k,n,v='',attrs='')=>`<label>${n}<input name="${k}" value="${esc(v)}" ${attrs}></label>`;
+    const evolucao=criarPainelCorpo({app,ic,dialogo,campo,pintar,selecionarMusculo});
+    const pessoal=()=>op.camada?op.camada==='corpo':evolucao.temDados();
+    const usandoMedidas=()=>!!corporal.mapa&&op.camada==='medidas';
     const $=s=>app.querySelector(s),$$=s=>[...app.querySelectorAll(s)];
     const abrirTreino=ref=>{const a=todos.find(x=>x.ref===ref);if(a)detalhes(a)};
     const atualiza=()=>{
@@ -65,6 +69,7 @@ var SaudeAtleta = (() => {
       ultimas=D.mapa(todos,Date.now());
       semana=D.semanaAtual(todos,agora);
       corporal=D.composicao(E.peso,agora);
+      evolucao.atualizar(E.peso,agora);
     };
     function alternarIndicadores(){
       return botoes('foco',[['treinos','Treinos'],['recuperacao','Recuperação']],foco());
@@ -121,14 +126,16 @@ var SaudeAtleta = (() => {
       }).join('');
     }
     function corpoHTML(){
-      const medidas=usandoMedidas();
-      return `<div class="atl-card atl-corpo"><div class="atl-row"><h2>${medidas?'Massa magra por região':'Fadiga muscular agora'}</h2>${botoes('modo',[['3D','3D'],['2D','2D']],op.modo)}</div>
+      const medidas=usandoMedidas(),meu=pessoal();
+      const camadas=[['corpo','Meu corpo'],...(corporal.mapa?[['medidas','Composição']]:[]),['fadiga','Fadiga']];
+      return `<div class="atl-card atl-corpo${meu?' atl-meu-corpo':''}"><div class="atl-row"><h2>${meu?'Minha evolução':medidas?'Massa magra por região':'Fadiga muscular agora'}</h2>${botoes('modo',[['3D','3D'],['2D','2D']],op.modo)}</div>
         <div class="atl-escolha">
-          ${corporal.mapa?botoes('camada',[['medidas','Composição'],['fadiga','Fadiga']],medidas?'medidas':'fadiga'):''}
-          <button data-acao="metodo" class="atl-metodo">${medidas?'Avaliação de '+fmtDataAno(corporal.mapa.data)+' · Toque em uma região':Object.keys(ultimas).length?'Estimativa por tempo desde a última série com carga.':'Para ver a estimativa, registre as séries com carga e repetições.'} ${ic('info',14)}</button>
+          ${botoes('camada',camadas,meu?'corpo':medidas?'medidas':'fadiga')}
+          <button data-acao="metodo" class="atl-metodo">${meu?'Estimativa visual':medidas?'Avaliação de '+fmtDataAno(corporal.mapa.data)+' · Toque em uma região':Object.keys(ultimas).length?'Estimativa por tempo desde a última série com carga.':'Para ver a estimativa, registre as séries com carga e repetições.'} ${ic('info',14)}</button>
         </div>
         <div class="atl-palco">
           <div class="atl-radar"></div><div class="atl-modelo"></div>
+          ${meu&&evolucao.temDados()?'<div class="atl-fita"></div>':''}
           <aside class="atl-musculo" hidden></aside>
         </div>
         <div class="atl-controle" hidden>
@@ -136,9 +143,9 @@ var SaudeAtleta = (() => {
           <input type="range" aria-label="Girar corpo" min="0" max="360" step="1" value="${op.angulo}">
           <button data-vista="180">Costas</button>
         </div>
-        <div class="atl-legenda">${medidas?Object.entries(D.regioes).map(([k,[n,c]])=>`<button data-regiao="${k}">${ponto(c,n+' · '+valorRegiao(k))}</button>`).join(''):estados.map((s,i)=>ponto(cores[i],s)).join('')+ponto(semDados,'Sem dados')}</div>
+        ${meu?evolucao.html():`<div class="atl-legenda">${medidas?Object.entries(D.regioes).map(([k,[n,c]])=>`<button data-regiao="${k}">${ponto(c,n+' · '+valorRegiao(k))}</button>`).join(''):estados.map((s,i)=>ponto(cores[i],s)).join('')+ponto(semDados,'Sem dados')}</div>
         <button class="atl-grupos" data-acao="metodo">${medidas?'Ver avaliação completa':'Ver grupos musculares'} ${ic('seta',14)}</button>
-        ${!medidas&&!Object.keys(ultimas).length?'<button data-acao="completar" class="atl-link atl-completar">Completar treino de força →</button>':''}
+        ${!medidas&&!Object.keys(ultimas).length?'<button data-acao="completar" class="atl-link atl-completar">Completar treino de força →</button>':''}`}
       </div>`;
     }
     function medidasHTML(){
@@ -356,7 +363,6 @@ var SaudeAtleta = (() => {
         c.innerHTML=conteudo;montar(c,fechar);
       },null,{recarregar:false});
     }
-    const campo=(k,n,v='',attrs='')=>`<label>${n}<input name="${k}" value="${esc(v)}" ${attrs}></label>`;
     function formulario(titulo,sub,campos,gravar,iniciar=()=>{},texto='Salvar'){
       dialogo(titulo,sub,`<form class="atl-form">${campos}<p role="alert"></p><div class="atl-fim"><button type="button" data-cancelar>Cancelar</button><button class="atl-primario">${texto}</button></div></form>`,(c,fechar)=>{
         const f=c.querySelector('form');
@@ -548,6 +554,7 @@ var SaudeAtleta = (() => {
       return `<b>${ponto(cor,nome)}</b>${linhas}`;
     }
     function corCorpo(k){
+      if(pessoal())return semDados;
       if(!usandoMedidas())return cores[ultimas[k]?.nivel]||semDados;
       const id=regiao(k);
       return id&&corporal.mapa.valores[id].some(Boolean)?D.regioes[id][1]:semDados;
@@ -559,6 +566,7 @@ var SaudeAtleta = (() => {
     }
     function metodo(){
       const creditos='<p><a class="atl-link" href="./atlas/CREDITOS.md" target="_blank" rel="noopener">Modelo 3D e vistas 2D · Créditos</a></p>';
+      if(pessoal())return evolucao.detalhes(creditos);
       if(usandoMedidas()){
         dialogo('Massa magra por região','Avaliação de '+fmtDataAno(corporal.mapa.data),
           '<p>As cores identificam as regiões da avaliação. Os totais de braços e pernas somam os dois lados.</p>'+
@@ -581,7 +589,7 @@ var SaudeAtleta = (() => {
         return;
       }
       pop.hidden=!k;
-      pop.innerHTML=k?botao('fecharMusculo','Fechar','fechar','atl-ic')+situacao(k):'';
+      pop.innerHTML=k?botao('fecharMusculo','Fechar','fechar','atl-ic')+(pessoal()?evolucao.detalheGrupo(k):situacao(k)):'';
     }
     function silhueta(costas){
       // Projeções ortográficas do mesmo modelo. As áreas continuam clicáveis sem WebGL.
@@ -621,6 +629,8 @@ var SaudeAtleta = (() => {
       pararMapa?.();
       const host=$('.atl-modelo'),slider=$('.atl-controle input');
       let mapa,inativo=false,ativos=[];
+      const meu=pessoal(),perfil=()=>evolucao.perfil(meu);
+      if(meu)evolucao.ligar(p=>mapa?.ajustar(p,true));
       destacarMapa=lista=>{
         ativos=lista;
         if(mapa){mapa.destacar(lista);return}
@@ -628,19 +638,35 @@ var SaudeAtleta = (() => {
           el.toggleAttribute('data-selecionado',lista.includes(el.dataset.musculo));
         });
       };
-      pararMapa=()=>{inativo=true;destacarMapa=null;mapa?.sair()};
-      const plano=()=>{
+      pararMapa=()=>{inativo=true;evolucao.pausar();destacarMapa=null;mapa?.sair()};
+      const carregarModelo=()=>import('./saude-atleta-corpo.js?v=ba408a7aece1');
+      const plano=async()=>{
         host.innerHTML=silhueta(false)+silhueta(true);slider.parentElement.hidden=true;
+        if(meu&&perfil()){
+          try{
+            const modulo=await carregarModelo();
+            if(inativo)return;
+            mapa=await modulo.montarVistas(host,selecionarMusculo);
+            if(inativo){mapa?.sair();return}
+            mapa.ajustar(perfil());
+          }catch{
+            if(inativo)return;
+            mapa?.sair();mapa=null;
+            host.innerHTML=silhueta(false)+silhueta(true);
+            host.parentElement.insertAdjacentHTML('afterend','<small class="atl-fallback">Vista ilustrativa sem ajuste de medidas. Recarregue para tentar novamente.</small>');
+          }
+        }
         destacarMapa(ativos);
       };
       if(op.modo==='2D'){plano();return}
       host.innerHTML=silhueta(false)+silhueta(true)+'<canvas hidden aria-label="Modelo muscular. Arraste para girar e toque em uma região para ver os detalhes."></canvas>';
       const canvas=host.lastElementChild;
       try{
-        const modulo=await import('./saude-atleta-corpo.js?v=eb71b623ae64');
+        const modulo=await carregarModelo();
         if(inativo)return;
         mapa=await modulo.montarCorpo(canvas,corCorpo,selecionarMusculo);
         if(inativo){mapa?.sair();return}
+        mapa.ajustar(perfil());
         host.replaceChildren(canvas);canvas.hidden=false;slider.parentElement.hidden=false;
         const vistas=slider.parentElement.querySelectorAll('[data-vista]');
         const girar=n=>{
@@ -693,10 +719,10 @@ var SaudeAtleta = (() => {
       $('.atl-pilha').innerHTML=metricasHTML();
     }
     function atualizarTreinos(){
-      const anterior=JSON.stringify(ultimas);
+      const anterior=JSON.stringify(ultimas),diaAnterior=agora;
       atualiza();atualizarInicio();atualizarGraficos();
       $('#atl-calendario').innerHTML=calendario();
-      if(anterior!==JSON.stringify(ultimas)){
+      if(diaAnterior!==agora||(!pessoal()&&anterior!==JSON.stringify(ultimas))){
         $('.atl-corpo').outerHTML=corpoHTML();montarMapa();
       }
     }

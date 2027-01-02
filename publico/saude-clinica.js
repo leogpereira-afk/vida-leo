@@ -103,9 +103,14 @@ var SaudeClinica=(()=>{
   }
 
   // A série e o gráfico usam o mesmo grupo. Um valor qualitativo continua literal.
-  function leitura(d){
+  function leitura(d,tipo){
     const hojeISO=hoje();
-    const registros=d.todos.filter(p=>dataISOValida(p.data)&&p.data<=hojeISO);
+    const registros=d.todos.filter(p=>{
+      if(!dataISOValida(p.data)||p.data>hojeISO)return false;
+      if(tipo!=='peso')return true;
+      // Uma avaliação parcial não substitui a última leitura deste indicador.
+      return d.metrica?.chave==='peso'?p.valor>0:String(p.original??'').trim()!=='';
+    });
     const data=registros.at(-1)?.data;
     const ultimos=registros.filter(p=>p.data===data);
     const p=ultimos.length===1?ultimos[0]:null;
@@ -130,7 +135,7 @@ var SaudeClinica=(()=>{
     }
     const pilha=grade.firstElementChild;
     pilha.replaceChildren();
-    const {p,ultimos,valor,unidade,data}=leitura(d);
+    const {p,ultimos,valor,unidade,data}=leitura(d,tipo);
     const recorte=registros.filter(r=>dentro(r,periodo.de,periodo.ate));
     const hojeISO=hoje();
     const validos=recorte.filter(r=>dataISOValida(r.data)&&r.data<=hojeISO);

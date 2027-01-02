@@ -2,6 +2,14 @@
 var SaudePainelModelo=(()=>{
   const lista=(E,k)=>Array.isArray(E?.[k])?E[k]:[];
   const numero=v=>v!==''&&v!=null&&Number.isFinite(Number(v))?Number(v):null;
+  const perimetros=[
+    ['peitoral','Peitoral'],['quadril','Quadril'],
+    ['bracoDireito','Braço direito'],['bracoEsquerdo','Braço esquerdo'],
+    ['coxaDireita','Coxa direita'],['coxaEsquerda','Coxa esquerda'],
+    ['panturrilhaDireita','Panturrilha direita'],['panturrilhaEsquerda','Panturrilha esquerda']
+  ].map(([k,nome])=>[k,nome,'cm']);
+  const camposMedida=['peso','altura','cintura','gordura','massaGorda','massaMagra',...perimetros.map(([k])=>k)];
+  const temMedidaCorporal=r=>camposMedida.some(k=>numero(r[k])>0);
   const data=v=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(String(v||'')))return false;const d=new Date(v+'T12:00:00Z');return Number.isFinite(+d)&&d.toISOString().slice(0,10)===v};
   const hora=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v||''));
   const ativo=t=>['Em andamento','Contínuo'].includes(t.status);
@@ -51,7 +59,7 @@ var SaudePainelModelo=(()=>{
       if(!data(r.data))add(tipo,r,'Data ausente ou inválida');
       else if(r.data>d&&!(['consultas','vacinas'].includes(tipo)&&r.situacao==='Agendada'))add(tipo,r,'Data futura: confirme se é planejamento ou registro realizado');
       if(tipo==='exames'){if(!r.exame)add(tipo,r,'Nome do marcador ausente');if(r.valor===''||r.valor==null||r.resultado==='Aguardando')add(tipo,r,'Resultado não disponível');if(!r.unidade&&numero(r.valor)!==null)add(tipo,r,'Unidade conforme o laudo ausente');if(!r.referenciaLaudo)add(tipo,r,'Referência do próprio laudo não transcrita')}
-      if(tipo==='peso'){if(!r.fonte)add(tipo,r,'Fonte da medição não informada');if(!(numero(r.peso)>0))add(tipo,r,'Peso a confirmar')}
+      if(tipo==='peso'){if(!r.fonte)add(tipo,r,'Fonte da medição não informada');if(!temMedidaCorporal(r)||(r.peso!=null&&r.peso!==''&&!(numero(r.peso)>0)))add(tipo,r,'Peso a confirmar')}
       if(tipo==='vitais'&&(numero(r.sis)===null)!==(numero(r.dia)===null))add(tipo,r,'Pressão incompleta: confira sistólica e diastólica');
       if(tipo==='vacinas'&&!r.comprovante&&!r.documentoId)add(tipo,r,'Comprovante ainda não vinculado');
       if(tipo==='queixas'&&numero(r.intensidade)!==null&&(r.intensidade<0||r.intensidade>10))add(tipo,r,'Intensidade fora da escala de 0 a 10');
@@ -101,8 +109,8 @@ var SaudePainelModelo=(()=>{
   function documentosRefs(E){
     const refs=[{ref:'saude:documentos',tipo:'Geral',titulo:'Biblioteca de Saúde'}],br=d=>data(d)?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'Data a confirmar';
     for(const [k,prefixo]of[['tratamentos','tratamento'],['exames','exame'],['consultas','consulta'],['peso','peso'],['vitais','vitais'],['queixas','queixa'],['fisio','fisio'],['vacinas','vacina'],['histFamiliar','histFamiliar'],['rastreios','rastreios']])for(const x of lista(E,k))if(x.id){
-      const valor=k==='peso'&&numero(x.peso)!==null?x.peso+' kg':k==='vitais'?[x.sis&&x.dia?x.sis+'/'+x.dia+' mmHg':'',x.fc?x.fc+' bpm':''].filter(Boolean).join(' · '):nome(x,k),d=x.data||x.inicio||'';
-      const origem={tipo:k,registroId:x.id,titulo:(k==='peso'?'Peso · ':k==='vitais'?'Sinais vitais · ':'')+valor+(d?' · '+br(d):''),data:d};
+      const valor=k==='peso'?(numero(x.peso)!==null?'Peso · '+x.peso+' kg':'Medidas corporais'):k==='vitais'?[x.sis&&x.dia?x.sis+'/'+x.dia+' mmHg':'',x.fc?x.fc+' bpm':''].filter(Boolean).join(' · '):nome(x,k),d=x.data||x.inicio||'';
+      const origem={tipo:k,registroId:x.id,titulo:(k==='vitais'?'Sinais vitais · ':'')+valor+(d?' · '+br(d):''),data:d};
       refs.push({...origem,ref:prefixo+':'+x.id});
       if(k==='peso')refs.push({...origem,ref:'medida:'+x.id,titulo:origem.titulo+' · fotos da medição'});
       if(k==='tratamentos')refs.push({...origem,ref:'evolucao-tratamento:'+x.id,titulo:origem.titulo+' · fotos da evolução'});
@@ -131,5 +139,5 @@ var SaudePainelModelo=(()=>{
   function qualidadeAgrupada(E,d){
     const grupos=new Map();for(const item of qualidade(E,d)){const chave=JSON.stringify([item.tipo,item.registroId]);if(!grupos.has(chave)){const r=item.tipo==='saudeDocumentos'?E.saudeDocumentos?.[item.registroId]:(Array.isArray(E[item.tipo])?E[item.tipo]:[]).find(r=>r.id===item.registroId);grupos.set(chave,{...item,data:r?.data||r?.inicio||r?.dataDocumento||'',fonte:r?.fonte||r?.medico||'',motivos:[]})}grupos.get(chave).motivos.push(item.motivo)}return [...grupos.values()];
   }
-  return{numero,data,hora,ativo,saldo,ocorrencias,registrarOcorrencia,indicadores,qualidade,qualidadeAgrupada,hoje,episodios,resumoConsulta,documentosRefs,seriesPeso,validarMetadados};
+  return{numero,perimetros,temMedidaCorporal,data,hora,ativo,saldo,ocorrencias,registrarOcorrencia,indicadores,qualidade,qualidadeAgrupada,hoje,episodios,resumoConsulta,documentosRefs,seriesPeso,validarMetadados};
 })();

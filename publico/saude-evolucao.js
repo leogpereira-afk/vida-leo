@@ -1,7 +1,7 @@
 /* Evolução documental: os pontos vêm dos registros; nenhuma meta ou interpretação clínica. */
 var SaudeEvolucaoModelo=(()=>{
   const texto=v=>String(v??'').trim().replace(/\s+/g,' ');
-  const medidas=[['peso','Peso','kg'],['cintura','Cintura','cm'],['gordura','Gordura corporal','%'],['massaGorda','Massa de gordura','kg'],['massaMagra','Massa livre de gordura','kg'],['agua','Água corporal','L'],['imcLaudo','IMC do laudo','índice'],['visceral','Gordura visceral','nível'],['basal','Metabolismo basal','kcal'],['idadeMetabolica','Idade metabólica','anos'],['indiceApendicular','Índice apendicular','kg/m²'],['altura','Altura','']];
+  const medidas=[['peso','Peso','kg'],['cintura','Cintura','cm'],['gordura','Gordura corporal','%'],['massaGorda','Massa de gordura','kg'],['massaMagra','Massa livre de gordura','kg'],['agua','Água corporal','L'],['imcLaudo','IMC do laudo','índice'],['visceral','Gordura visceral','nível'],['basal','Metabolismo basal','kcal'],['idadeMetabolica','Idade metabólica','anos'],['indiceApendicular','Índice apendicular','kg/m²'],['altura','Altura',''],...SaudePainelModelo.perimetros];
   const vitais=[['sis','Pressão sistólica','mmHg'],['dia','Pressão diastólica','mmHg'],['fc','Frequência cardíaca','bpm']];
   const dia=d=>typeof SaudePainelModelo!=='undefined'&&SaudePainelModelo.data(d);
   const hojeLocal=()=>typeof hoje==='function'?hoje():(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();

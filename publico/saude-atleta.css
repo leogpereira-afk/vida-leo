@@ -427,3 +427,59 @@ body:has(.atl) .side,body:has(.atl) #main~.mais,body:has(.atl) .mais,body:has(.a
  .atl .atl-corpo .atl-legenda{gap:6px 8px}
  .atl .atl-corpo .atl-legenda button{font-size:11px}
 }
+
+/* Avaliações e vistas do corpo. O painel também cabe na coluna estreita do tablet. */
+.atl .atl-meu-corpo{container-type:inline-size}
+.atl .atl-meu-corpo .atl-escolha{justify-content:space-between;gap:6px}
+.atl .atl-meu-corpo .atl-palco{min-height:360px}
+.atl .atl-modelo canvas.atl-vista-plana{height:96%;width:auto;max-width:49%;aspect-ratio:5/9;object-fit:contain;cursor:pointer}
+.atl .atl-fita{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,auto);grid-auto-flow:column;gap:16px;align-content:center;position:absolute;inset:0 3%;pointer-events:none}
+.atl .atl-fita-valor{display:grid;gap:2px;text-align:left;justify-items:start;justify-self:start;justify-content:start;font-size:12px;color:var(--suave);pointer-events:auto}
+.atl .atl-fita-valor:nth-child(n+4){justify-items:end;justify-self:end;text-align:right}
+.atl .atl-fita-valor strong{font:600 23px/1.2 var(--titulo);color:var(--tinta);letter-spacing:-.04em}
+.atl .atl-fita-valor strong span{font-size:14px;font-weight:500;color:var(--suave)}
+.atl .atl-fita-valor small{min-height:17px}
+.atl .atl-fita-valor .atl-diferenca{color:var(--realce);font-weight:600}
+.atl .atl-meu-corpo .atl-musculo{z-index:2}
+.atl .atl-evolucao-corpo,.atl .atl-iniciar-corpo{border-top:1px solid var(--linha);padding-top:12px;margin-top:12px;display:grid;gap:8px}
+.atl .atl-iniciar-corpo{justify-items:center;text-align:center}
+.atl .atl-evolucao-topo,.atl .atl-tempo-corpo,.atl .atl-acoes-corpo{display:flex;justify-content:space-between;align-items:center;gap:9px;flex-wrap:wrap}
+.atl .atl-evolucao-topo select{font-weight:600}
+.atl .atl-evolucao-topo [data-simulacao]{font-weight:600;color:var(--realce);background:var(--fundo-realce);padding:6px 10px;border-radius:8px;font-size:14px}
+.atl .atl-tempo-corpo{flex-wrap:nowrap;justify-content:center}
+.atl .atl-tempo-corpo button{font-size:13px;font-weight:500;padding:5px 7px;min-height:32px}
+.atl .atl-tempo-corpo button.atl-ic{padding:0;background:var(--fundo-realce);color:var(--realce);border-color:transparent}
+.atl .atl-tempo-corpo button[aria-pressed=true]{background:var(--fundo-realce);color:var(--realce);font-weight:600}
+.atl .atl-tempo-corpo input{flex:1;min-width:30px;min-height:0;padding:0;height:24px;margin:0;cursor:ew-resize;background:none;box-shadow:none;accent-color:var(--realce)}
+.atl .atl-nota-corpo{font-size:12px;text-align:center;text-wrap:balance}
+.atl .atl-acoes-corpo{justify-content:center;gap:8px;margin-top:4px}
+.atl .atl-acoes-corpo button,.atl .atl-iniciar-corpo button{min-height:36px;font-weight:500}
+.atl .atl-acoes-corpo .atl-link{padding:5px 10px}
+.atl .atl-meu-corpo .atl-btn.atl-primario{color:#fff;background:var(--acao);border-color:transparent}
+.atl .atl-meu-corpo .atl-btn.atl-primario:hover{filter:brightness(.94)}
+.atl-modal .atl-fita-linha{display:grid;grid-template-columns:1.25fr .8fr 1fr;align-items:center;font-size:13px;gap:8px;border-top:1px solid var(--linha);padding:10px 0}
+.atl-modal .atl-fita-linha small{text-align:right}
+.atl-modal .atl-meta-campos{display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:12px}
+.atl .atl-meu-corpo .atl-palco:has(.atl-vista-plana){margin-bottom:94px}
+.atl .atl-palco:has(.atl-vista-plana) .atl-fita{inset:calc(100% + 6px) 0 auto;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-rows:auto;gap:4px}
+.atl .atl-palco:has(.atl-vista-plana) .atl-fita-valor{justify-items:center;justify-self:center;text-align:center}
+@container (max-width:670px){
+  .atl .atl-meu-corpo .atl-palco:has(.atl-fita){margin-bottom:89px;min-height:320px}
+  .atl .atl-meu-corpo .atl-palco .atl-fita{inset:calc(100% + 6px) 0 auto;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto;gap:4px}
+  .atl .atl-meu-corpo .atl-palco .atl-fita-valor{justify-items:center;justify-self:center;text-align:center;align-content:start;text-wrap:balance}
+  .atl .atl-fita-valor strong{font-size:20px}
+  .atl .atl-fita-valor small{font-size:11px}
+  .atl .atl-fita-valor:nth-child(n+4){display:none}
+}
+@container (max-width:430px){
+  .atl .atl-evolucao-topo{gap:5px;justify-content:center}
+  .atl .atl-evolucao-topo select,.atl .atl-meu-corpo button.atl-link,.atl .atl-acoes-corpo button{font-size:12px}
+  .atl .atl-meu-corpo .atl-escolha{justify-content:center}
+  .atl .atl-evolucao-topo select,.atl .atl-acoes-corpo .atl-btn{padding:6px 7px}
+  .atl .atl-acoes-corpo{gap:4px}
+  .atl .atl-fita-valor strong{font-size:18px}
+  .atl .atl-fita-valor strong span{font-size:12px}
+  .atl .atl-nota-corpo{font-size:11px}
+  .atl .atl-meu-corpo .atl-modelo canvas:not(.atl-vista-plana){max-width:100%;object-fit:contain}
+}
+@media(max-width:380px){.atl-modal .atl-meta-campos{grid-template-columns:1fr}}

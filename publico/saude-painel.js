@@ -39,32 +39,47 @@ function saudeStatusGravacao(){
   if(typeof MutationObserver!=='undefined'){const alvo=document.getElementById('stSync');if(alvo){const o=new MutationObserver(()=>{if(!box.isConnected){o.disconnect();return}pintar()});o.observe(alvo,{childList:true,subtree:true,characterData:true})}}
   return box;
 }
-function saudeForm(titulo,defs,base,gravar,{sub='Preencha somente informações confirmadas. Os documentos originais ficam preservados.',principais=null,aoFechar=null}={}){
+function saudeForm(titulo,defs,base,gravar,{sub='Preencha somente informações confirmadas. Os documentos originais ficam preservados.',principais=null,aoFechar=null,abrirMedidas=false}={}){
   abrirModal(esc(titulo),esc(sub),(c,fechar)=>{
     const form=el('<form data-saude-form class="sui-form"><div class="sui-form-grid"></div><p role="alert" aria-live="polite"></p><footer><button class="btn ghost" type="button" data-cancelar>Cancelar</button><button class="btn" type="submit">Salvar</button></footer></form>'),grade=form.querySelector('.sui-form-grid');
     const extras=el('<details class="sui-form-extras"><summary>Mais detalhes · todos os campos</summary><div class="sui-form-grid"></div></details>');if(principais)grade.after(extras);
+    const medidas=defs.some(d=>d.medida)?el('<details class="sui-form-extras" data-saude-medidas><summary></summary><div class="sui-form-grid"></div></details>'):null;
+    if(medidas){if(abrirMedidas)medidas.setAttribute('open','');grade.after(medidas)}
     defs.forEach(d=>{
       const l=el('<label><span>'+esc(d.t)+(d.required?' *':'')+'</span></label>');
       const inp=d.opcoes?el('<select>'+opcoesSelect(d.opcoes,base[d.k]??'')+'</select>'):d.tipo==='textarea'?el('<textarea rows="3"></textarea>'):el('<input type="'+(d.tipo||'text')+'">');
-      inp.name=d.k;if(d.tipo==='checkbox')inp.checked=base[d.k]===true;else if(d.opcoes){const escolhido=[...inp.options].find(o=>o.value===String(base[d.k]??''));if(escolhido)escolhido.selected=true}else inp.value=base[d.k]??'';
+      inp.name=d.k;if(d.tipo==='checkbox')inp.checked=base[d.k]===true;else if(d.opcoes){const escolhido=[...inp.options].find(o=>o.value===String(base[d.k]??''));if(escolhido)escolhido.selected=true}else inp.value=d.tipo==='number'?String(base[d.k]??'').replace(',','.'):base[d.k]??'';
       if(d.tipo==='number'){inp.step='any';inp.inputMode='decimal';if(d.min!=null)inp.min=String(d.min);if(d.max!=null)inp.max=String(d.max)}
-      inp.required=!!d.required;if(d.full||d.tipo==='textarea')l.classList.add('sui-full');if(d.tipo==='checkbox')l.classList.add('sui-check');l.append(inp);if(d.nota)l.append(el('<small>'+esc(d.nota)+'</small>'));(principais&&!principais.includes(d.k)&&!d.required?extras.querySelector('.sui-form-grid'):grade).append(l);
+      inp.required=!!d.required;if(d.full||d.tipo==='textarea')l.classList.add('sui-full');if(d.tipo==='checkbox')l.classList.add('sui-check');l.append(inp);if(d.nota)l.append(el('<small>'+esc(d.nota)+'</small>'));
+      const grupo=d.medida?medidas:principais&&!principais.includes(d.k)&&!d.required?extras:null;
+      (grupo?grupo.querySelector('.sui-form-grid'):grade).append(l);
     });
-    if(principais){const contar=()=>{const campos=[...extras.querySelectorAll('[name]')],preenchidos=campos.filter(i=>i.type==='checkbox'?i.checked:String(i.value??'').trim()!=='').length;extras.querySelector('summary').textContent='Mais detalhes · '+campos.length+' campos'+(preenchidos?' · '+preenchidos+(preenchidos===1?' preenchido':' preenchidos'):'')};form.addEventListener('input',contar);form.addEventListener('change',contar);contar()}
-    form.addEventListener('invalid',e=>{if(extras.contains(e.target))extras.open=true},true);
+    if(principais){
+      const contar=()=>{
+        for(const grupo of [medidas,extras].filter(Boolean)){
+          const campos=[...grupo.querySelectorAll('[name]')],n=campos.filter(i=>i.type==='checkbox'?i.checked:String(i.value??'').trim()!=='').length;
+          grupo.querySelector('summary').textContent=grupo===medidas?'Medidas corporais · '+n+'/'+campos.length+' campos preenchidos':'Mais detalhes · '+campos.length+' campos'+(n?' · '+n+(n===1?' preenchido':' preenchidos'):'');
+        }
+      };
+      form.addEventListener('input',contar);form.addEventListener('change',contar);contar();
+    }
+    form.addEventListener('invalid',e=>e.target.closest('details')?.setAttribute('open',''),true);
     form.querySelector('[data-cancelar]').onclick=fechar;let ocupado=false;
     form.onsubmit=e=>{e.preventDefault();if(ocupado)return;const erro=form.querySelector('[role=alert]');erro.textContent='';try{
       const d={};for(const f of defs){const i=form.querySelector('[name="'+f.k+'"]'),v=i.type==='checkbox'?i.checked:String(i.value??'').trim();if(f.required&&!v)throw Error('Preencha '+f.t.toLowerCase()+'.');if(f.tipo==='date'&&v&&!SaudePainelModelo.data(v))throw Error('Confira '+f.t.toLowerCase()+'.');if(f.tipo==='time'&&v&&!SaudePainelModelo.hora(v))throw Error('Confira '+f.t.toLowerCase()+'.');if(f.tipo==='number'&&v!==''&&(!Number.isFinite(+v)||(f.min!=null&&+v<f.min)||(f.max!=null&&+v>f.max)))throw Error('Confira '+f.t.toLowerCase()+'.');d[f.k]=f.tipo==='number'&&v!==''?+v:v}
       ocupado=true;gravar(d);fechar();
-    }catch(err){ocupado=false;if(principais)extras.open=true;erro.textContent=err.message}};c.append(form);
-  },aoFechar,{antesFechar:()=>true});
+    }catch(err){ocupado=false;if(principais)(medidas||extras).setAttribute('open','');erro.textContent=err.message}};c.append(form);
+  },aoFechar,{antesFechar:()=>true,recarregar:!(abrirMedidas&&aoFechar)});
 }
 function saudeCampos(tipo){
   const date={k:'data',t:'Data',tipo:'date',required:true},obs={k:'obs',t:'Observações',tipo:'textarea'},fonte={k:'fonte',t:'Fonte da informação',nota:'Ex.: balança, laudo, relato ou orientação profissional.'},hora={k:'hora',t:'Horário',tipo:'time'};
   const vinculo={k:'tratamentoId',t:'Tratamento relacionado',opcoes:[{v:'',t:'Sem vínculo'},...gruposTratamento().map(g=>({v:g.plano.id,t:g.plano.oque}))]};
   const queixa={k:'queixaId',t:'Sintoma / episódio relacionado',opcoes:opcoesDeQueixa()};
   return{
-    peso:[date,hora,{k:'peso',t:'Peso (kg)',tipo:'number',min:0.1,required:true},{k:'altura',t:'Altura (m ou cm)',tipo:'number',min:0.1},{k:'cintura',t:'Cintura (cm)',tipo:'number',min:0},...['gordura','massaGorda','massaMagra'].map(k=>({k,t:k==='gordura'?'Gordura corporal (%)':k==='massaGorda'?'Massa de gordura (kg)':'Massa livre de gordura (kg)',tipo:'number',min:0,max:k==='gordura'?100:500})),{k:'metodo',t:'Método / equipamento'},fonte,vinculo,obs],
+    peso:[date,hora,{k:'peso',t:'Peso (kg)',tipo:'number',min:0.1},
+      {k:'altura',t:'Altura (m ou cm)',tipo:'number',min:0.1,medida:true},{k:'cintura',t:'Cintura (cm)',tipo:'number',min:0.1,medida:true},
+      ...SaudePainelModelo.perimetros.map(([k,nome])=>({k,t:nome+' (cm)',tipo:'number',min:0.1,medida:true})),
+      ...['gordura','massaGorda','massaMagra'].map(k=>({k,t:k==='gordura'?'Gordura corporal (%)':k==='massaGorda'?'Massa de gordura (kg)':'Massa livre de gordura (kg)',tipo:'number',min:0,max:k==='gordura'?100:500})),{k:'metodo',t:'Método / equipamento'},fonte,vinculo,obs],
     vitais:[date,hora,{k:'sis',t:'Pressão sistólica (mmHg)',tipo:'number',min:1},{k:'dia',t:'Pressão diastólica (mmHg)',tipo:'number',min:1},{k:'fc',t:'Frequência cardíaca (bpm)',tipo:'number',min:1},fonte,obs],
     exames:[{k:'exame',t:'Nome conforme o laudo',required:true},date,{k:'emissao',t:'Data de emissão',tipo:'date'},{k:'valor',t:'Resultado original',nota:'Preserve sinais como < ou > e resultados qualitativos.'},{k:'unidade',t:'Unidade conforme o laudo'},{k:'referenciaLaudo',t:'Referência do próprio laudo',tipo:'textarea'},{k:'metodo',t:'Método / contexto da coleta'},{k:'medico',t:'Laboratório / profissional'},{k:'resultado',t:'Situação no documento',opcoes:['','Aguardando','Normal','Atenção','Alterado']},{k:'proximo',t:'Próxima data indicada',tipo:'date'},fonte,vinculo,obs],
     queixas:[{k:'oque',t:'O que estou sentindo',required:true},date,{k:'onde',t:'Local / região'},{k:'intensidade',t:'Intensidade declarada (0 a 10)',tipo:'number',min:0,max:10},{k:'situacao',t:'Situação',opcoes:['Ativa','Melhorando','Piorando','Resolvida']},{k:'fatores',t:'O que melhora ou piora',tipo:'textarea'},obs],
@@ -75,25 +90,50 @@ function saudeCampos(tipo){
     rastreios:[{k:'oque',t:'Acompanhamento / cuidado',required:true},{k:'profissional',t:'Responsável pela orientação'},{k:'fonte',t:'Fonte / documento da orientação',required:true},{k:'data',t:'Data em que foi indicado',tipo:'date',required:true},{k:'proxima',t:'Próxima data confirmada',tipo:'date'},{k:'situacao',t:'Situação',opcoes:['A confirmar','Confirmado','Realizado','Cancelado']},obs]
   }[tipo]||[];
 }
-function saudeEditarRegistro(tipo,registro,aoFechar=null){
+function saudeEditarRegistro(tipo,registro,aoFechar=null,{abrirMedidas=false}={}){
   if(tipo==='tratamentos'){const plano=!registro||registro.tipo==='Plano de tratamento'||saudeListaDados('tratamentos').some(t=>t.origemTratamentoId===registro.id);if(plano)editarPlanoTratamento(registro);else editarTratamento(registro);return}
   if(tipo==='saudeDocumentos'){saudeIr('documentos');return}
   const original=registro?structuredClone(registro):{data:hoje(),situacao:tipo==='queixas'?'Ativa':['consultas','vacinas','rastreios'].includes(tipo)?'A confirmar':'',fonte:'',parente:'',doenca:''};
   original.retornoConcluido=!!original.retornoConcluidoEm;
-  saudeForm((registro?'Editar ':'Novo registro · ')+SAUDE_TIPOS[tipo],saudeCampos(tipo),original,d=>{
+  let registroSalvo;
+  const legado=tipo==='peso'&&registro&&(registro.id==null||registro.id==='');
+  const indiceLegado=legado?saudeListaDados(tipo).indexOf(registro):-1;
+  const campos=saudeCampos(tipo);
+  if(tipo==='peso'){
+    if(!registro)original.fonte='Registro manual';
+    const vinculos=campos.find(f=>f.k==='tratamentoId').opcoes;
+    if(original.tratamentoId&&!vinculos.some(o=>o.v===original.tratamentoId))vinculos.push({v:original.tratamentoId,t:'Manter vínculo original'});
+  }
+  saudeForm((registro?'Editar ':'Novo registro · ')+SAUDE_TIPOS[tipo],campos,original,d=>{
     if(d.data>hoje()&&!(['consultas','vacinas'].includes(tipo)&&d.situacao==='Agendada'))throw Error('Uma realização não pode ter data futura. Para consulta ou vacina, selecione Agendada.');
     if(d.retorno&&d.retorno<d.data)throw Error('O retorno não pode ser anterior à consulta.');
+    if(tipo==='peso'&&!SaudePainelModelo.temMedidaCorporal(d))throw Error('Informe o peso ou pelo menos uma medida positiva.');
     if(tipo==='vitais'&&!['sis','dia','fc'].some(k=>+d[k]>0))throw Error('Informe pelo menos uma medição.');
     if(tipo==='fisio'&&d.sessao&&d.total&&d.sessao>d.total)throw Error('A sessão não pode superar o total informado.');
-    const id=registro?.id||uid();saudeGravar(()=>{
-      if(!Array.isArray(E[tipo]))E[tipo]=[];const pos=E[tipo].findIndex(x=>x.id===id),antes=pos>=0?E[tipo][pos]:null;
+    const id=legado?uid():registro?.id??uid();saudeGravar(()=>{
+      if(!Array.isArray(E[tipo]))E[tipo]=[];
+      let pos=legado?E[tipo].indexOf(registro):E[tipo].findIndex(x=>x.id===id);
+      // A reversão de uma falha local repõe uma cópia do estado. Nunca escolha só pela data.
+      if(legado&&pos<0){
+        if(indiceLegado<0||JSON.stringify(E[tipo][indiceLegado])!==JSON.stringify(registro))throw Error('A avaliação mudou. Abra o registro novamente.');
+        pos=indiceLegado;
+      }
+      const antes=pos>=0?E[tipo][pos]:null;
+      if(tipo==='peso'&&d.altura&&d.altura!==Number(String(antes?.altura).replace(',','.'))){
+        const unidade=d.altura>3?'cm':'m';
+        d.unidades={...antes?.unidades,altura:unidade};
+        for(const chave of ['unidadeAltura','alturaUnidade'])if(antes?.[chave]!=null)d[chave]=unidade;
+      }
       const item={...(antes||{}),...d,id,atualizadoEm:new Date().toISOString()};
       if(tipo==='exames')item.origemDocumental=true;
       if(tipo==='consultas'){item.retornoConcluidoEm=d.retornoConcluido?(antes?.retornoConcluidoEm||new Date().toISOString()):'';delete item.retornoConcluido}
       if(antes)item.revisoes=[...(antes.revisoes||[]),{em:new Date().toISOString(),campos:Object.fromEntries(Object.keys(d).map(k=>[k,antes[k]??'']))}];
       if(pos<0)E[tipo].push(item);else E[tipo][pos]=item;
     });
-  },{aoFechar,principais:({peso:['data','peso','fonte'],exames:['exame','data','valor','unidade','referenciaLaudo'],consultas:['data','hora','profissional','situacao','motivo'],vitais:['data','hora','sis','dia','fc'],queixas:['oque','data','onde','intensidade','situacao'],fisio:['oque','data','sessao','total'],vacinas:['vacina','data','situacao','dose','comprovante'],histFamiliar:['parente','doenca','fonte'],rastreios:['oque','fonte','data','proxima','situacao']}[tipo]||null)});
+    if(abrirMedidas&&aoFechar)registroSalvo=E[tipo].find(r=>r.id===id);
+  },{aoFechar:abrirMedidas&&aoFechar?()=>aoFechar(registroSalvo):aoFechar,abrirMedidas,
+    sub:tipo==='peso'?'Preencha só o que mediu nesta data. Você pode registrar medidas sem informar o peso.':undefined,
+    principais:({peso:['data','hora','peso','fonte','metodo'],exames:['exame','data','valor','unidade','referenciaLaudo'],consultas:['data','hora','profissional','situacao','motivo'],vitais:['data','hora','sis','dia','fc'],queixas:['oque','data','onde','intensidade','situacao'],fisio:['oque','data','sessao','total'],vacinas:['vacina','data','situacao','dose','comprovante'],histFamiliar:['parente','doenca','fonte'],rastreios:['oque','fonte','data','proxima','situacao']}[tipo]||null)});
 }
 function saudeNoVazio(titulo,descricao,rotulo,fn){const x=el('<div class="sui-vazio"><b>'+esc(titulo)+'</b><p>'+esc(descricao)+'</p></div>');if(fn)x.append(acao(rotulo,fn));return x}
 function saudeCabecalho(titulo,sub,acoes=[]){const x=el('<header class="sui-section-head"><div><h2>'+esc(titulo)+'</h2><p>'+esc(sub||'')+'</p></div><div class="sui-actions"></div></header>');acoes.forEach(a=>x.lastElementChild.append(a));return x}
@@ -122,7 +162,7 @@ function saudeTabela(tipo,itens,titulo){
     if(tipo==='consultas')acoes.append(acao('📋 Preparar consulta',()=>saudePrepararConsulta(r),'ghost mini'));
     if(tipo==='queixas')acoes.append(acao('🔎 Ver episódio',()=>saudeEpisodio(r),'ghost mini'));
     const docs=acao('📎 Documentos',()=>saudeDocumentosRegistro(tipo,r),'ghost mini');docs.setAttribute('aria-label','Documentos de '+saudeNome(r,tipo)+' em '+saudeData(r.data));acoes.append(docs);
-    const outrasMedidas=tipo==='peso'&&typeof METRICAS_TRATAMENTO!=='undefined'?METRICAS_TRATAMENTO.filter(([k])=>!['peso','gordura','massaGorda','massaMagra'].includes(k)&&r[k]!==''&&r[k]!=null).map(([k,nome,u])=>[nome,saudeValor(r[k])+(u?' '+u:'')]):[];
+    const outrasMedidas=tipo==='peso'?[...SaudePainelModelo.perimetros,...(typeof METRICAS_TRATAMENTO!=='undefined'?METRICAS_TRATAMENTO:[])].filter(([k])=>!['peso','gordura','massaGorda','massaMagra'].includes(k)&&r[k]!==''&&r[k]!=null).map(([k,nome,u])=>[nome,saudeValor(r[k])+(u?' '+u:'')]):[];
     const detalhes=[...outrasMedidas,['Frequência',r.frequencia],...(['peso','vitais','fisio'].includes(tipo)?[['Situação',r.situacao||r.status]]:[]),['Referência do laudo',r.referenciaLaudo],['Método',r.metodo],['Fonte',r.fonte],['Motivo',r.motivo],['Conduta',r.conduta],['Perguntas',r.perguntas],['Observações',r.obs],['Fatores',r.fatores],['Evolução',r.funcional]].filter(([,v])=>v!==''&&v!=null);
     if(detalhes.length){const det=el('<details class="sui-linha-detalhes"><summary>🔎 Detalhes</summary><dl></dl></details>');detalhes.forEach(([label,valor])=>{const div=el('<div><dt></dt><dd></dd></div>');div.firstElementChild.textContent=label;div.lastElementChild.textContent=String(valor);det.querySelector('dl').append(div)});acoes.append(det)}
     td.append(acoes);tr.append(td);rol.querySelector('tbody').append(tr);
@@ -140,7 +180,7 @@ function saudeLista(tipo,itens,{titulo=SAUDE_TIPOS[tipo],descricao='',criar=true
     if(compacta){grade.append(saudeTabela(tipo,filtrados,titulo));return}
     filtrados.forEach(r=>{
       let valor='',meta=[saudeData(r.data),r.hora,r.fonte||'Fonte não informada'].filter(Boolean).join(' · ');
-      if(tipo==='peso'){valor=r.peso!==''&&r.peso!=null?saudeValor(r.peso)+' kg':'Peso a confirmar';meta+=' · '+(r.metodo||'Método não informado')}
+      if(tipo==='peso'){valor=r.peso!==''&&r.peso!=null?saudeValor(r.peso)+' kg':SaudePainelModelo.temMedidaCorporal(r)?'Medidas corporais':'Peso a confirmar';meta+=' · '+(r.metodo||'Método não informado')}
       if(tipo==='vitais'){valor=r.sis&&r.dia?saudeValor(r.sis)+'/'+saudeValor(r.dia)+' mmHg':r.fc?saudeValor(r.fc)+' bpm':'Medição incompleta';if(r.fc&&r.sis)meta+=' · '+saudeValor(r.fc)+' bpm'}
       if(tipo==='exames'){valor=r.valor!==''&&r.valor!=null?r.valor+' '+(r.unidade||''):'Aguardando resultado';meta+=' · '+(r.medico||'Laboratório não informado')}
       if(tipo==='queixas')valor=r.intensidade!==''&&r.intensidade!=null?'Intensidade '+r.intensidade+'/10':'Relato em acompanhamento';
@@ -264,9 +304,10 @@ function saudeAdicionar(){
   });
 }
 function saudeRelatorioHTML(r){
-  const campos={comparacao:['data','valor','unidade','anterior','variacao','referenciaLaudo','metodo'],exames:['exame','data','valor','unidade','referenciaLaudo','medico','metodo'],peso:['data','hora','peso','altura','cintura','gordura','massaGorda','massaMagra','metodo','fonte'],vitais:['data','hora','sis','dia','fc','fonte'],queixas:['oque','data','onde','intensidade','situacao','fatores'],consultas:['data','hora','profissional','especialidade','situacao','motivo','conduta','retorno','perguntas'],fisio:['data','oque','sessao','total','dorAntes','dorDepois','funcional','profissional'],vacinas:['vacina','data','dose','lote','situacao','proxima','local'],tratamentos:['oque','status','frequencia','unidade','inicio'],histFamiliar:['parente','doenca','idade','fonte'],rastreios:['oque','data','proxima','profissional','fonte','situacao'],usos:['oque','data','hora','horaPrevista','quantidade','unidade','situacao','adiadoPara','obs'],estoque:['oque','status','saldo','unidade','consumoPorCiclo','alertaEstoque']};
+  const campos={comparacao:['data','valor','unidade','anterior','variacao','referenciaLaudo','metodo'],exames:['exame','data','valor','unidade','referenciaLaudo','medico','metodo'],peso:['data','hora','peso','altura','cintura',...SaudePainelModelo.perimetros.map(([k])=>k),'gordura','massaGorda','massaMagra','metodo','fonte'],vitais:['data','hora','sis','dia','fc','fonte'],queixas:['oque','data','onde','intensidade','situacao','fatores'],consultas:['data','hora','profissional','especialidade','situacao','motivo','conduta','retorno','perguntas'],fisio:['data','oque','sessao','total','dorAntes','dorDepois','funcional','profissional'],vacinas:['vacina','data','dose','lote','situacao','proxima','local'],tratamentos:['oque','status','frequencia','unidade','inicio'],histFamiliar:['parente','doenca','idade','fonte'],rastreios:['oque','data','proxima','profissional','fonte','situacao'],usos:['oque','data','hora','horaPrevista','quantidade','unidade','situacao','adiadoPara','obs'],estoque:['oque','status','saldo','unidade','consumoPorCiclo','alertaEstoque']};
   campos.tratamentosConferencia=campos.tratamentos;campos.planos=['quem','operadora','plano','carteirinha','acomodacao','status'];
   const labels={quem:'Titular / beneficiário cadastrado',operadora:'Operadora',plano:'Plano',carteirinha:'Carteirinha',acomodacao:'Acomodação',sis:'Sistólica (mmHg)',dia:'Diastólica (mmHg)',fc:'Batimentos (bpm)',peso:'Peso (kg)',frequencia:'Orientação original',data:'Data',valor:'Resultado',referenciaLaudo:'Referência do laudo',oque:'Item',exame:'Marcador',unidade:'Unidade',medico:'Laboratório / profissional',metodo:'Método / contexto',hora:'Horário',altura:'Altura (m ou cm)',cintura:'Cintura (cm)',gordura:'Gordura corporal (%)',massaGorda:'Massa de gordura (kg)',massaMagra:'Massa livre de gordura (kg)',fonte:'Fonte',onde:'Local / região',intensidade:'Intensidade declarada (0 a 10)',situacao:'Situação',fatores:'Fatores relatados',profissional:'Profissional',especialidade:'Especialidade',motivo:'Motivo',conduta:'Decisões registradas',retorno:'Retorno combinado',perguntas:'Perguntas para levar',sessao:'Sessão nº',total:'Total previsto',dorAntes:'Dor antes (0 a 10)',dorDepois:'Dor depois (0 a 10)',funcional:'Evolução funcional relatada',vacina:'Vacina',dose:'Dose declarada',lote:'Lote',proxima:'Próxima data indicada',local:'Local',status:'Situação do cadastro',inicio:'Início confirmado',parente:'Parente',doenca:'Condição declarada',idade:'Idade informada',horaPrevista:'Horário planejado',quantidade:'Quantidade',adiadoPara:'Adiado para',obs:'Observações',saldo:'Saldo disponível',consumoPorCiclo:'Quantidade por uso configurado',alertaEstoque:'Limite de aviso cadastrado',anterior:'Resultado anterior',variacao:'Variação numérica'};
+  for(const [k,nome] of SaudePainelModelo.perimetros)labels[k]=nome+' (cm)';
   const s=r.secoes.map(s=>'<section><h2>'+esc(SAUDE_TIPOS[s.tipo]||s.tipo)+'</h2>'+(s.registros.length?s.registros.map(x=>'<article><h3>'+esc(saudeNome(x,s.tipo))+'</h3><dl>'+((campos[s.tipo]||[]).filter(k=>k==='saldo'||x[k]!==''&&x[k]!=null).map(k=>'<div><dt>'+esc(labels[k]||k)+'</dt><dd>'+esc(x[k]==null?'Não informado':String(x[k]))+'</dd></div>').join(''))+'</dl></article>').join(''):'<p>Sem registros no período selecionado.</p>')+'</section>').join('');
   return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Resumo pessoal de Saúde</title><style>body{font:14px/1.5 system-ui;color:#17372f;max-width:900px;margin:30px auto;padding:0 20px}h1{font-size:24px}h2{border-bottom:1px solid #ccc;font-size:18px}article{break-inside:avoid;border-bottom:1px solid #ddd;padding:8px 0}h3{font-size:15px}dl{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}dt{font-size:11px;color:#555}dd{margin:0;overflow-wrap:anywhere}footer{font-size:11px;color:#555;margin-top:20px}button{padding:10px}@media print{button{display:none}body{margin:0;max-width:none}h2{break-after:avoid}section{margin-bottom:15px}}</style><h1>Resumo pessoal de Saúde</h1><p>Confidencial · conteúdo selecionado para revisão pessoal / consulta</p><p>Período: '+esc(r.de?saudeData(r.de):'todo o histórico')+' a '+esc(r.ate?saudeData(r.ate):'hoje')+' · gerado em '+esc(new Date(r.geradoEm).toLocaleString('pt-BR'))+'</p>'+ (r.perguntas?'<h2>Perguntas para a consulta</h2><p>'+esc(r.perguntas).replace(/\n/g,'<br>')+'</p>':'')+s+'<footer>Origem: registros pessoais da Central do Léo. Dados ausentes continuam ausentes. Este resumo não interpreta resultados nem substitui os documentos originais.</footer></html>';
 }

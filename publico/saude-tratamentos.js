@@ -916,8 +916,12 @@ function quadroEvolucaoGrupo(g,comTabela=true){
 }
 function dashboardTratamento(grupo,abrir){
   const r=resumoGrupoTratamento(grupo),g=grupo.plano,ult=r.medidas.at(-1),box=el('<div class="trat-dashboard"><div class="trat-kpis"></div><div class="trat-dashboard-linha"></div></div>');
-  const kpis=box.querySelector('.trat-kpis');
-  for(const [k,l,u] of METRICAS_TRATAMENTO.slice(0,4)){const v=ult?SaudeTratamentos.numero(ult[k]):null;kpis.append(el('<article class="trat-kpi"><small>'+esc(l)+'</small><b>'+esc(v===null?'—':v.toLocaleString('pt-BR')+' '+u)+'</b><span>'+esc(v===null?'Ainda não informado':fmtDataAno(ult.data))+'</span></article>'))}
+  const kpis=box.querySelector('.trat-kpis'),recentes=r.medidas.slice().reverse();
+  for(const [k,l,u] of METRICAS_TRATAMENTO.slice(0,4)){
+    const medida=recentes.find(m=>k==='peso'?SaudeTratamentos.numero(m[k])>0:SaudeTratamentos.numero(m[k])!==null);
+    const v=SaudeTratamentos.numero(medida?.[k]);
+    kpis.append(el('<article class="trat-kpi"><small>'+esc(l)+'</small><b>'+esc(v===null?'—':v.toLocaleString('pt-BR')+' '+u)+'</b><span>'+esc(v===null?'Ainda não informado':fmtDataAno(medida.data))+'</span></article>'));
+  }
   const oper=el('<div class="trat-status-grid"></div>');[['💊',r.itens,'Itens prescritos','itens'],['🛒',r.comprados,'Com compra registrada','itens'],['✓',r.usos,'Usos registrados','itens'],['💸',r.custos.length>r.semValor?brl(r.total):'A informar','Valores informados','consultas']].forEach(([ic,v,l,tab])=>oper.append(acao(ic+' '+v+' · '+l,()=>tab==='consultas'?custosTratamento(grupo):abrir(tab),'ghost')));box.append(oper);
   box.querySelector('.trat-dashboard-linha').append(quadroEvolucaoGrupo(g,false));
   const dados=el('<section class="trat-card"><h3>🧬 Dados da última avaliação</h3><dl class="trat-dados"></dl><p class="trat-muted">'+esc(ult?(ult.fonte||'Registro de saúde')+' · '+fmtDataAno(ult.data):'Nenhuma medição vinculada.')+'</p></section>');METRICAS_TRATAMENTO.slice(4).forEach(([k,l,u])=>{const v=ult?SaudeTratamentos.numero(ult[k]):null;dados.querySelector('dl').append(el('<div><dt>'+l+'</dt><dd>'+esc(v===null?'A informar':v.toLocaleString('pt-BR')+' '+u)+'</dd></div>'))});box.querySelector('.trat-dashboard-linha').append(dados);
