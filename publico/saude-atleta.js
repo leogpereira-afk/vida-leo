@@ -51,7 +51,7 @@ var SaudeAtleta = (() => {
     const op={foco:'',camada:'',modo:'3D',metrica:'duracaoSeg',sport:'',zona:'',semanas:12,ano:+agora.slice(0,4),frequencia:'diario',rec:false,ocultos:new Set(),cal:'mes',dia:agora,angulo:0};
     const app=el('<div class="atl" aria-label="Painel do atleta"></div>');
     pagina.append(app);
-    let conf,diario,todos,periodo,recorte,ultimas,planos,pararMapa,pararRede,erroStrava='',emCurso=false;
+    let conf,diario,todos,periodo,recorte,ultimas,planos,pararMapa,destacarMapa,pararRede,erroStrava='',emCurso=false;
     let semana,corporal,pararAtualizacao;
     const foco=()=>op.foco||(diario.some(r=>r.energia!=null||r.sono!=null||r.prontidao!=null||r.esforco!=null)||!todos.length?'recuperacao':'treinos');
     const usandoMedidas=()=>!!corporal.mapa&&(op.camada?op.camada==='medidas':!Object.keys(ultimas).length);
@@ -558,7 +558,7 @@ var SaudeAtleta = (() => {
         ${u?`<small>${esc(u.a.nome)} · ${dia(u.a.data)} ${esc(u.a.hora||'')}</small><button class="atl-link" data-treino="${esc(u.a.ref)}">Ver treino →</button>`:''}`;
     }
     function metodo(){
-      const creditos='<p><a class="atl-link" href="./atlas/CREDITOS.md" target="_blank" rel="noopener">Modelo 3D · Atlas do movimento e créditos (CC BY-SA 4.0)</a></p>';
+      const creditos='<p><a class="atl-link" href="./atlas/CREDITOS.md" target="_blank" rel="noopener">Modelo 3D e vistas 2D · Créditos</a></p>';
       if(usandoMedidas()){
         dialogo('Massa magra por região','Avaliação de '+fmtDataAno(corporal.mapa.data),
           '<p>As cores identificam as regiões da avaliação. Os totais de braços e pernas somam os dois lados.</p>'+
@@ -572,9 +572,10 @@ var SaudeAtleta = (() => {
         (c,fechar)=>c.onclick=e=>{const b=e.target.closest('[data-treino]');if(b){fechar();abrirTreino(b.dataset.treino)}});
     }
     function selecionarMusculo(k){
-      const pop=$('.atl-musculo');
-      if(usandoMedidas()){
-        const id=Object.hasOwn(D.regioes,k)?k:regiao(k);
+      const pop=$('.atl-musculo'),medidas=usandoMedidas();
+      const id=medidas&&(Object.hasOwn(D.regioes,k)?k:regiao(k));
+      destacarMapa?.(id?D.regioes[id][2]:!medidas&&k?[k]:[]);
+      if(medidas){
         pop.hidden=!id;
         pop.innerHTML=id?botao('fecharMusculo','Fechar','fechar','atl-ic')+detalheRegiao(id)+'<button class="atl-link" data-acao="metodo">Ver avaliação →</button>':'';
         return;
@@ -583,79 +584,60 @@ var SaudeAtleta = (() => {
       pop.innerHTML=k?botao('fecharMusculo','Fechar','fechar','atl-ic')+situacao(k):'';
     }
     function silhueta(costas){
-      const forma=(k,d)=>`<path data-musculo="${k}" fill="${corCorpo(k)}" d="${d}"><title>${grupos[k]}</title></path>`;
-      // As duas vistas compartilham o contorno. Cada grupo tem uma única área clicável por lado.
-      const contorno=`M74 43 Q75 54 69 57 L47 64 Q30 65 28 84 L26 101
-        C23 111 24 122 21 132 C14 144 15 162 10 177 L5 188
-        Q3 193 5 203 L8 212 Q12 218 15 211 L18 199 L20 201
-        Q23 202 21 191 L19 181 C26 166 35 155 36 139
-        Q44 123 46 104 C52 118 57 133 55 149 L49 172
-        C43 192 45 219 51 242 L56 269 Q57 281 54 293
-        C48 316 59 345 58 367 L56 381 Q55 386 46 394
-        Q40 402 51 403 L67 402 Q73 402 73 395 L71 376
-        C69 352 80 324 77 304 Q74 284 77 268 L81 238 Q82 213 85 208`;
+      // Projeções ortográficas do mesmo modelo. As áreas continuam clicáveis sem WebGL.
+      const imagem=costas?'atleta-costas.webp?v=86ad7f518b59':'atleta-frente.webp?v=4da0414a2366';
+      const forma=(k,d)=>`<path data-musculo="${k}" fill="${corCorpo(k)}" fill-opacity="${corCorpo(k)===semDados ? .08 : .79}" d="${d}"><title>${grupos[k]}</title></path>`;
       const bracos=forma('ombros',costas
-        ?'M50 66 Q30 64 29 91 Q40 89 47 95 Q54 84 50 66Z'
-        :'M52 66 C38 64 29 73 29 94 Q42 92 48 84 Q48 74 52 66Z')
+        ?'M174 189 Q122 173 104 211 Q94 233 98 268 Q117 247 140 251 Q152 231 186 227Z'
+        :'M171 189 Q127 174 107 211 Q95 231 98 269 Q112 252 137 248 Q144 223 171 212Z')
         +forma(costas?'triceps':'biceps',costas
-          ?'M29 93 Q37 90 45 97 Q45 116 36 131 L33 117 L26 130 Q22 112 29 93Z'
-          :'M31 95 Q41 92 45 89 C47 104 41 125 34 131 Q22 121 31 95Z')
+          ?'M98 268 Q114 250 137 252 Q135 276 142 295 Q151 327 125 359 L104 339 L76 341 Q72 297 98 268Z'
+          :'M97 272 Q117 251 136 253 C142 284 148 324 113 358 C79 347 66 332 83 291Z')
         +forma('antebracos',costas
-          ?'M24 132 Q30 135 34 130 C37 146 25 167 18 178 L14 177 Q23 155 24 132Z M22 135 Q15 145 12 174 Q20 157 22 135Z'
-          :'M22 132 Q27 140 34 135 C32 152 25 163 18 177 Q24 156 22 132Z M20 136 Q15 147 12 176 L15 177 Q22 152 20 136Z');
+          ?'M73 348 Q103 338 127 367 C121 426 81 455 70 501 L37 492 C42 450 49 389 73 348Z'
+          :'M74 344 Q93 359 126 368 C121 414 86 451 70 497 L38 491 C43 438 55 378 74 344Z');
       const tronco=costas
-        ?forma('costas',`M84 53 L74 50 Q72 59 53 65 Q70 78 84 105Z
-          M53 69 Q58 86 47 97 Q54 117 65 121 L82 109 Q72 87 53 69Z
-          M50 108 Q59 125 66 124 L83 112 L81 151 L73 163 Q58 145 50 108Z
-          M57 137 Q56 153 53 164 L72 167 Q62 155 57 137Z`)
-        :forma('peito','M54 68 Q65 66 78 71 Q84 73 84 79 L84 99 Q76 108 60 102 L46 93 Q52 88 54 68Z')
-          +forma('abdomen',`M84 104 Q73 108 66 106 L68 119 Q75 121 84 118Z
-            M84 121 Q76 123 68 122 L69 135 Q77 137 84 134Z
-            M84 137 Q76 139 69 138 L70 151 Q77 154 84 151Z
-            M84 154 Q77 157 70 154 Q72 172 84 182Z
-            M49 99 Q56 104 63 105 L66 130 Q56 121 49 99Z
-            M55 120 Q66 131 66 139 L68 157 L54 149 Q57 136 55 120Z
-            M54 152 Q64 157 77 178 L51 166Z`);
+        ?forma('costas',`M255 171 L215 175 Q186 189 159 189 Q197 223 151 265
+          C159 319 187 350 179 410 Q210 415 255 434Z`)
+        :forma('peito','M161 215 Q196 215 237 222 L255 228 L255 302 Q198 336 165 293 L143 247Z')
+        +forma('abdomen',`M184 320 Q219 329 255 310 L255 449 Q221 430 185 410
+          C178 376 176 348 158 302Z`);
       const pernas=costas
-        ?forma('gluteos','M52 167 Q68 165 82 174 Q85 185 83 201 C76 216 55 213 47 201 Q46 183 52 167Z')
-          +forma('posteriores',`M48 205 Q56 213 65 213 Q65 245 58 268 Q47 232 48 205Z
-            M68 213 Q76 213 82 207 Q79 244 74 272 Q62 250 68 213Z`)
-        :forma('quadriceps',`M51 170 Q61 186 60 214 L60 257 Q42 218 51 170Z
-          M55 171 Q72 178 76 194 Q78 221 64 257 Q62 244 62 219 Q63 192 55 171Z
-          M80 205 Q82 226 75 263 Q71 275 66 264 Q75 234 80 205Z`);
-      const gemeos=forma('panturrilhas',costas
-        ?`M59 286 Q66 292 64 316 L62 334 C54 327 49 305 59 286Z
-          M73 284 Q63 297 67 327 L69 342 C75 332 82 304 73 284Z`
-        :`M56 292 Q59 302 58 329 Q50 309 56 292Z
-          M74 288 Q81 312 70 346 Q68 310 74 288Z`);
-      const lado=`<path d="${contorno} L85 44Z" fill="#adbbcd" stroke="none"/>
-        <path d="${contorno}" fill="none" stroke="#8597ad" stroke-width="1"/>
-        ${bracos}${tronco}${pernas}${gemeos}
-        <path d="M73 54 Q74 61 83 68 M11 182 L18 184 M10 197 L9 210 M14 197 L12 212
-          M58 378 Q64 382 70 378 M51 394 Q60 397 70 393
-          ${costas?'M59 274 Q67 280 74 274 M81 155 L84 170':'M57 272 Q68 266 74 273 Q74 283 67 286 Q60 283 57 272Z M52 82 Q64 74 82 78'}"
-          stroke="#768da8" stroke-width="1.1" stroke-opacity=".65" fill="none" pointer-events="none"/>`;
-      return `<svg viewBox="0 0 170 410" role="img" aria-label="${costas?'Costas':'Frente'}" stroke-linecap="round" stroke-linejoin="round">
-        <g stroke="var(--card)" stroke-width="1.45">${lado}<g transform="translate(170 0) scale(-1 1)">${lado}</g></g>
-        <path fill="#c0ccda" stroke="#8597ad" stroke-width="1" d="M67 25 Q66 5 85 5 Q104 5 103 25
-          Q107 23 104 34 L101 36 Q100 44 93 49 Q85 55 77 49 Q70 44 69 36 L66 34 Q63 23 67 25Z"/>
-        <path fill="#677f98" opacity=".85" d="${costas?'M68 26 Q67 7 85 7 Q103 7 102 26 L99 36 Q85 44 71 36Z':'M69 24 Q69 7 85 7 Q101 7 101 24 L96 18 Q85 21 74 18Z'}"/>
-        ${costas?'':'<path d="M72 26 Q77 24 81 27 M89 27 Q94 24 98 26 M75 29 H80 M90 29 H95 M85 30 L83 36 L86 37 M80 42 Q85 43 90 42" fill="none" stroke="#6c849c" stroke-width="1.2"/>'}
+        ?forma('gluteos','M177 465 Q213 455 255 471 L255 552 C234 580 174 574 158 549Z')
+          +forma('posteriores','M158 606 L243 619 Q230 680 217 754 Q193 726 168 754 Q150 679 158 606Z')
+          +forma('panturrilhas','M161 765 Q181 737 216 768 C212 800 251 852 195 907 C159 894 140 830 161 765Z')
+        :forma('quadriceps',`M151 602 L220 612 C221 657 248 705 213 741
+          Q184 713 166 735 Q136 656 151 602Z`)
+          +forma('panturrilhas','M218 775 C237 814 226 852 214 885 Q222 827 218 775Z');
+      const lado=bracos+tronco+pernas;
+      return `<svg viewBox="0 0 516 1074" role="img" aria-label="${costas?'Costas':'Frente'}">
+        <image width="516" height="1074" href="./assets/esportes/modelos/${imagem}"/>
+        <g stroke="#ffffffa8" stroke-width="3.5" stroke-linejoin="round">
+          ${lado}<g transform="translate(516 0) scale(-1 1)">${lado}</g>
+        </g>
       </svg>`;
     }
     async function montarMapa(){
       pararMapa?.();
       const host=$('.atl-modelo'),slider=$('.atl-controle input');
-      let mapa,inativo=false;
-      pararMapa=()=>{inativo=true;mapa?.sair()};
+      let mapa,inativo=false,ativos=[];
+      destacarMapa=lista=>{
+        ativos=lista;
+        if(mapa){mapa.destacar(lista);return}
+        host.querySelectorAll('[data-musculo]').forEach(el=>{
+          el.toggleAttribute('data-selecionado',lista.includes(el.dataset.musculo));
+        });
+      };
+      pararMapa=()=>{inativo=true;destacarMapa=null;mapa?.sair()};
       const plano=()=>{
         host.innerHTML=silhueta(false)+silhueta(true);slider.parentElement.hidden=true;
+        destacarMapa(ativos);
       };
       if(op.modo==='2D'){plano();return}
       host.innerHTML=silhueta(false)+silhueta(true)+'<canvas hidden aria-label="Modelo muscular. Arraste para girar e toque em uma região para ver os detalhes."></canvas>';
       const canvas=host.lastElementChild;
       try{
-        const modulo=await import('./saude-atleta-corpo.js?v=e31fc8cf48bf');
+        const modulo=await import('./saude-atleta-corpo.js?v=eb71b623ae64');
         if(inativo)return;
         mapa=await modulo.montarCorpo(canvas,corCorpo,selecionarMusculo);
         if(inativo){mapa?.sair();return}
@@ -669,6 +651,7 @@ var SaudeAtleta = (() => {
         };
         vistas.forEach(b=>b.onclick=()=>{selecionarMusculo();girar(+b.dataset.vista)});
         slider.oninput=()=>girar(+slider.value);girar(op.angulo);
+        if(ativos.length)mapa.destacar(ativos);
         let origem;
         canvas.onpointerdown=e=>{origem=[e.clientX,e.clientY,op.angulo];canvas.setPointerCapture(e.pointerId)};
         canvas.onpointermove=e=>{if(origem)girar(origem[2]+(e.clientX-origem[0])*1.1)};

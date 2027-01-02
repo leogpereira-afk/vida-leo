@@ -1,9 +1,9 @@
 import * as T from './atlas/vendor/three.module.min.js';
 import {GLTFLoader} from './atlas/vendor/GLTFLoader.js';
 
-// Superfície leve do Atlas. Cada vértice guarda o grupo muscular e a sombra local.
+// Modelo do Runway adaptado ao painel. Cada vértice guarda o grupo muscular e a sombra local.
 // A geometria não inclui cores dos treinos nem dados do usuário.
-const arquivo=new URL('./assets/esportes/modelos/atleta-anatomico.glb?v=d34540541754',import.meta.url);
+const arquivo=new URL('./assets/esportes/modelos/atleta-anatomico.glb?v=d6d881b03a06',import.meta.url);
 let memoria;
 async function malha(){
   const {scene}=await new GLTFLoader().loadAsync(arquivo.href);
@@ -42,8 +42,22 @@ export async function montarCorpo(canvas,cor,selecionar){
     luz.position.set(x,y,z);cena.add(luz);
   }
   const raio=new T.Raycaster();
+  const originais=cores.array.slice();
   return {
     girar(graus){figura.rotation.y=graus*Math.PI/180;render.render(cena,camera)},
+    destacar(ativos){
+      // Aumenta o contraste sem substituir as cores da avaliação ou da fadiga.
+      if(!ativos.length)cores.array.set(originais);
+      else{
+        const ganho=grupos.map(k=>ativos.includes(k)?1.16:.58);
+        for(let i=0;i<mapa.count;i++){
+          const j=3*i,g=ganho[mapa.getX(i)];
+          cores.setXYZ(i,originais[j]*g,originais[j+1]*g,originais[j+2]*g);
+        }
+      }
+      cores.needsUpdate=true;
+      render.render(cena,camera);
+    },
     tocar(x,y){
       const r=canvas.getBoundingClientRect();
       raio.setFromCamera({x:2*(x-r.left)/r.width-1,y:1-2*(y-r.top)/r.height},camera);

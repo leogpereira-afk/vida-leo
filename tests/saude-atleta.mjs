@@ -162,11 +162,33 @@ test('atleta · a malha 3D está versionada e representa os onze grupos selecion
   assert.equal(mapa.type,'VEC4');
   const view=gltf.bufferViews[mapa.bufferView];
   const inicio=fim+8+view.byteOffset;
+  const xy=gltf.bufferViews[gltf.accessors[attributes.POSITION].bufferView];
+  const lados=grupos.map(()=>new Set());
   const ativos=new Set();
   for(let i=0;i<mapa.count;i++){
     const pos=inicio+view.byteStride*i;
+    const x=arquivo.readInt16LE(fim+8+xy.byteOffset+i*xy.byteStride);
+    if(x)lados[arquivo[pos]].add(Math.sign(x));
     ativos.add(arquivo[pos]);
     assert.ok(arquivo[pos+2]<grupos.length);
   }
   assert.deepEqual(ativos,new Set(grupos.keys()));
+  grupos.forEach((nome,i)=>assert.equal(lados[i].size,2,nome));
+});
+
+test('atleta · vistas 2D do mapa usam as projeções locais versionadas de frente e costas',()=>{
+  const painel=fonte('saude-atleta.js');
+  for(const lado of ['frente','costas']){
+    const nome='atleta-'+lado+'.webp';
+    const arquivo=readFileSync(new URL('../publico/assets/esportes/modelos/'+nome,import.meta.url));
+    assert.equal(arquivo.toString('ascii',8,12),'WEBP');
+    const versao=createHash('sha256').update(arquivo).digest('hex').slice(0,12);
+    assert.ok(painel.includes(nome+'?v='+versao));
+  }
+  const desenho=painel.slice(painel.indexOf('function silhueta('),painel.indexOf('async function montarMapa('));
+  const desenhar=runInNewContext('('+desenho+')',{grupos:D.grupos,corCorpo:()=>'#abcdef',semDados:'#cccccc'});
+  const frente=desenhar(false),costas=desenhar(true);
+  assert.match(frente,/atleta-frente[.]webp/);
+  assert.match(costas,/atleta-costas[.]webp/);
+  for(const k of Object.keys(D.grupos))assert.ok((frente+costas).includes('data-musculo="'+k+'"'),k);
 });

@@ -115,7 +115,8 @@ body:has(.atl) .side,body:has(.atl) #main~.mais,body:has(.atl) .mais,body:has(.a
 .atl .atl-modelo{display:flex;align-items:center;justify-content:center;position:absolute;inset:0}
 .atl .atl-modelo canvas{height:100%;width:auto;aspect-ratio:83/116;cursor:grab;touch-action:pan-y;filter:drop-shadow(0 5px 12px #17213b26)}
 .atl .atl-modelo canvas:active{cursor:grabbing}
-.atl .atl-modelo svg{width:40%;height:96%}
+.atl .atl-modelo svg{width:43%;height:96%}
+.atl .atl-modelo [data-selecionado]{stroke:var(--realce);stroke-width:7;fill-opacity:.9}
 .atl [data-musculo]{cursor:pointer}.atl [data-musculo]:hover{filter:brightness(1.24)}
 .atl .atl-musculo{position:absolute;right:1%;top:36%;width:min(208px,44%);padding:16px;display:grid;gap:8px;background:var(--card);border:1px solid var(--linha);box-shadow:var(--sombra);border-radius:14px;font-size:13px;overflow-wrap:anywhere}
 .atl .atl-musculo .atl-ic{position:absolute;right:4px;top:4px;width:26px;height:26px;border:0}

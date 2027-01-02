@@ -12,7 +12,9 @@ A superfície do rosto foi adaptada do modelo Human Head, publicado pela Grab3D 
 
 ## Mapa muscular da Saúde
 
-O arquivo [atleta-anatomico.glb](../assets/esportes/modelos/atleta-anatomico.glb) adapta as superfícies do Écorché, do rosto e das extremidades creditadas acima. A adaptação reúne as malhas em uma superfície simplificada para celular, ajusta a postura e o contorno dos membros, acrescenta roupa esportiva e identifica onze grupos musculares. A malha adaptada é distribuída sob [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+A figura do [mapa muscular 3D](../assets/esportes/modelos/atleta-anatomico.glb) foi gerada no Runway com Tripo H3.5 para a Central do Léo. A adaptação ajusta postura, proporções, rosto, relevo e iluminação. A geometria foi simplificada para uso no celular e recebeu marcações para onze grupos musculares. As vistas de [frente](../assets/esportes/modelos/atleta-frente.webp) e [costas](../assets/esportes/modelos/atleta-costas.webp) em 2D usam a mesma figura.
+
+As cores e os valores são aplicados pelo painel no dispositivo. A figura é ilustrativa e não reproduz as medidas pessoais de quem está usando a Central.
 
 ## Código
 
